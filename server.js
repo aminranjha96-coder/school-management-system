@@ -5,17 +5,17 @@ const PORT = process.env.PORT || 3000;
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
 const SYSTEM_CATALOG = [
   { id: '01', key: 'dashboard', name: '01. Dashboard & Analytics', subModules: ['School Overview', 'Student Statistics', 'Attendance Overview', 'Academic Performance', 'Financial Overview', 'Staff Overview', 'Reports & Statistics'] },
-  { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Student Profiles', 'Parent & Guardian Records', 'Student Enrollment', 'Student Promotion', 'Student Transfer & Withdrawal', 'Student ID Cards', 'Student Health Records', 'Student Discipline & Behaviour', 'Alumni Management'] },
+  { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Student Profiles', 'Parent & Guardian Records', 'Student Enrollment', 'Student Promotion', 'Student Transfer & Withdrawal', 'Student ID Cards', 'Student Health Records', 'Alumni Management'] },
   { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus', 'Class Timetable', 'Lesson Planning', 'Homework & Assignments', 'Learning Management System (LMS)'] },
   { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Student Attendance', 'Teacher Attendance', 'Staff Attendance', 'Student Leave Requests', 'Staff Leave Requests', 'Attendance Reports'] },
-  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'Report Cards', 'Examination Reports'] },
-  { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses', 'Budget Management', 'Financial Reports'] },
-  { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Departments & Designations', 'Staff Recruitment', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance', 'HR Reports'] },
+  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'A4 Report Cards', 'Examination Reports'] },
+  { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses', 'Budget Management', 'Financial Reports'] },
+  { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Bulk Staff CSV Import', 'Departments & Designations', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance', 'HR Reports'] },
   { id: '08', key: 'operations', name: '08. School Administration & Operations', subModules: ['School Profile', 'Campus & Branch Management', 'Front Desk Management', 'Visitor Management', 'Library Management', 'Transport Management', 'Hostel Management', 'Inventory & Stock', 'Asset Management', 'Procurement Management', 'School Calendar & Events', 'Sports & Co-Curricular Activities', 'Certificates & Documents'] },
   { id: '09', key: 'communication', name: '09. Communication & Portals', subModules: ['Notices & Announcements', 'SMS Notifications', 'Email Notifications', 'WhatsApp Notifications', 'Parent-Teacher Meetings', 'Complaints & Feedback', 'Student Portal', 'Parent Portal', 'Teacher Portal', 'Principal Portal', 'School Website'] },
   { id: '10', key: 'settings', name: '10. System Settings, Users & Access Control', subModules: ['General Settings', 'User Management', 'Role Management', 'Permissions & Access Control', 'Approval Workflows', 'Print & Template Settings', 'Audit Logs & Activity Tracking', 'Data Import & Export', 'Database Backup & Recovery', 'Third-Party Integrations', 'Security Settings'] }
@@ -35,11 +35,11 @@ async function dbGet(table) {
   }
 }
 
-async function dbInsert(table, row) {
+async function dbInsert(table, payload) {
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    const item = { id: Date.now(), ...row };
-    fallbackStore[table].unshift(item);
-    return item;
+    const rows = Array.isArray(payload) ? payload : [payload];
+    rows.forEach((r, i) => fallbackStore[table].unshift({ id: Date.now() + i, ...r }));
+    return rows;
   }
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
     method: 'POST',
@@ -49,7 +49,7 @@ async function dbInsert(table, row) {
       'Content-Type': 'application/json',
       Prefer: 'return=representation'
     },
-    body: JSON.stringify(row)
+    body: JSON.stringify(payload)
   });
   return res.ok ? await res.json() : { error: true };
 }
@@ -69,7 +69,7 @@ async function audit(actor, action, moduleKey) {
   await dbInsert('audit_logs', { actor: actor || 'Admin', action, module_key: moduleKey });
 }
 
-// UNIFIED API HANDLER (WORKS ON ALL EXPRESS VERSIONS & VERCEL REWRITES)
+// UNIFIED API HANDLER
 app.use(async (req, res, next) => {
   const apiAction = req.query.api;
   if (!apiAction) return next();
@@ -94,6 +94,15 @@ app.use(async (req, res, next) => {
         feeCollected, feePending, notices: notices.length,
         dbConnected: Boolean(SUPABASE_URL && SUPABASE_KEY)
       });
+    }
+
+    if (apiAction === 'bulk' && req.method === 'POST') {
+      const table = req.query.table;
+      const rows = Array.isArray(req.body.rows) ? req.body.rows : [];
+      if (!rows.length) return res.status(400).json({ ok: false, message: 'No valid rows found in CSV' });
+      await dbInsert(table, rows);
+      await audit(req.headers['x-user'], `Bulk imported ${rows.length} rows into ${table}`, table);
+      return res.json({ ok: true, count: rows.length });
     }
 
     if (apiAction === 'data') {
@@ -186,6 +195,38 @@ const CLIENT_JS = Buffer.from(`
     location.href = '/';
   }
 
+  function formatDateDDMMYYYY(dStr) {
+    if (!dStr) {
+      const d = new Date();
+      return String(d.getDate()).padStart(2,'0') + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + d.getFullYear();
+    }
+    const p = dStr.split('T')[0].split('-');
+    return p.length === 3 && p[0].length === 4 ? p[2] + '-' + p[1] + '-' + p[0] : dStr;
+  }
+
+  function downloadSampleCSV(type) {
+    const content = type === 'students'
+      ? 'admission_no,full_name,class_name,guardian_name,phone,gender\\nADM-101,Muhammad Bilal,Grade 5 - Rose,Tariq Mahmood,0300-1234567,Male\\nADM-102,Ayesha Noor,Grade 6 - Tulip,Muhammad Ashraf,0301-7654321,Female'
+      : 'emp_code,full_name,designation,department,basic_salary\\nEMP-01,Ms. Uzma Amin,Principal & STEAM Lead,Administration,65000\\nEMP-02,Sir Kamran Ali,Senior Science Teacher,Academics,42000';
+    const blob = new Blob([content], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'TLZ_' + type + '_sample.csv';
+    a.click();
+  }
+
+  function parseCSV(text) {
+    const lines = text.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(',').map(h => h.trim());
+    return lines.slice(1).map(line => {
+      const cols = line.split(',').map(c => c.trim());
+      const obj = {};
+      headers.forEach((h, i) => { obj[h] = cols[i] || ''; });
+      return obj;
+    });
+  }
+
   async function selectModule(key, btn) {
     document.querySelectorAll('aside button').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
@@ -210,7 +251,12 @@ const CLIENT_JS = Buffer.from(`
       '</div>';
     } else if (key === 'students') {
       lastRows = await (await fetch('/?api=data&table=students')).json();
-      ws.innerHTML = '<div class="panel"><h3>New Student Admission</h3>' +
+      ws.innerHTML = '<div class="panel">' +
+        '<div class="bulk-bar"><div><strong>Bulk Excel / CSV Import:</strong> Upload CSV to admit multiple students at once.</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-outline" id="dlSampleBtn">Download Sample CSV</button>' +
+        '<input type="file" id="csvFile" accept=".csv" style="padding:5px;background:#fff" />' +
+        '<button type="button" class="btn" id="uploadCsvBtn">Import CSV</button></div></div>' +
+        '<h3>New Student Admission</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="admission_no" placeholder="Adm No (ADM-101)" required />' +
           '<input name="full_name" placeholder="Student Full Name" required />' +
@@ -221,8 +267,9 @@ const CLIENT_JS = Buffer.from(`
           '<button class="btn" type="submit">Admit Student</button>' +
         '</form>' +
         '<table><thead><tr><th>Adm No</th><th>Name</th><th>Class</th><th>Guardian</th><th>Phone</th><th>Action</th></tr></thead>' +
-        '<tbody>' + lastRows.map(r => '<tr><td>' + r.admission_no + '</td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
-        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.admission_no + '</td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
+        '<td><button class="btn-id" data-type="STUDENT" data-idx="' + idx + '">ID Card</button>' +
+        '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('students', 'students');
     } else if (key === 'academics') {
       lastRows = await (await fetch('/?api=data&table=classes')).json();
@@ -248,12 +295,12 @@ const CLIENT_JS = Buffer.from(`
           '<button class="btn" type="submit">Save Attendance</button>' +
         '</form>' +
         '<table><thead><tr><th>Type</th><th>Name</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>' +
-        '<tbody>' + lastRows.map(r => '<tr><td>' + r.person_type + '</td><td>' + r.person_name + '</td><td>' + r.att_date + '</td><td><strong>' + r.status + '</strong></td>' +
+        '<tbody>' + lastRows.map(r => '<tr><td>' + r.person_type + '</td><td>' + r.person_name + '</td><td>' + formatDateDDMMYYYY(r.att_date) + '</td><td><strong>' + r.status + '</strong></td>' +
         '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('attendance', 'attendance');
     } else if (key === 'examinations') {
       lastRows = await (await fetch('/?api=data&table=exam_marks')).json();
-      ws.innerHTML = '<div class="panel"><h3>Marks Entry &amp; Printable Report Cards</h3>' +
+      ws.innerHTML = '<div class="panel"><h3>Marks Entry &amp; A4 Printable Report Cards</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="exam_title" placeholder="Exam (Final Term 2026)" required />' +
           '<input name="student_name" placeholder="Student Name" required />' +
@@ -264,12 +311,12 @@ const CLIENT_JS = Buffer.from(`
         '</form>' +
         '<table><thead><tr><th>Exam</th><th>Student</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Action</th></tr></thead>' +
         '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.exam_title + '</td><td>' + r.student_name + '</td><td>' + r.subject_name + '</td><td>' + r.marks_obtained + '/' + r.total_marks + '</td><td><strong>' + r.grade + '</strong></td>' +
-        '<td><button class="btn-print" data-title="REPORT CARD" data-idx="' + idx + '">Print Card</button>' +
+        '<td><button class="btn-print" data-title="ACADEMIC REPORT CARD" data-idx="' + idx + '">Print A4 Card</button>' +
         '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('exam_marks', 'examinations');
     } else if (key === 'finance') {
       lastRows = await (await fetch('/?api=data&table=fee_challans')).json();
-      ws.innerHTML = '<div class="panel"><h3>Fee Challans &amp; Printable Receipts</h3>' +
+      ws.innerHTML = '<div class="panel"><h3>Fee Challans &amp; A4 Printable Vouchers</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="challan_no" placeholder="Challan # (CH-101)" required />' +
           '<input name="student_name" placeholder="Student Name" required />' +
@@ -279,13 +326,18 @@ const CLIENT_JS = Buffer.from(`
           '<button class="btn" type="submit">Create Challan</button>' +
         '</form>' +
         '<table><thead><tr><th>Challan #</th><th>Student</th><th>Month</th><th>Due</th><th>Paid</th><th>Status</th><th>Action</th></tr></thead>' +
-        '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.challan_no + '</td><td>' + r.student_name + '</td><td>' + r.month + '</td><td>' + r.amount_due + '</td><td>' + r.amount_paid + '</td><td><strong>' + r.status + '</strong></td>' +
-        '<td><button class="btn-print" data-title="FEE CHALLAN" data-idx="' + idx + '">Print Challan</button>' +
+        '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.challan_no + '</td><td>' + r.student_name + '</td><td>' + r.month + '</td><td>PKR ' + r.amount_due + '</td><td>PKR ' + r.amount_paid + '</td><td><strong>' + r.status + '</strong></td>' +
+        '<td><button class="btn-print" data-title="FEE CHALLAN VOUCHER" data-idx="' + idx + '">Print A4 Challan</button>' +
         '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('fee_challans', 'finance');
     } else if (key === 'hr') {
       lastRows = await (await fetch('/?api=data&table=staff')).json();
-      ws.innerHTML = '<div class="panel"><h3>Teacher &amp; Staff Management</h3>' +
+      ws.innerHTML = '<div class="panel">' +
+        '<div class="bulk-bar"><div><strong>Bulk Staff CSV Import:</strong> Upload CSV to add multiple teachers/staff at once.</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-outline" id="dlSampleBtn">Download Sample CSV</button>' +
+        '<input type="file" id="csvFile" accept=".csv" style="padding:5px;background:#fff" />' +
+        '<button type="button" class="btn" id="uploadCsvBtn">Import CSV</button></div></div>' +
+        '<h3>Teacher &amp; Staff Management</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="emp_code" placeholder="Emp Code (EMP-01)" required />' +
           '<input name="full_name" placeholder="Staff Name" required />' +
@@ -295,8 +347,9 @@ const CLIENT_JS = Buffer.from(`
           '<button class="btn" type="submit">Add Staff</button>' +
         '</form>' +
         '<table><thead><tr><th>Code</th><th>Name</th><th>Designation</th><th>Dept</th><th>Salary</th><th>Action</th></tr></thead>' +
-        '<tbody>' + lastRows.map(r => '<tr><td>' + r.emp_code + '</td><td>' + r.full_name + '</td><td>' + r.designation + '</td><td>' + r.department + '</td><td>' + r.basic_salary + '</td>' +
-        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.emp_code + '</td><td>' + r.full_name + '</td><td>' + r.designation + '</td><td>' + r.department + '</td><td>PKR ' + r.basic_salary + '</td>' +
+        '<td><button class="btn-id" data-type="STAFF" data-idx="' + idx + '">ID Card</button>' +
+        '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('staff', 'hr');
     } else if (key === 'operations') {
       lastRows = await (await fetch('/?api=data&table=operations_records')).json();
@@ -328,8 +381,8 @@ const CLIENT_JS = Buffer.from(`
     } else if (key === 'settings') {
       const logs = await (await fetch('/?api=data&table=audit_logs')).json();
       ws.innerHTML = '<div class="panel"><h3>System Audit Logs &amp; Security</h3>' +
-        '<table><thead><tr><th>Actor</th><th>Action</th><th>Module</th><th>Time</th></tr></thead>' +
-        '<tbody>' + logs.map(l => '<tr><td>' + l.actor + '</td><td>' + l.action + '</td><td>' + l.module_key + '</td><td>' + l.created_at + '</td></tr>').join('') + '</tbody></table></div>';
+        '<table><thead><tr><th>Actor</th><th>Action</th><th>Module</th><th>Date &amp; Time</th></tr></thead>' +
+        '<tbody>' + logs.map(l => '<tr><td>' + l.actor + '</td><td>' + l.action + '</td><td>' + l.module_key + '</td><td>' + formatDateDDMMYYYY(l.created_at) + '</td></tr>').join('') + '</tbody></table></div>';
     }
   }
 
@@ -347,6 +400,29 @@ const CLIENT_JS = Buffer.from(`
         selectModule(reloadKey);
       };
     }
+    const dlBtn = document.getElementById('dlSampleBtn');
+    if (dlBtn) dlBtn.onclick = () => downloadSampleCSV(table);
+
+    const upBtn = document.getElementById('uploadCsvBtn');
+    if (upBtn) {
+      upBtn.onclick = async () => {
+        const fileInput = document.getElementById('csvFile');
+        if (!fileInput || !fileInput.files.length) return alert('Please select a CSV file first!');
+        const text = await fileInput.files[0].text();
+        const rows = parseCSV(text);
+        if (!rows.length) return alert('CSV file is empty or invalid!');
+        upBtn.innerText = 'Importing...';
+        const res = await fetch('/?api=bulk&table=' + table, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+          body: JSON.stringify({ rows })
+        });
+        const out = await res.json();
+        alert(out.ok ? 'Successfully imported ' + out.count + ' records!' : 'Import failed');
+        selectModule(reloadKey);
+      };
+    }
+
     document.querySelectorAll('.btn-del').forEach(btn => {
       btn.onclick = async () => {
         if (!confirm('Delete this record?')) return;
@@ -355,19 +431,66 @@ const CLIENT_JS = Buffer.from(`
       };
     });
     document.querySelectorAll('.btn-print').forEach(btn => {
-      btn.onclick = () => printByIdx(btn.dataset.title, Number(btn.dataset.idx));
+      btn.onclick = () => printA4Document(btn.dataset.title, Number(btn.dataset.idx));
+    });
+    document.querySelectorAll('.btn-id').forEach(btn => {
+      btn.onclick = () => printIDCard(btn.dataset.type, Number(btn.dataset.idx));
     });
   }
 
-  function printByIdx(title, idx) {
+  function printA4Document(title, idx) {
     const data = lastRows[idx] || {};
-    const w = window.open('', '_blank', 'width=600,height=650');
-    const rows = Object.entries(data).filter(([k]) => k !== 'id').map(([k, v]) => '<tr><td style="padding:8px;border:1px solid #cbd5e1;text-transform:uppercase"><strong>' + k + '</strong></td><td style="padding:8px;border:1px solid #cbd5e1">' + v + '</td></tr>').join('');
-    w.document.write('<html><body style="font-family:sans-serif;padding:30px">' +
-      '<h2 style="text-align:center;margin-bottom:4px">THE LEARNING ZONE SCHOOL SYSTEM</h2>' +
-      '<p style="text-align:center;color:#475569;margin-top:0">Official ' + title + '</p><hr/>' +
-      '<table style="width:100%;border-collapse:collapse;margin-top:16px">' + rows + '</table>' +
-      '<p style="margin-top:40px;display:flex;justify-content:space-between"><span>Issued By: ' + currentUser + '</span><span>Principal Signature: _____________</span></p>' +
+    const today = formatDateDDMMYYYY();
+    const w = window.open('', '_blank', 'width=850,height=900');
+    const rows = Object.entries(data).filter(([k]) => k !== 'id').map(([k, v]) =>
+      '<tr><td style="padding:11px 14px;border:1px solid #cbd5e1;background:#f8fafc;width:38%;text-transform:uppercase;font-size:13px"><strong>' + k.replace(/_/g, ' ') + '</strong></td>' +
+      '<td style="padding:11px 14px;border:1px solid #cbd5e1;font-size:14px">' + v + '</td></tr>'
+    ).join('');
+
+    w.document.write('<!DOCTYPE html><html><head><title>' + title + '</title>' +
+      '<style>@page{size:A4;margin:18mm}body{font-family:system-ui,sans-serif;color:#0f172a;margin:0}' +
+      '.header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #1e3a8a;padding-bottom:14px;margin-bottom:20px}' +
+      '.emblem{width:64px;height:64px;background:#1e3a8a;color:#fbbf24;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;border:2px solid #fbbf24}' +
+      '.badge{background:#1e3a8a;color:#fff;padding:6px 16px;border-radius:6px;display:inline-block;font-weight:700;letter-spacing:1px;margin-bottom:16px}</style></head><body>' +
+      '<div class="header"><div style="display:flex;align-items:center;gap:14px"><div class="emblem">TLZ</div>' +
+      '<div><h1 style="margin:0;font-size:21px;color:#1e3a8a">THE LEARNING ZONE SYSTEM OF EDUCATION</h1>' +
+      '<p style="margin:3px 0 0;color:#475569;font-size:13px">Adda 143 Murad, Hasilpur | Excellence in Modern &amp; STEAM Education</p></div></div>' +
+      '<div style="text-align:right;font-size:12.5px;color:#475569"><strong>Issue Date:</strong><br>' + today + '</div></div>' +
+      '<div class="badge">' + title + '</div>' +
+      '<table style="width:100%;border-collapse:collapse;margin-top:8px">' + rows + '</table>' +
+      '<div style="margin-top:60px;display:flex;justify-content:space-between;font-size:13px">' +
+      '<div>_______________________<br><strong>Accounts / Admin Officer</strong> (' + currentUser + ')</div>' +
+      '<div style="text-align:right">_______________________<br><strong>Principal Signature &amp; Stamp</strong></div></div>' +
+      '<p style="margin-top:40px;text-align:center;font-size:11px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:10px">System Generated Official A4 Document — The Learning Zone ERP</p>' +
+      '</body></html>');
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
+  function printIDCard(type, idx) {
+    const r = lastRows[idx] || {};
+    const w = window.open('', '_blank', 'width=550,height=650');
+    const code = type === 'STUDENT' ? r.admission_no : r.emp_code;
+    const sub1 = type === 'STUDENT' ? 'Class: ' + r.class_name : 'Designation: ' + r.designation;
+    const sub2 = type === 'STUDENT' ? 'Guardian: ' + r.guardian_name : 'Department: ' + r.department;
+    const sub3 = type === 'STUDENT' ? 'Contact: ' + r.phone : 'Session: 2026-2027';
+
+    w.document.write('<!DOCTYPE html><html><head><title>' + type + ' ID CARD</title>' +
+      '<style>body{font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:30px;background:#f1f5f9}' +
+      '.card{width:330px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.15);border:2px solid #1e3a8a;text-align:center}' +
+      '.top{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:16px 12px;border-bottom:4px solid #fbbf24}' +
+      '.photo{width:95px;height:105px;margin:16px auto 10px;border:2px dashed #94a3b8;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px;background:#f8fafc}' +
+      '.role-tag{background:#fbbf24;color:#0f172a;font-weight:800;font-size:11px;padding:3px 12px;border-radius:999px;display:inline-block;margin-bottom:8px}' +
+      '.info{padding:0 20px 18px;font-size:13.5px;color:#334155;line-height:1.6}' +
+      '.foot{background:#0f172a;color:#e2e8f0;font-size:11px;padding:8px}</style></head><body>' +
+      '<div class="card"><div class="top"><div style="font-weight:800;font-size:14px">THE LEARNING ZONE</div>' +
+      '<div style="font-size:11px;color:#cbd5e1">System of Education • Hasilpur</div></div>' +
+      '<div class="photo">PHOTO</div>' +
+      '<div class="role-tag">' + type + ' IDENTITY CARD</div>' +
+      '<h2 style="margin:4px 0 8px;color:#0f172a;font-size:19px">' + r.full_name + '</h2>' +
+      '<div class="info"><strong>ID: ' + code + '</strong><br>' + sub1 + '<br>' + sub2 + '<br>' + sub3 + '</div>' +
+      '<div class="foot">Adda 143 Murad, Hasilpur | Valid Academic Session 2026</div></div>' +
       '</body></html>');
     w.document.close();
     w.focus();
@@ -375,7 +498,6 @@ const CLIENT_JS = Buffer.from(`
   }
 `).toString('base64');
 
-// EXPRESS 5 COMPATIBLE CATCH-ALL MIDDLEWARE
 app.use((_req, res) => {
   const sidebarButtons = SYSTEM_CATALOG.map((m, idx) =>
     `<button type="button" class="${idx === 0 ? 'active' : ''}" data-key="${m.key}">${m.name}</button>`
@@ -410,10 +532,13 @@ app.use((_req, res) => {
     .stat h4 { margin: 0 0 6px; font-size: 11.5px; color: #64748b; text-transform: uppercase; }
     .stat p { margin: 0; font-size: 21px; font-weight: 700; }
     .panel { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 20px; overflow-x: auto; }
+    .bulk-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px 16px; border-radius: 8px; margin-bottom: 18px; font-size: 13px; }
     form.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 18px; }
     input, select { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13.5px; }
     button.btn { background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 9px 14px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    button.btn-outline { background: #fff; color: #1e3a8a; border: 1px solid #1e3a8a; border-radius: 6px; padding: 7px 12px; font-weight: 600; cursor: pointer; font-size: 12.5px; }
     button.btn-print { background: #059669; color: #fff; border: none; border-radius: 5px; padding: 5px 10px; cursor: pointer; font-size: 12px; margin-right: 4px; }
+    button.btn-id { background: #1e3a8a; color: #fff; border: none; border-radius: 5px; padding: 5px 10px; cursor: pointer; font-size: 12px; margin-right: 4px; }
     button.btn-del { background: #dc2626; color: #fff; border: none; border-radius: 5px; padding: 5px 9px; cursor: pointer; font-size: 12px; }
     table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
     th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; }
