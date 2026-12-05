@@ -69,53 +69,62 @@ async function audit(actor, action, moduleKey) {
   await dbInsert('audit_logs', { actor: actor || 'Admin', action, module_key: moduleKey });
 }
 
-app.post('/api/login', (req, res) => {
-  const { username, password, role } = req.body || {};
-  if ((username === 'admin' && password === '1234') || password === 'tlz2026') {
-    return res.json({ ok: true, user: username, role: role || 'Principal / Admin' });
+// UNIFIED API HANDLER (WORKS EVEN IF VERCEL REWRITES PATH TO /server.js)
+app.use(async (req, res, next) => {
+  const apiAction = req.query.api;
+  if (!apiAction) return next();
+
+  if (apiAction === 'login' && req.method === 'POST') {
+    const { username, password, role } = req.body || {};
+    if ((username === 'admin' && password === '1234') || password === 'tlz2026') {
+      return res.json({ ok: true, user: username, role: role || 'Principal / Admin' });
+    }
+    return res.status(401).json({ ok: false, message: 'Invalid Username or Password (Use admin / 1234)' });
   }
-  res.status(401).json({ ok: false, message: 'Invalid Username or Password (Use admin / 1234)' });
-});
 
-app.get('/api/summary', async (_req, res) => {
-  const [students, staff, classes, finance, notices] = await Promise.all([
-    dbGet('students'), dbGet('staff'), dbGet('classes'), dbGet('fee_challans'), dbGet('notices')
-  ]);
-  const feeCollected = finance.reduce((s, f) => s + Number(f.amount_paid || 0), 0);
-  const feePending = finance.reduce((s, f) => s + (Number(f.amount_due || 0) - Number(f.amount_paid || 0)), 0);
-  res.json({
-    students: students.length, staff: staff.length, classes: classes.length,
-    feeCollected, feePending, notices: notices.length,
-    dbConnected: Boolean(SUPABASE_URL && SUPABASE_KEY)
-  });
-});
-
-app.get('/api/data/:table', async (req, res) => res.json(await dbGet(req.params.table)));
-
-app.post('/api/data/:table', async (req, res) => {
-  const { table } = req.params;
-  const payload = { ...req.body };
-  if (table === 'exam_marks') {
-    const pct = (Number(payload.marks_obtained) / Number(payload.total_marks)) * 100;
-    payload.grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : 'F';
+  if (apiAction === 'summary') {
+    const [students, staff, classes, finance, notices] = await Promise.all([
+      dbGet('students'), dbGet('staff'), dbGet('classes'), dbGet('fee_challans'), dbGet('notices')
+    ]);
+    const feeCollected = finance.reduce((s, f) => s + Number(f.amount_paid || 0), 0);
+    const feePending = finance.reduce((s, f) => s + (Number(f.amount_due || 0) - Number(f.amount_paid || 0)), 0);
+    return res.json({
+      students: students.length, staff: staff.length, classes: classes.length,
+      feeCollected, feePending, notices: notices.length,
+      dbConnected: Boolean(SUPABASE_URL && SUPABASE_KEY)
+    });
   }
-  if (table === 'fee_challans') {
-    const due = Number(payload.amount_due);
-    const paid = Number(payload.amount_paid || 0);
-    payload.status = paid >= due ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+
+  if (apiAction === 'data') {
+    const table = req.query.table;
+    if (req.method === 'GET') {
+      return res.json(await dbGet(table));
+    }
+    if (req.method === 'POST') {
+      const payload = { ...req.body };
+      if (table === 'exam_marks') {
+        const pct = (Number(payload.marks_obtained) / Number(payload.total_marks)) * 100;
+        payload.grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : 'F';
+      }
+      if (table === 'fee_challans') {
+        const due = Number(payload.amount_due);
+        const paid = Number(payload.amount_paid || 0);
+        payload.status = paid >= due ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+      }
+      await dbInsert(table, payload);
+      await audit(req.headers['x-user'], `Added record in ${table}`, table);
+      return res.json({ ok: true });
+    }
+    if (req.method === 'DELETE') {
+      await dbDelete(table, req.query.id);
+      await audit(req.headers['x-user'], `Deleted record #${req.query.id} from ${table}`, table);
+      return res.json({ ok: true });
+    }
   }
-  await dbInsert(table, payload);
-  await audit(req.headers['x-user'], `Added record in ${table}`, table);
-  res.json({ ok: true });
+
+  next();
 });
 
-app.delete('/api/data/:table/:id', async (req, res) => {
-  await dbDelete(req.params.table, req.params.id);
-  await audit(req.headers['x-user'], `Deleted record #${req.params.id} from ${req.params.table}`, req.params.table);
-  res.json({ ok: true });
-});
-
-// CLIENT APP SCRIPT (ENCODED VIA BASE64 SO ZERO ESCAPING ERRORS CAN EVER OCCUR)
 const CLIENT_JS = Buffer.from(`
   const CATALOG = ${JSON.stringify(SYSTEM_CATALOG)};
   let currentUser = localStorage.getItem('tlz_user');
@@ -139,7 +148,7 @@ const CLIENT_JS = Buffer.from(`
     errBox.style.color = '#2563eb';
     errBox.innerText = 'Signing in...';
     try {
-      const res = await fetch('/api/login', {
+      const res = await fetch('/?api=login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: userVal, password: passVal, role: roleVal })
@@ -182,7 +191,7 @@ const CLIENT_JS = Buffer.from(`
     const ws = document.getElementById('workspace');
 
     if (key === 'dashboard') {
-      const s = await (await fetch('/api/summary')).json();
+      const s = await (await fetch('/?api=summary')).json();
       const badge = document.getElementById('dbBadge');
       badge.innerText = s.dbConnected ? 'Supabase Permanent DB Connected' : 'Temporary Memory (Add Supabase Keys)';
       badge.style.background = s.dbConnected ? '#dcfce7' : '#fef3c7';
@@ -196,7 +205,7 @@ const CLIENT_JS = Buffer.from(`
         '<div class="stat"><h4>Notices Sent</h4><p>' + s.notices + '</p></div>' +
       '</div>';
     } else if (key === 'students') {
-      lastRows = await (await fetch('/api/data/students')).json();
+      lastRows = await (await fetch('/?api=data&table=students')).json();
       ws.innerHTML = '<div class="panel"><h3>New Student Admission</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="admission_no" placeholder="Adm No (ADM-101)" required />' +
@@ -212,7 +221,7 @@ const CLIENT_JS = Buffer.from(`
         '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('students', 'students');
     } else if (key === 'academics') {
-      lastRows = await (await fetch('/api/data/classes')).json();
+      lastRows = await (await fetch('/?api=data&table=classes')).json();
       ws.innerHTML = '<div class="panel"><h3>Classes &amp; Sections</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="class_name" placeholder="Class (e.g. Grade 8)" required />' +
@@ -225,7 +234,7 @@ const CLIENT_JS = Buffer.from(`
         '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('classes', 'academics');
     } else if (key === 'attendance') {
-      lastRows = await (await fetch('/api/data/attendance')).json();
+      lastRows = await (await fetch('/?api=data&table=attendance')).json();
       ws.innerHTML = '<div class="panel"><h3>Daily Attendance</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<select name="person_type"><option>Student</option><option>Teacher</option><option>Staff</option></select>' +
@@ -239,7 +248,7 @@ const CLIENT_JS = Buffer.from(`
         '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('attendance', 'attendance');
     } else if (key === 'examinations') {
-      lastRows = await (await fetch('/api/data/exam_marks')).json();
+      lastRows = await (await fetch('/?api=data&table=exam_marks')).json();
       ws.innerHTML = '<div class="panel"><h3>Marks Entry &amp; Printable Report Cards</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="exam_title" placeholder="Exam (Final Term 2026)" required />' +
@@ -255,7 +264,7 @@ const CLIENT_JS = Buffer.from(`
         '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('exam_marks', 'examinations');
     } else if (key === 'finance') {
-      lastRows = await (await fetch('/api/data/fee_challans')).json();
+      lastRows = await (await fetch('/?api=data&table=fee_challans')).json();
       ws.innerHTML = '<div class="panel"><h3>Fee Challans &amp; Printable Receipts</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="challan_no" placeholder="Challan # (CH-101)" required />' +
@@ -271,7 +280,7 @@ const CLIENT_JS = Buffer.from(`
         '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('fee_challans', 'finance');
     } else if (key === 'hr') {
-      lastRows = await (await fetch('/api/data/staff')).json();
+      lastRows = await (await fetch('/?api=data&table=staff')).json();
       ws.innerHTML = '<div class="panel"><h3>Teacher &amp; Staff Management</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="emp_code" placeholder="Emp Code (EMP-01)" required />' +
@@ -286,7 +295,7 @@ const CLIENT_JS = Buffer.from(`
         '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('staff', 'hr');
     } else if (key === 'operations') {
-      lastRows = await (await fetch('/api/data/operations_records')).json();
+      lastRows = await (await fetch('/?api=data&table=operations_records')).json();
       ws.innerHTML = '<div class="panel"><h3>Operations (Library, Transport, Hostel, Inventory)</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<select name="category"><option>Library Book</option><option>Transport Route</option><option>Hostel Room</option><option>Inventory Asset</option><option>Visitor Log</option></select>' +
@@ -299,7 +308,7 @@ const CLIENT_JS = Buffer.from(`
         '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('operations_records', 'operations');
     } else if (key === 'communication') {
-      lastRows = await (await fetch('/api/data/notices')).json();
+      lastRows = await (await fetch('/?api=data&table=notices')).json();
       ws.innerHTML = '<div class="panel"><h3>Notices &amp; Announcements</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="title" placeholder="Notice Title" required />' +
@@ -313,7 +322,7 @@ const CLIENT_JS = Buffer.from(`
         '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       bindEvents('notices', 'communication');
     } else if (key === 'settings') {
-      const logs = await (await fetch('/api/data/audit_logs')).json();
+      const logs = await (await fetch('/?api=data&table=audit_logs')).json();
       ws.innerHTML = '<div class="panel"><h3>System Audit Logs &amp; Security</h3>' +
         '<table><thead><tr><th>Actor</th><th>Action</th><th>Module</th><th>Time</th></tr></thead>' +
         '<tbody>' + logs.map(l => '<tr><td>' + l.actor + '</td><td>' + l.action + '</td><td>' + l.module_key + '</td><td>' + l.created_at + '</td></tr>').join('') + '</tbody></table></div>';
@@ -326,7 +335,7 @@ const CLIENT_JS = Buffer.from(`
       f.onsubmit = async (e) => {
         e.preventDefault();
         const body = Object.fromEntries(new FormData(f).entries());
-        await fetch('/api/data/' + table, {
+        await fetch('/?api=data&table=' + table, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
           body: JSON.stringify(body)
@@ -337,7 +346,7 @@ const CLIENT_JS = Buffer.from(`
     document.querySelectorAll('.btn-del').forEach(btn => {
       btn.onclick = async () => {
         if (!confirm('Delete this record?')) return;
-        await fetch('/api/data/' + table + '/' + btn.dataset.id, { method: 'DELETE', headers: { 'x-user': currentUser } });
+        await fetch('/?api=data&table=' + table + '&id=' + btn.dataset.id, { method: 'DELETE', headers: { 'x-user': currentUser } });
         selectModule(reloadKey);
       };
     });
@@ -362,7 +371,7 @@ const CLIENT_JS = Buffer.from(`
   }
 `).toString('base64');
 
-app.get('/', (_req, res) => {
+app.all('*', (_req, res) => {
   const sidebarButtons = SYSTEM_CATALOG.map((m, idx) =>
     `<button type="button" class="${idx === 0 ? 'active' : ''}" data-key="${m.key}">${m.name}</button>`
   ).join('');
