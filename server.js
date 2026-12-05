@@ -13,7 +13,7 @@ const SYSTEM_CATALOG = [
   { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Class-Wise Filter', 'Bulk Class Promotion', 'Student ID Cards', 'Transfer & Alumni Status', 'Parent & Guardian Records'] },
   { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus (JPG)', 'Class Timetable', 'Lesson Planning', 'Homework & Diary (JPG)', 'Learning Management System (LMS)'] },
   { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Section-Wise Student Attendance', 'Daily & Weekly / 4-Day Absent Tracker', 'Teacher & Staff Attendance', 'Student Leave Requests', 'Staff Leave Requests', 'Daily Class/Section Summary Report', 'Age-Wise Student List', 'Student Strength Report'] },
-  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling (Date Sheet)', 'Class-Wise Bulk Marks Entry', '5 Personality Traits (1-4 Rating)', 'Grading Criteria', '3 Term Result Card Templates + Edit', 'Examination Gazette Reports'] },
+  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling (Date Sheet)', 'Award List (Single, Combined Section, Multisubject & Quick Entry)', '5 Personality Traits (1-4 Rating)', 'Grading Criteria', '3 Term Result Card Templates + Edit', 'Examination Gazette Reports'] },
   { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses'] },
   { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Bulk Staff CSV Import', 'Departments & Designations', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance'] },
   { id: '08', key: 'operations', name: '08. School Administration & Operations', subModules: ['School Profile', 'Campus & Branch Management', 'Front Desk Management', 'Visitor Management', 'Library Management', 'Transport Management', 'Hostel Management', 'Inventory & Stock', 'Asset Management'] },
@@ -248,14 +248,22 @@ app.use(async (req, res, next) => {
     if (apiAction === 'save_bulk_marks' && req.method === 'POST') {
       const { examTitle, className, subjectName, records } = req.body || {};
       const existing = await dbGet('exam_marks');
-      const oldRows = existing.filter(m => m.exam_title === examTitle && m.class_name === className && m.subject_name === subjectName);
+      const oldRows = existing.filter(m =>
+        m.exam_title === examTitle &&
+        (className === 'ALL_SECTIONS' ? true : m.class_name === className) &&
+        (subjectName === 'MULTI_SUBJECT' ? true : m.subject_name === subjectName)
+      );
+      const incomingKeys = new Set((records || []).map(r => `${r.exam_title}|${r.class_name}|${r.student_name}|${r.subject_name}`));
       for (const old of oldRows) {
-        await dbDelete('exam_marks', old.id);
+        const k = `${old.exam_title}|${old.class_name}|${old.student_name}|${old.subject_name}`;
+        if (incomingKeys.has(k)) {
+          await dbDelete('exam_marks', old.id);
+        }
       }
       if (Array.isArray(records) && records.length) {
         await dbInsert('exam_marks', records);
       }
-      await audit(req.headers['x-user'], `Saved bulk marks for ${className} - ${subjectName} (${examTitle})`, 'examinations');
+      await audit(req.headers['x-user'], `Saved Award List marks (${examTitle} - ${records.length} entries)`, 'examinations');
       return res.json({ ok: true, count: records.length });
     }
 
@@ -369,9 +377,11 @@ const CLIENT_JS = Buffer.from(`
   let studentFilterClass = 'ALL';
   let acadTab = 'homework';
   let attTab = 'student_att';
-  let examTab = 'compiled_results';
+  let examTab = 'bulk_marks';
+  let awardMode = 'SINGLE'; // 'SINGLE' | 'COMBINED_SECTION' | 'MULTISUBJECT' | 'QUICK'
   let examSelClass = '';
-  let examSelTerm = 'Final Term';
+  let examBaseClass = 'Class 1';
+  let examSelTerm = '1st Term';
   let examSelSubject = 'English';
   let ttFilterClass = 'ALL';
   let hwCardClass = '';
@@ -575,6 +585,12 @@ const CLIENT_JS = Buffer.from(`
       const label = c.class_name + ' - ' + c.section_name;
       return '<option value="' + label + '">' + label + '</option>';
     }).join('');
+  }
+
+  function buildBaseClassOptions(dbClasses) {
+    const list = dbClasses && dbClasses.length ? dbClasses : PRESET_CLASSES;
+    const uniqueBase = Array.from(new Set(list.map(c => c.class_name)));
+    return uniqueBase.map(b => '<option value="' + b + '">' + b + ' (All Sections Combined)</option>').join('');
   }
 
   function buildSubjectOptions(dbSubjects) {
@@ -912,7 +928,6 @@ const CLIENT_JS = Buffer.from(`
   }
 
   function printTemplateResultCard(cardData, templateMode, gradingRulesList) {
-    // templateMode: 'FIRST' | 'SECOND' | 'FINAL'
     const today = formatDateDDMMYYYY();
     const w = window.open('', '_blank', 'width=940,height=1080');
     const rules = gradingRulesList && gradingRulesList.length ? gradingRulesList : DEFAULT_GRADING;
@@ -929,14 +944,12 @@ const CLIENT_JS = Buffer.from(`
       ? '<img src="' + schoolBranding.school_logo + '" style="height:62px;width:62px;object-fit:contain;border-radius:8px" />'
       : '<div style="width:62px;height:62px;background:' + bannerColor + ';color:#fbbf24;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;border:2px solid #fbbf24">TLZ</div>';
 
-    // Grading Criteria compact table opposite Student Info
     const gradingRowsHtml = rules.map(g =>
       '<tr><td style="padding:2px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">' + g.grade_label + '</td>' +
       '<td style="padding:2px 6px;border:1px solid #cbd5e1;text-align:center">' + g.min_pct + '% - ' + g.max_pct + '%</td>' +
       '<td style="padding:2px 6px;border:1px solid #cbd5e1">' + (g.remarks || '') + '</td></tr>'
     ).join('');
 
-    // Build subject rows depending on templateMode
     let sumObt = 0, sumMax = 0;
     const subjectRowsHtml = cardData.subjects.map((sub, i) => {
       let rowObt = 0, rowMax = 0;
@@ -1004,7 +1017,6 @@ const CLIENT_JS = Buffer.from(`
     const passed = sumMax > 0 && overallPct >= 40;
     const autoPrincipalMsg = getAutoPrincipalRemark(overallPct, passed);
 
-    // Personality Traits 1-4 table
     const pSummary = computePersonalitySummary(cardData.traits);
     const personalityRowsHtml = pSummary.items.map(it =>
       '<tr>' +
@@ -1048,7 +1060,6 @@ const CLIENT_JS = Buffer.from(`
 
         '<div class="banner">' + templateTitle + '</div>' +
 
-        // Student Info Left + Grading Criteria Opposite (Right)
         '<div style="display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-bottom:10px">' +
           '<table style="background:#f8fafc;font-size:11.5px">' +
             '<tr><th colspan="2" style="text-align:left">STUDENT INFORMATION</th></tr>' +
@@ -1065,7 +1076,6 @@ const CLIENT_JS = Buffer.from(`
           '</table>' +
         '</div>' +
 
-        // Academic Marks Table
         '<table><thead><tr>' + theadCols + '</tr></thead><tbody>' + subjectRowsHtml +
         '<tr style="background:#eff6ff;font-weight:800;font-size:12px">' +
           '<td colspan="' + colSpanAggregate + '" style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right">GRAND TOTAL &amp; OVERALL RESULT:</td>' +
@@ -1075,14 +1085,12 @@ const CLIENT_JS = Buffer.from(`
           '<td style="padding:6px 8px;border:1px solid #cbd5e1;color:' + (passed ? '#16a34a' : '#dc2626') + '">' + (passed ? 'PASSED' : 'FAIL') + '</td>' +
         '</tr></tbody></table>' +
 
-        // Position Box, Overall Grade Box, Overall Remarks Box
         '<div class="boxes">' +
           '<div class="sbox"><h5>Class Position Box</h5><p>' + cardData.positionLabel + '</p></div>' +
           '<div class="sbox"><h5>Overall Grade Box</h5><p>' + overallGradeObj.grade + ' (' + overallPct.toFixed(1) + '%)</p></div>' +
           '<div class="sbox" style="text-align:left"><h5>Overall Achievement Remarks</h5><p style="font-size:12px;font-weight:700;color:#0f172a">' + overallGradeObj.remarks + ' — ' + (passed ? 'Promoted / Qualified' : 'Needs Improvement') + '</p></div>' +
         '</div>' +
 
-        // Personality Traits (Left) & Attendance History (Right)
         '<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:10px;margin-top:8px">' +
           '<div>' +
             '<table style="font-size:11px">' +
@@ -1109,7 +1117,6 @@ const CLIENT_JS = Buffer.from(`
           '</div>' +
         '</div>' +
 
-        // Auto Principal Remarks based on Overall Achievement
         '<div style="margin-top:10px;padding:8px 12px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:6px;font-size:11.5px">' +
           '<strong>Principal Remarks:</strong> ' + autoPrincipalMsg +
         '</div>' +
@@ -2032,7 +2039,9 @@ const CLIENT_JS = Buffer.from(`
       }
 
       const classOptions = buildClassOptions(dbClasses);
+      const baseClassOptions = buildBaseClassOptions(dbClasses);
       const subjectOptions = buildSubjectOptions(dbSubjects);
+      const subjectsArray = dbSubjects && dbSubjects.length ? dbSubjects : DEFAULT_SUBJECTS;
       const termsList = examTerms && examTerms.length
         ? examTerms
         : [
@@ -2045,7 +2054,7 @@ const CLIENT_JS = Buffer.from(`
       const exTabs = [
         { id: 'terms', label: '1. Exam Types & Terms' },
         { id: 'datesheet', label: '2. Exam Date Sheet' },
-        { id: 'bulk_marks', label: '3. Class-Wise Bulk Marks Entry' },
+        { id: 'bulk_marks', label: '3. Award List & Marks Entry' },
         { id: 'traits', label: '4. 5 Personality Traits (1-4 Rating)' },
         { id: 'grading', label: '5. Grading Criteria' },
         { id: 'compiled_results', label: '6. 3 Result Card Templates & Edit' },
@@ -2072,7 +2081,6 @@ const CLIENT_JS = Buffer.from(`
                            assessments.find(a => a.student_name === st.full_name) || null;
           const practicalBonus = stAssess ? Number(stAssess.practical_marks || 0) : 0;
 
-          // Compute Student Attendance History from attendance module
           const stAttRows = allAttendance.filter(a => a.person_type === 'Student' && a.person_name === st.full_name);
           const totalDays = stAttRows.length;
           const presentDays = stAttRows.filter(a => a.status === 'PRESENT' || a.status === 'LATE').length;
@@ -2196,38 +2204,161 @@ const CLIENT_JS = Buffer.from(`
             '<td><button class="btn-del" data-table="exam_datesheet" data-id="' + r.id + '">Delete</button></td></tr>';
           }).join('') + '</tbody></table></div>';
       } else if (examTab === 'bulk_marks') {
-        const classStudents = allStudents.filter(s => s.class_name === examSelClass && (s.status || 'ACTIVE') === 'ACTIVE');
-        const existingSubjectMarks = allMarks.filter(m => m.class_name === examSelClass && m.exam_title === examSelTerm && m.subject_name === examSelSubject);
-        const existingMap = {};
-        existingSubjectMarks.forEach(m => { existingMap[m.student_name] = m; });
-        const defaultTotal = existingSubjectMarks[0] ? existingSubjectMarks[0].total_marks : 100;
+        const awardToolbar = '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin-bottom:16px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">' +
+            '<div><h3 style="margin:0;color:#1e3a8a;font-size:17px">Award Lists: Add Marks</h3>' +
+            '<small style="color:#64748b">Generate single, combined section, or multisubject award lists, print sheets, and save obtained marks.</small></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="aw-mode-btn" data-mode="SINGLE" style="padding:8px 14px;border-radius:6px;border:1px solid #1e3a8a;cursor:pointer;font-weight:700;font-size:12.5px;background:' + (awardMode === 'SINGLE' ? '#1e3a8a' : '#fff') + ';color:' + (awardMode === 'SINGLE' ? '#fff' : '#1e3a8a') + '">+ Single Subject Award List</button>' +
+              '<button type="button" class="aw-mode-btn" data-mode="COMBINED_SECTION" style="padding:8px 14px;border-radius:6px;border:1px solid #d97706;cursor:pointer;font-weight:700;font-size:12.5px;background:' + (awardMode === 'COMBINED_SECTION' ? '#d97706' : '#fffbeb') + ';color:' + (awardMode === 'COMBINED_SECTION' ? '#fff' : '#92400e') + '">Combined Section Award List</button>' +
+              '<button type="button" class="aw-mode-btn" data-mode="MULTISUBJECT" style="padding:8px 14px;border-radius:6px;border:1px solid #0f766e;cursor:pointer;font-weight:700;font-size:12.5px;background:' + (awardMode === 'MULTISUBJECT' ? '#0f766e' : '#f0fdfa') + ';color:' + (awardMode === 'MULTISUBJECT' ? '#fff' : '#115e59') + '">Multisubject Award List</button>' +
+              '<button type="button" class="aw-mode-btn" data-mode="QUICK" style="padding:8px 14px;border-radius:6px;border:1px solid #2563eb;cursor:pointer;font-weight:700;font-size:12.5px;background:' + (awardMode === 'QUICK' ? '#2563eb' : '#eff6ff') + ';color:' + (awardMode === 'QUICK' ? '#fff' : '#1e40af') + '">Quick Marks Entry &nearr;</button>' +
+            '</div>' +
+          '</div>';
 
-        exBody = '<div class="panel">' +
-          '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
-            '<div><strong>3. Class-Wise Bulk Marks Entry:</strong> Select Class, Term &amp; Subject to enter marks for the whole class at once.</div>' +
+        let awardContent = '';
+
+        if (awardMode === 'SINGLE') {
+          const classStudents = allStudents.filter(s => s.class_name === examSelClass && (s.status || 'ACTIVE') === 'ACTIVE');
+          const existingSubjectMarks = allMarks.filter(m => m.class_name === examSelClass && m.exam_title === examSelTerm && m.subject_name === examSelSubject);
+          const existingMap = {};
+          existingSubjectMarks.forEach(m => { existingMap[m.student_name] = m; });
+          const defaultTotal = existingSubjectMarks[0] ? existingSubjectMarks[0].total_marks : 100;
+
+          awardContent = '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
+            '<div><strong>1. Single Subject Award List:</strong> Select Class/Section, Exam Term &amp; Subject.</div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
               '<select id="exClassSel">' + classOptions + '</select>' +
               '<select id="exTermSel">' + termOptionsHtml + '</select>' +
               '<select id="exSubjSel">' + subjectOptions + '</select>' +
-              '<label style="font-size:12px;font-weight:700">Max Marks:</label>' +
+              '<label style="font-size:12px;font-weight:700">Total Marks:</label>' +
               '<input id="bulkMaxMarks" type="number" value="' + defaultTotal + '" style="width:75px" />' +
+              '<button type="button" class="btn-outline" id="printBlankAwardBtn">Print Blank Award List</button>' +
             '</div>' +
           '</div>' +
           (classStudents.length
-            ? '<table><thead><tr><th>Adm No</th><th>Student Name</th><th>Father Name</th><th>Obtained Marks</th></tr></thead>' +
-              '<tbody>' + classStudents.map(st => {
+            ? '<table id="awardSingleTable"><thead><tr><th>#</th><th>Adm No</th><th>Student Name</th><th>Father Name</th><th>Total Marks</th><th>Obtained Marks</th><th>% / Grade</th></tr></thead>' +
+              '<tbody>' + classStudents.map((st, idx) => {
                 const prev = existingMap[st.full_name];
-                return '<tr class="mk-row" data-adm="' + (st.admission_no || '') + '" data-name="' + st.full_name + '">' +
+                const prevObt = prev ? prev.marks_obtained : '';
+                const pctStr = prevObt !== '' ? ((Number(prevObt) / Number(defaultTotal)) * 100).toFixed(1) + '% (' + (prev.grade || '-') + ')' : '-';
+                return '<tr class="mk-row" data-adm="' + (st.admission_no || '') + '" data-name="' + st.full_name + '" data-cls="' + st.class_name + '">' +
+                  '<td>' + (idx + 1) + '</td>' +
                   '<td><strong>' + (st.admission_no || '-') + '</strong></td>' +
                   '<td>' + st.full_name + '</td>' +
                   '<td>' + (st.guardian_name || '-') + '</td>' +
-                  '<td><input type="number" step="0.5" class="mk-obt-inp" value="' + (prev ? prev.marks_obtained : '') + '" placeholder="Enter Marks" style="width:130px" /></td>' +
+                  '<td>' + defaultTotal + '</td>' +
+                  '<td><input type="number" step="0.5" class="mk-obt-inp" value="' + prevObt + '" placeholder="Obtained" style="width:120px;border:1.5px solid #2563eb" /></td>' +
+                  '<td><strong>' + pctStr + '</strong></td>' +
                 '</tr>';
               }).join('') + '</tbody></table>' +
-              '<div style="margin-top:14px;text-align:right"><button type="button" class="btn" style="background:#059669;padding:11px 22px" id="saveBulkMarksBtn">Save Class Marks (' + examSelSubject + ' - ' + examSelTerm + ')</button></div>'
-            : '<p style="color:#64748b;padding:12px;background:#f8fafc;border-radius:8px">No active students found in <strong>' + examSelClass + '</strong>.</p>'
-          ) +
-        '</div>';
+              '<div style="margin-top:14px;display:flex;justify-content:flex-end;gap:10px">' +
+                '<button type="button" class="btn" style="background:#059669;padding:11px 22px;font-size:14px" id="saveBulkMarksBtn">&#10004; Save &amp; Update Marks (' + examSelSubject + ')</button>' +
+              '</div>'
+            : '<div style="background:#fffbeb;border:1px solid #fde68a;padding:14px;border-radius:8px;margin-bottom:12px">' +
+                '<p style="margin:0 0 10px;color:#92400e"><strong>Note:</strong> No students are admitted in <strong>' + examSelClass + '</strong> yet. You can add students in Module 02 OR enter a student\\'s obtained marks directly below:</p>' +
+                '<form class="grid-form ex-form" data-table="exam_marks">' +
+                  '<input type="hidden" name="exam_title" value="' + examSelTerm + '" />' +
+                  '<input type="hidden" name="class_name" value="' + examSelClass + '" />' +
+                  '<input type="hidden" name="subject_name" value="' + examSelSubject + '" />' +
+                  '<input name="admission_no" placeholder="Adm No (e.g. ADM-101)" required />' +
+                  '<input name="student_name" placeholder="Student Full Name" required />' +
+                  '<input name="marks_obtained" type="number" step="0.5" placeholder="Obtained Marks" required />' +
+                  '<input name="total_marks" type="number" value="' + defaultTotal + '" placeholder="Total Marks" required />' +
+                  '<button type="submit" class="btn" style="background:#059669">+ Add &amp; Save Marks</button>' +
+                '</form>' +
+              '</div>'
+          );
+        } else if (awardMode === 'COMBINED_SECTION') {
+          const baseStudents = allStudents.filter(s => String(s.class_name || '').startsWith(examBaseClass + ' -') && (s.status || 'ACTIVE') === 'ACTIVE');
+          const existingCombined = allMarks.filter(m => String(m.class_name || '').startsWith(examBaseClass + ' -') && m.exam_title === examSelTerm && m.subject_name === examSelSubject);
+          const existingMap = {};
+          existingCombined.forEach(m => { existingMap[m.student_name + '|' + m.class_name] = m; });
+          const defaultTotal = existingCombined[0] ? existingCombined[0].total_marks : 100;
+
+          awardContent = '<div class="bulk-bar" style="background:#fffbeb;border-color:#fde68a">' +
+            '<div><strong>2. Combined Section Award List:</strong> All sections of <strong>' + examBaseClass + '</strong> in one sheet.</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="exBaseClassSel">' + baseClassOptions + '</select>' +
+              '<select id="exTermSel">' + termOptionsHtml + '</select>' +
+              '<select id="exSubjSel">' + subjectOptions + '</select>' +
+              '<label style="font-size:12px;font-weight:700">Total Marks:</label>' +
+              '<input id="bulkMaxMarks" type="number" value="' + defaultTotal + '" style="width:75px" />' +
+            '</div>' +
+          '</div>' +
+          (baseStudents.length
+            ? '<table><thead><tr><th>#</th><th>Adm No</th><th>Student Name</th><th>Section</th><th>Total Marks</th><th>Obtained Marks</th></tr></thead>' +
+              '<tbody>' + baseStudents.map((st, idx) => {
+                const prev = existingMap[st.full_name + '|' + st.class_name];
+                return '<tr class="mk-row" data-adm="' + (st.admission_no || '') + '" data-name="' + st.full_name + '" data-cls="' + st.class_name + '">' +
+                  '<td>' + (idx + 1) + '</td>' +
+                  '<td><strong>' + (st.admission_no || '-') + '</strong></td>' +
+                  '<td>' + st.full_name + '</td>' +
+                  '<td><span class="pill">' + st.class_name + '</span></td>' +
+                  '<td>' + defaultTotal + '</td>' +
+                  '<td><input type="number" step="0.5" class="mk-obt-inp" value="' + (prev ? prev.marks_obtained : '') + '" placeholder="Obtained" style="width:120px;border:1.5px solid #d97706" /></td>' +
+                '</tr>';
+              }).join('') + '</tbody></table>' +
+              '<div style="margin-top:14px;text-align:right">' +
+                '<button type="button" class="btn" style="background:#d97706;padding:11px 22px;font-size:14px" id="saveCombinedSecBtn">&#10004; Save Combined Section Marks (' + baseStudents.length + ' Students)</button>' +
+              '</div>'
+            : '<p style="color:#64748b;padding:12px;background:#fff;border-radius:8px">No active students found across sections of <strong>' + examBaseClass + '</strong>.</p>'
+          );
+        } else if (awardMode === 'MULTISUBJECT') {
+          const classStudents = allStudents.filter(s => s.class_name === examSelClass && (s.status || 'ACTIVE') === 'ACTIVE');
+          const activeSubs = subjectsArray.slice(0, 8);
+          const classTermMarks = allMarks.filter(m => m.class_name === examSelClass && m.exam_title === examSelTerm);
+          const markLookup = {};
+          classTermMarks.forEach(m => { markLookup[m.student_name + '|' + m.subject_name] = m; });
+
+          awardContent = '<div class="bulk-bar" style="background:#f0fdfa;border-color:#99f6e4">' +
+            '<div><strong>3. Multisubject Award List:</strong> Enter obtained marks for all subjects of <strong>' + examSelClass + '</strong> at once.</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="exClassSel">' + classOptions + '</select>' +
+              '<select id="exTermSel">' + termOptionsHtml + '</select>' +
+              '<label style="font-size:12px;font-weight:700">Max/Subject:</label>' +
+              '<input id="multiMaxMarks" type="number" value="100" style="width:70px" />' +
+            '</div>' +
+          '</div>' +
+          (classStudents.length
+            ? '<div style="overflow-x:auto"><table><thead><tr><th>Adm No</th><th>Student Name</th>' +
+              activeSubs.map(s => '<th style="text-align:center">' + s.subject_name + '</th>').join('') +
+              '</tr></thead><tbody>' +
+              classStudents.map(st => '<tr class="multi-row" data-adm="' + (st.admission_no || '') + '" data-name="' + st.full_name + '">' +
+                '<td><strong>' + (st.admission_no || '-') + '</strong></td>' +
+                '<td><strong>' + st.full_name + '</strong></td>' +
+                activeSubs.map(s => {
+                  const found = markLookup[st.full_name + '|' + s.subject_name];
+                  return '<td style="text-align:center"><input type="number" step="0.5" class="multi-inp" data-subj="' + s.subject_name + '" value="' + (found ? found.marks_obtained : '') + '" placeholder="-" style="width:68px;text-align:center" /></td>';
+                }).join('') +
+              '</tr>').join('') +
+              '</tbody></table></div>' +
+              '<div style="margin-top:14px;text-align:right">' +
+                '<button type="button" class="btn" style="background:#0f766e;padding:11px 22px;font-size:14px" id="saveMultiSubjBtn">&#10004; Save All Subjects Marks (' + examSelClass + ')</button>' +
+              '</div>'
+            : '<p style="color:#64748b;padding:12px;background:#fff;border-radius:8px">No active students found in <strong>' + examSelClass + '</strong>. Admit students in Module 02 first.</p>'
+          );
+        } else if (awardMode === 'QUICK') {
+          const recentMarks = allMarks.slice(0, 25);
+          awardContent = '<div class="bulk-bar" style="background:#eff6ff;border-color:#93c5fd">' +
+            '<div><strong>4. Quick Marks Entry:</strong> Fast single-screen marks entry &amp; recent saved marks log.</div>' +
+          '</div>' +
+          '<form class="grid-form ex-form" data-table="exam_marks">' +
+            '<select name="exam_title">' + termOptionsHtml + '</select>' +
+            '<select name="class_name">' + classOptions + '</select>' +
+            '<select name="subject_name">' + subjectOptions + '</select>' +
+            '<input name="admission_no" placeholder="Adm No (ADM-101)" required />' +
+            '<input name="student_name" placeholder="Student Full Name" required />' +
+            '<input name="marks_obtained" type="number" step="0.5" placeholder="Obtained Marks" required />' +
+            '<input name="total_marks" type="number" value="100" placeholder="Total Marks" required />' +
+            '<button class="btn" style="background:#2563eb" type="submit">+ Save Quick Marks</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Term</th><th>Class</th><th>Adm No</th><th>Student</th><th>Subject</th><th>Obtained / Total</th><th>Grade</th><th>Action</th></tr></thead>' +
+          '<tbody>' + recentMarks.map(r => '<tr><td>' + r.exam_title + '</td><td>' + (r.class_name || '-') + '</td><td>' + (r.admission_no || '-') + '</td><td><strong>' + r.student_name + '</strong></td><td>' + r.subject_name + '</td><td><strong>' + r.marks_obtained + ' / ' + r.total_marks + '</strong></td><td><strong>' + (r.grade || '-') + '</strong></td>' +
+          '<td><button class="btn-del" data-table="exam_marks" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table>';
+        }
+
+        exBody = '<div class="panel">' + awardToolbar + awardContent + '</div></div>';
       } else if (examTab === 'traits') {
         const classStudents = allStudents.filter(s => s.class_name === examSelClass && (s.status || 'ACTIVE') === 'ACTIVE');
         const stOptions = classStudents.length
@@ -2285,14 +2416,13 @@ const CLIENT_JS = Buffer.from(`
         exBody = '<div class="panel">' +
           '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
             '<div><strong>6. Three Result Card Templates + Interactive Edit Button:</strong><br>' +
-            '<small style="color:#1e3a8a">Print <strong>1st Term</strong>, <strong>2nd Term (with 1st Term Comparison)</strong>, or <strong>Final Term (Auto-Merged 1st+2nd+Final)</strong> — or click <strong>Edit Traits/Card</strong>.</small></div>' +
+            '<small style="color:#1e3a8a">Print <strong>1st Term</strong>, <strong>2nd Term (with 1st Term Comparison)</strong>, or <strong>Final Term (Auto-Merged 1st+2nd+Final)</strong> — or click <strong>Edit</strong>.</small></div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
               '<select id="exClassSel">' + classOptions + '</select>' +
               '<select id="exTermSel">' + termOptionsHtml + '</select>' +
             '</div>' +
           '</div>' +
 
-          // Inline Quick Edit Drawer for Personality Traits & Remarks
           '<div id="editCardModal" style="display:none;background:#fefce8;border:2px solid #f59e0b;padding:16px;border-radius:10px;margin-bottom:16px">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
               '<h3 style="margin:0;color:#92400e">Edit Student Personality Traits &amp; Remarks — <span id="editStTitle"></span></h3>' +
@@ -2362,10 +2492,19 @@ const CLIENT_JS = Buffer.from(`
         b.onclick = () => { examTab = b.dataset.tab; selectModule('examinations'); };
       });
 
+      document.querySelectorAll('.aw-mode-btn').forEach(b => {
+        b.onclick = () => { awardMode = b.dataset.mode; selectModule('examinations'); };
+      });
+
       const exCls = document.getElementById('exClassSel');
       if (exCls) {
         exCls.value = examSelClass;
         exCls.onchange = () => { examSelClass = exCls.value; selectModule('examinations'); };
+      }
+      const exBaseCls = document.getElementById('exBaseClassSel');
+      if (exBaseCls) {
+        exBaseCls.value = examBaseClass;
+        exBaseCls.onchange = () => { examBaseClass = exBaseCls.value; selectModule('examinations'); };
       }
       const exTrm = document.getElementById('exTermSel');
       if (exTrm) {
@@ -2387,6 +2526,7 @@ const CLIENT_JS = Buffer.from(`
             headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
             body: JSON.stringify(body)
           });
+          alert('Saved successfully!');
           selectModule('examinations');
         };
       });
@@ -2402,6 +2542,16 @@ const CLIENT_JS = Buffer.from(`
         };
       });
 
+      const printBlankAwardBtn = document.getElementById('printBlankAwardBtn');
+      if (printBlankAwardBtn) {
+        printBlankAwardBtn.onclick = () => {
+          const rows = Array.from(document.querySelectorAll('.mk-row')).map((r, idx) =>
+            '<tr><td style="padding:8px;border:1px solid #cbd5e1">' + (idx + 1) + '</td><td style="padding:8px;border:1px solid #cbd5e1">' + r.dataset.adm + '</td><td style="padding:8px;border:1px solid #cbd5e1"><strong>' + r.dataset.name + '</strong></td><td style="padding:8px;border:1px solid #cbd5e1;width:110px"></td><td style="padding:8px;border:1px solid #cbd5e1;width:130px"></td></tr>'
+          ).join('');
+          printCustomReport('SINGLE SUBJECT AWARD LIST — ' + examSelSubject.toUpperCase() + ' (' + examSelTerm + ')', examSelClass, ['#', 'Adm No', 'Student Name', 'Total Marks', 'Obtained Marks'], rows);
+        };
+      }
+
       const saveBulkMarksBtn = document.getElementById('saveBulkMarksBtn');
       if (saveBulkMarksBtn) {
         saveBulkMarksBtn.onclick = async () => {
@@ -2416,7 +2566,7 @@ const CLIENT_JS = Buffer.from(`
               const gr = computeGradeFromRules(pct, gradingRules);
               records.push({
                 exam_title: examSelTerm,
-                class_name: examSelClass,
+                class_name: row.dataset.cls || examSelClass,
                 admission_no: row.dataset.adm,
                 student_name: row.dataset.name,
                 subject_name: examSelSubject,
@@ -2426,6 +2576,10 @@ const CLIENT_JS = Buffer.from(`
               });
             }
           });
+          if (!records.length) {
+            saveBulkMarksBtn.innerText = 'Save & Update Marks (' + examSelSubject + ')';
+            return alert('Please enter obtained marks for at least 1 student before saving!');
+          }
           const res = await fetch('/?api=save_bulk_marks', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
@@ -2433,6 +2587,79 @@ const CLIENT_JS = Buffer.from(`
           });
           const out = await res.json();
           alert(out.ok ? 'Saved marks for ' + out.count + ' students!' : 'Save failed');
+          selectModule('examinations');
+        };
+      }
+
+      const saveCombinedSecBtn = document.getElementById('saveCombinedSecBtn');
+      if (saveCombinedSecBtn) {
+        saveCombinedSecBtn.onclick = async () => {
+          saveCombinedSecBtn.innerText = 'Saving...';
+          const maxM = Number(document.getElementById('bulkMaxMarks').value || 100);
+          const records = [];
+          document.querySelectorAll('.mk-row').forEach(row => {
+            const val = row.querySelector('.mk-obt-inp').value;
+            if (val !== '') {
+              const obt = Number(val);
+              const pct = (obt / maxM) * 100;
+              const gr = computeGradeFromRules(pct, gradingRules);
+              records.push({
+                exam_title: examSelTerm,
+                class_name: row.dataset.cls,
+                admission_no: row.dataset.adm,
+                student_name: row.dataset.name,
+                subject_name: examSelSubject,
+                marks_obtained: obt,
+                total_marks: maxM,
+                grade: gr.grade
+              });
+            }
+          });
+          if (!records.length) return alert('Enter marks for at least 1 student first!');
+          const res = await fetch('/?api=save_bulk_marks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ examTitle: examSelTerm, className: 'ALL_SECTIONS', subjectName: examSelSubject, records })
+          });
+          const out = await res.json();
+          alert(out.ok ? 'Saved Combined Section marks for ' + out.count + ' students!' : 'Save failed');
+          selectModule('examinations');
+        };
+      }
+
+      const saveMultiSubjBtn = document.getElementById('saveMultiSubjBtn');
+      if (saveMultiSubjBtn) {
+        saveMultiSubjBtn.onclick = async () => {
+          saveMultiSubjBtn.innerText = 'Saving All Subjects...';
+          const maxM = Number(document.getElementById('multiMaxMarks').value || 100);
+          const records = [];
+          document.querySelectorAll('.multi-row').forEach(row => {
+            row.querySelectorAll('.multi-inp').forEach(inp => {
+              if (inp.value !== '') {
+                const obt = Number(inp.value);
+                const pct = (obt / maxM) * 100;
+                const gr = computeGradeFromRules(pct, gradingRules);
+                records.push({
+                  exam_title: examSelTerm,
+                  class_name: examSelClass,
+                  admission_no: row.dataset.adm,
+                  student_name: row.dataset.name,
+                  subject_name: inp.dataset.subj,
+                  marks_obtained: obt,
+                  total_marks: maxM,
+                  grade: gr.grade
+                });
+              }
+            });
+          });
+          if (!records.length) return alert('Enter marks in at least 1 subject cell first!');
+          const res = await fetch('/?api=save_bulk_marks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ examTitle: examSelTerm, className: examSelClass, subjectName: 'MULTI_SUBJECT', records })
+          });
+          const out = await res.json();
+          alert(out.ok ? 'Saved ' + out.count + ' multisubject mark entries!' : 'Save failed');
           selectModule('examinations');
         };
       }
@@ -2447,7 +2674,6 @@ const CLIENT_JS = Buffer.from(`
         };
       }
 
-      // 3 Result Card Templates (FIRST, SECOND, FINAL)
       document.querySelectorAll('.tpl-btn').forEach(b => {
         b.onclick = () => {
           const card = window._compiledCards[Number(b.dataset.idx)];
@@ -2455,7 +2681,6 @@ const CLIENT_JS = Buffer.from(`
         };
       });
 
-      // Edit Button Handler for Result Card Traits & Bonus
       document.querySelectorAll('.edit-card-btn').forEach(b => {
         b.onclick = () => {
           const card = window._compiledCards[Number(b.dataset.idx)];
