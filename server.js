@@ -13,7 +13,7 @@ const SYSTEM_CATALOG = [
   { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Class-Wise Filter', 'Bulk Class Promotion', 'Student ID Cards', 'Transfer & Alumni Status', 'Parent & Guardian Records'] },
   { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus (JPG)', 'Class Timetable', 'Lesson Planning', 'Homework & Diary (JPG)', 'Learning Management System (LMS)'] },
   { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Section-Wise Student Attendance', 'Daily & Weekly / 4-Day Absent Tracker', 'Teacher & Staff Attendance', 'Student Leave Requests', 'Staff Leave Requests', 'Daily Class/Section Summary Report', 'Age-Wise Student List', 'Student Strength Report'] },
-  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'A4 Report Cards'] },
+  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling (Date Sheet)', 'Class-Wise Bulk Marks Entry', '5 Personality Traits & Assessments', 'Grading Criteria', 'Auto-Merged Final Result & Positions', 'Multi-Subject A4 Report Cards', 'Examination Gazette Reports'] },
   { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses'] },
   { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Bulk Staff CSV Import', 'Departments & Designations', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance'] },
   { id: '08', key: 'operations', name: '08. School Administration & Operations', subModules: ['School Profile', 'Campus & Branch Management', 'Front Desk Management', 'Visitor Management', 'Library Management', 'Transport Management', 'Hostel Management', 'Inventory & Stock', 'Asset Management'] },
@@ -89,9 +89,23 @@ const DEFAULT_SUBJECTS_PRESET = [
   { subject_code: 'ART', subject_name: 'VArt', category: 'Activity' }
 ];
 
+const DEFAULT_GRADING_PRESET = [
+  { grade_label: 'A+', min_pct: 90, max_pct: 100, remarks: 'Outstanding Performance' },
+  { grade_label: 'A', min_pct: 80, max_pct: 89.99, remarks: 'Excellent Effort' },
+  { grade_label: 'B', min_pct: 70, max_pct: 79.99, remarks: 'Very Good' },
+  { grade_label: 'C', min_pct: 60, max_pct: 69.99, remarks: 'Good / Satisfactory' },
+  { grade_label: 'D', min_pct: 40, max_pct: 59.99, remarks: 'Needs Improvement' },
+  { grade_label: 'F', min_pct: 0, max_pct: 39.99, remarks: 'Fail / Re-Appear' }
+];
+
 const fallbackStore = {
   students: [], classes: [], subjects_master: [], subject_allocations: [], academic_years: [], syllabus_records: [], class_timetable: [], lesson_plans: [], homework_records: [], lms_materials: [],
-  attendance: [], leave_requests: [], exam_marks: [], fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [],
+  attendance: [], leave_requests: [], exam_marks: [], exam_terms: [
+    { id: 1, term_name: '1st Term', passing_pct: 40, is_published: true },
+    { id: 2, term_name: '2nd Term', passing_pct: 40, is_published: true },
+    { id: 3, term_name: 'Final Term', passing_pct: 40, is_published: true }
+  ], exam_datesheet: [], student_assessments: [], grading_rules: DEFAULT_GRADING_PRESET.map((g, i) => ({ id: i + 1, ...g })),
+  fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [],
   school_branding: [{ id: 1, school_name: 'THE LEARNING ZONE', school_address: 'Adda 143 Murad, Hasilpur', school_phone: '0300-1234567', school_slogan: 'Soaring To Achieve Excellence Together', school_logo: '' }]
 };
 
@@ -200,6 +214,14 @@ app.use(async (req, res, next) => {
       return res.json({ ok: true, added: toAdd.length });
     }
 
+    if (apiAction === 'preset_grading' && req.method === 'POST') {
+      const existing = await dbGet('grading_rules');
+      const existingLabels = new Set(existing.map(g => g.grade_label));
+      const toAdd = DEFAULT_GRADING_PRESET.filter(p => !existingLabels.has(p.grade_label));
+      if (toAdd.length) await dbInsert('grading_rules', toAdd);
+      return res.json({ ok: true, added: toAdd.length });
+    }
+
     if (apiAction === 'set_active_year' && req.method === 'POST') {
       const { id } = req.body || {};
       const years = await dbGet('academic_years');
@@ -214,6 +236,27 @@ app.use(async (req, res, next) => {
       const { id, status } = req.body || {};
       await dbUpdate('syllabus_records', { status }, id);
       return res.json({ ok: true });
+    }
+
+    if (apiAction === 'toggle_publish_term' && req.method === 'POST') {
+      const { id, is_published } = req.body || {};
+      await dbUpdate('exam_terms', { is_published }, id);
+      await audit(req.headers['x-user'], `Updated term #${id} publish status to ${is_published}`, 'examinations');
+      return res.json({ ok: true });
+    }
+
+    if (apiAction === 'save_bulk_marks' && req.method === 'POST') {
+      const { examTitle, className, subjectName, records } = req.body || {};
+      const existing = await dbGet('exam_marks');
+      const oldRows = existing.filter(m => m.exam_title === examTitle && m.class_name === className && m.subject_name === subjectName);
+      for (const old of oldRows) {
+        await dbDelete('exam_marks', old.id);
+      }
+      if (Array.isArray(records) && records.length) {
+        await dbInsert('exam_marks', records);
+      }
+      await audit(req.headers['x-user'], `Saved bulk marks for ${className} - ${subjectName} (${examTitle})`, 'examinations');
+      return res.json({ ok: true, count: records.length });
     }
 
     if (apiAction === 'save_class_attendance' && req.method === 'POST') {
@@ -280,7 +323,7 @@ app.use(async (req, res, next) => {
         const payload = { ...req.body };
         if (table === 'exam_marks') {
           const pct = (Number(payload.marks_obtained) / Number(payload.total_marks)) * 100;
-          payload.grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : 'F';
+          payload.grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : pct >= 40 ? 'D' : 'F';
         }
         if (table === 'fee_challans') {
           const due = Number(payload.amount_due);
@@ -308,12 +351,17 @@ const CLIENT_JS = Buffer.from(`
   const CATALOG = ${JSON.stringify(SYSTEM_CATALOG)};
   const PRESET_CLASSES = ${JSON.stringify(SCHOOL_CLASSES_PRESET)};
   const DEFAULT_SUBJECTS = ${JSON.stringify(DEFAULT_SUBJECTS_PRESET)};
+  const DEFAULT_GRADING = ${JSON.stringify(DEFAULT_GRADING_PRESET)};
   let currentUser = localStorage.getItem('tlz_user');
   let currentRole = localStorage.getItem('tlz_role');
   let lastRows = [];
   let studentFilterClass = 'ALL';
   let acadTab = 'homework';
   let attTab = 'student_att';
+  let examTab = 'compiled_results';
+  let examSelClass = '';
+  let examSelTerm = 'Final Term';
+  let examSelSubject = 'English';
   let ttFilterClass = 'ALL';
   let hwCardClass = '';
   let hwCardDate = new Date().toISOString().split('T')[0];
@@ -364,6 +412,15 @@ const CLIENT_JS = Buffer.from(`
     if (c.includes('class 7') || c.includes('class 8')) return CLASS_COLOR_THEMES.ORANGE;
     if (c.includes('9th') || c.includes('10th')) return CLASS_COLOR_THEMES.CRIMSON;
     return CLASS_COLOR_THEMES.EMERALD;
+  }
+
+  function computeGradeFromRules(pct, rules) {
+    const list = rules && rules.length ? rules : DEFAULT_GRADING;
+    const sorted = [...list].sort((a, b) => Number(b.min_pct) - Number(a.min_pct));
+    for (const r of sorted) {
+      if (pct >= Number(r.min_pct)) return { grade: r.grade_label, remarks: r.remarks || '' };
+    }
+    return { grade: 'F', remarks: 'Fail' };
   }
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -800,6 +857,115 @@ const CLIENT_JS = Buffer.from(`
     w.print();
   }
 
+  function printFullReportCard(cardData, termTitle) {
+    const today = formatDateDDMMYYYY();
+    const w = window.open('', '_blank', 'width=900,height=1020');
+    const brandingHeader = schoolBranding.school_logo
+      ? '<img src="' + schoolBranding.school_logo + '" style="height:68px;width:68px;object-fit:contain;border-radius:8px" />'
+      : '<div style="width:68px;height:68px;background:#1e3a8a;color:#fbbf24;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px;border:2px solid #fbbf24">TLZ</div>';
+
+    const isFinal = termTitle.toLowerCase().includes('final');
+    const subjectRowsHtml = cardData.subjects.map((sub, i) => {
+      const diff = sub.secondObt !== null && sub.firstObt !== null ? (sub.secondObt - sub.firstObt) : null;
+      const diffBadge = diff === null ? '-' : (diff > 0 ? '<span style="color:#16a34a;font-weight:700">+' + diff + ' &uarr;</span>' : diff < 0 ? '<span style="color:#dc2626;font-weight:700">' + diff + ' &darr;</span>' : '0');
+      return '<tr>' +
+        '<td style="padding:7px 9px;border:1px solid #cbd5e1">' + (i + 1) + '</td>' +
+        '<td style="padding:7px 9px;border:1px solid #cbd5e1"><strong>' + sub.subject + '</strong></td>' +
+        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + (sub.firstObt !== null ? sub.firstObt + '/' + sub.firstTot : '-') + '</td>' +
+        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + (sub.secondObt !== null ? sub.secondObt + '/' + sub.secondTot : '-') + '</td>' +
+        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + diffBadge + '</td>' +
+        (isFinal ? '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + (sub.finalObt !== null ? sub.finalObt + '/' + sub.finalTot : '-') + '</td>' : '') +
+        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center;background:#f8fafc"><strong>' + sub.grandObt + ' / ' + sub.grandTot + '</strong></td>' +
+        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + sub.pct.toFixed(1) + '%</td>' +
+        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center"><strong>' + sub.grade + '</strong></td>' +
+      '</tr>';
+    }).join('');
+
+    const traits = cardData.traits || {
+      punctuality: 'Excellent',
+      discipline: 'Excellent',
+      cleanliness: 'Good',
+      participation: 'Good',
+      homework_habit: 'Excellent',
+      teacher_remarks: 'Keep up the good work!'
+    };
+
+    w.document.write('<!DOCTYPE html><html><head><title>Result Card - ' + cardData.studentName + '</title>' +
+      '<style>@page{size:A4;margin:12mm}body{font-family:system-ui,sans-serif;color:#0f172a;margin:0}' +
+      '.box{border:3px double #1e3a8a;padding:18px;border-radius:10px}' +
+      '.hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1e3a8a;padding-bottom:10px;margin-bottom:12px}' +
+      '.pill{background:#1e3a8a;color:#fff;padding:5px 14px;border-radius:6px;font-weight:700;font-size:13px;display:inline-block;margin-bottom:10px}' +
+      'table{width:100%;border-collapse:collapse;font-size:12px}</style></head><body>' +
+      '<div class="box">' +
+        '<div class="hdr"><div style="display:flex;align-items:center;gap:12px">' + brandingHeader +
+        '<div><h1 style="margin:0;font-size:20px;color:#1e3a8a">' + schoolBranding.school_name + '</h1>' +
+        '<p style="margin:2px 0 0;font-size:12px;color:#475569">' + schoolBranding.school_address + ' | Ph: ' + schoolBranding.school_phone + '</p></div></div>' +
+        '<div style="text-align:right;font-size:11.5px"><strong>Session:</strong> 2026-2027<br><strong>Issued:</strong> ' + today + '</div></div>' +
+
+        '<div style="display:flex;justify-content:space-between;align-items:center">' +
+          '<div class="pill">OFFICIAL PROGRESS REPORT CARD — ' + termTitle.toUpperCase() + '</div>' +
+          '<div style="background:#fef08a;color:#713f12;padding:5px 12px;border-radius:6px;font-weight:800;font-size:12.5px">CLASS POSITION: ' + cardData.positionLabel + '</div>' +
+        '</div>' +
+
+        '<table style="margin-bottom:12px;background:#f8fafc"><tr>' +
+          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Student Name:</strong> ' + cardData.studentName + '</td>' +
+          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Adm No:</strong> ' + cardData.admissionNo + '</td>' +
+          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Class &amp; Section:</strong> ' + cardData.className + '</td>' +
+        '</tr><tr>' +
+          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Father Name:</strong> ' + cardData.guardianName + '</td>' +
+          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Practical / Viva Bonus:</strong> +' + cardData.practicalBonus + '</td>' +
+          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Result Status:</strong> <strong style="color:' + (cardData.passed ? '#16a34a' : '#dc2626') + '">' + (cardData.passed ? 'PASSED / PROMOTED' : 'NEEDS IMPROVEMENT') + '</strong></td>' +
+        '</tr></table>' +
+
+        '<h4 style="margin:6px 0;color:#1e3a8a;font-size:13px">1. ACADEMIC PERFORMANCE &amp; TERM-WISE COMPARISON</h4>' +
+        '<table><thead><tr style="background:#1e3a8a;color:#fff">' +
+          '<th style="padding:7px;border:1px solid #1e3a8a">#</th>' +
+          '<th style="padding:7px;border:1px solid #1e3a8a;text-align:left">Subject</th>' +
+          '<th style="padding:7px;border:1px solid #1e3a8a">1st Term</th>' +
+          '<th style="padding:7px;border:1px solid #1e3a8a">2nd Term</th>' +
+          '<th style="padding:7px;border:1px solid #1e3a8a">1st vs 2nd</th>' +
+          (isFinal ? '<th style="padding:7px;border:1px solid #1e3a8a">Final Exam</th>' : '') +
+          '<th style="padding:7px;border:1px solid #1e3a8a">Grand Total</th>' +
+          '<th style="padding:7px;border:1px solid #1e3a8a">%</th>' +
+          '<th style="padding:7px;border:1px solid #1e3a8a">Grade</th>' +
+        '</tr></thead><tbody>' + subjectRowsHtml +
+        '<tr style="background:#eff6ff;font-weight:800;font-size:13px">' +
+          '<td colspan="' + (isFinal ? '6' : '5') + '" style="padding:8px;border:1px solid #cbd5e1;text-align:right">AGGREGATE GRAND TOTAL &amp; OVERALL GRADE:</td>' +
+          '<td style="padding:8px;border:1px solid #cbd5e1;text-align:center">' + cardData.totalObt + ' / ' + cardData.totalMax + '</td>' +
+          '<td style="padding:8px;border:1px solid #cbd5e1;text-align:center">' + cardData.overallPct.toFixed(1) + '%</td>' +
+          '<td style="padding:8px;border:1px solid #cbd5e1;text-align:center">' + cardData.overallGrade + '</td>' +
+        '</tr></tbody></table>' +
+
+        '<h4 style="margin:14px 0 6px;color:#1e3a8a;font-size:13px">2. STUDENT PERSONALITY TRAITS &amp; CHARACTER EVALUATION (5 TRAITS)</h4>' +
+        '<table><thead><tr style="background:#f1f5f9">' +
+          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">1. Punctuality &amp; Attendance</th>' +
+          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">2. Behavior &amp; Discipline</th>' +
+          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">3. Cleanliness &amp; Uniform</th>' +
+          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">4. Class Participation</th>' +
+          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">5. Homework &amp; Responsibility</th>' +
+        '</tr></thead><tbody><tr>' +
+          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.punctuality + '</td>' +
+          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.discipline + '</td>' +
+          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.cleanliness + '</td>' +
+          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.participation + '</td>' +
+          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.homework_habit + '</td>' +
+        '</tr></tbody></table>' +
+
+        '<div style="margin-top:10px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:12.5px">' +
+          '<strong>Class Teacher Remarks:</strong> ' + traits.teacher_remarks +
+        '</div>' +
+
+        '<div style="margin-top:42px;display:flex;justify-content:space-between;font-size:12px">' +
+          '<div>_____________________<br><strong>Class Teacher</strong></div>' +
+          '<div>_____________________<br><strong>Parent Signature</strong></div>' +
+          '<div style="text-align:right">_____________________<br><strong>Principal Signature &amp; Stamp</strong></div>' +
+        '</div>' +
+      '</div></body></html>');
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
   async function selectModule(key, btn) {
     document.querySelectorAll('aside button').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
@@ -1025,7 +1191,7 @@ const CLIENT_JS = Buffer.from(`
             '<div><strong>WhatsApp Group Syllabus JPG Card:</strong> Select Class, Term &amp; Color Theme to download or share.</div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
               '<select id="sylCardClassSel">' + classOptions + '</select>' +
-              '<select id="sylCardTermSel"><option>1st Term</option><option>Mid Term</option><option>Final Term</option></select>' +
+              '<select id="sylCardTermSel"><option>1st Term</option><option>2nd Term</option><option>Final Term</option></select>' +
               '<select id="sylThemeSel">' + themeOptionsHtml + '</select>' +
               '<button type="button" class="btn" style="background:#1e3a8a" id="dlSylJpgBtn">Download JPG</button>' +
               '<button type="button" class="btn" style="background:#16a34a" id="shareSylWaBtn">Share JPG on WhatsApp</button>' +
@@ -1035,7 +1201,7 @@ const CLIENT_JS = Buffer.from(`
           '<form class="grid-form acad-form" data-table="syllabus_records">' +
             '<select name="class_name" required>' + classOptions + '</select>' +
             '<select name="subject_name" required>' + subjectOptions + '</select>' +
-            '<select name="term_name"><option>1st Term</option><option>Mid Term</option><option>Final Term</option></select>' +
+            '<select name="term_name"><option>1st Term</option><option>2nd Term</option><option>Final Term</option></select>' +
             '<input name="topics" placeholder="Chapters / Syllabus Details" required />' +
             '<input type="hidden" name="status" value="IN PROGRESS" />' +
             '<button class="btn" type="submit">Add Syllabus</button>' +
@@ -1347,10 +1513,7 @@ const CLIENT_JS = Buffer.from(`
           ) +
         '</div>';
       } else if (attTab === 'absent_tracker') {
-        // Daily Absent List for selected date
         const dailyAbsents = allAttendance.filter(a => a.person_type === 'Student' && a.att_date === attSelectedDate && (a.status === 'ABSENT' || a.status === 'LEAVE'));
-
-        // Weekly Compilation (Last 7 Days up to attSelectedDate) + Consecutive 4+ Days Check
         const refDate = new Date(attSelectedDate);
         const sevenDaysAgo = new Date(refDate);
         sevenDaysAgo.setDate(refDate.getDate() - 6);
@@ -1379,7 +1542,6 @@ const CLIENT_JS = Buffer.from(`
 
         const weeklyCompiled = Object.values(byStudent).map(st => {
           const sortedDates = Array.from(st.dates).sort();
-          // Calculate max consecutive days absent
           let maxConsec = 1, curConsec = 1;
           for (let i = 1; i < sortedDates.length; i++) {
             const d1 = new Date(sortedDates[i - 1]);
@@ -1421,7 +1583,6 @@ const CLIENT_JS = Buffer.from(`
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">' +
             '<div><h3 style="margin:0;color:#991b1b">2. Weekly Absent Compilation &amp; 4+ Days Consecutive Absent Alert</h3>' +
             '<small style="color:#475569">Period: ' + formatDateDDMMYYYY(minStr) + ' to ' + formatDateDDMMYYYY(attSelectedDate) + ' (Students absent 4+ days are highlighted in Red)</small></div>' +
-            '<button type="button" class="btn-print" id="printWeeklyAbsBtn">Print Weekly Absent Report</button>' +
           '</div>' +
           '<table><thead><tr><th>Adm No</th><th>Student Name</th><th>Class &amp; Section</th><th>Total Absent (Weekly)</th><th>Absent Dates</th><th>Alert Status</th><th>WhatsApp Parent Notice</th></tr></thead>' +
           '<tbody>' + (weeklyCompiled.length
@@ -1498,8 +1659,6 @@ const CLIENT_JS = Buffer.from(`
       } else if (attTab === 'daily_summary') {
         const activeStudents = allStudents.filter(s => (s.status || 'ACTIVE') === 'ACTIVE');
         const dayRecords = allAttendance.filter(a => a.person_type === 'Student' && a.att_date === reportDate);
-
-        // Build unique class+section list from classes + students
         const sectionSet = new Set(classList.map(c => c.class_name + ' - ' + c.section_name));
         activeStudents.forEach(s => { if (s.class_name) sectionSet.add(s.class_name); });
 
@@ -1697,20 +1856,433 @@ const CLIENT_JS = Buffer.from(`
 
       bindEvents('attendance', 'attendance');
     } else if (key === 'examinations') {
-      lastRows = await (await fetch('/?api=data&table=exam_marks')).json();
-      ws.innerHTML = '<div class="panel"><h3>Marks Entry &amp; A4 Printable Report Cards</h3>' +
-        '<form class="grid-form" id="modForm">' +
-          '<input name="exam_title" placeholder="Exam (Final Term 2026)" required />' +
-          '<input name="student_name" placeholder="Student Name" required />' +
-          '<input name="subject_name" placeholder="Subject" required />' +
-          '<input name="marks_obtained" type="number" placeholder="Obtained" required />' +
-          '<input name="total_marks" type="number" value="100" required />' +
-          '<button class="btn" type="submit">Save Result</button>' +
-        '</form>' +
-        '<table><thead><tr><th>Exam</th><th>Student</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Action</th></tr></thead>' +
-        '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.exam_title + '</td><td>' + r.student_name + '</td><td>' + r.subject_name + '</td><td>' + r.marks_obtained + '/' + r.total_marks + '</td><td><strong>' + r.grade + '</strong></td>' +
-        '<td><button class="btn-print" data-title="ACADEMIC REPORT CARD" data-idx="' + idx + '">Print A4 Card</button>' +
-        '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      const [allStudents, dbClasses, dbSubjects, allMarks, examTerms, dateSheets, assessments, gradingRules] = await Promise.all([
+        (await fetch('/?api=data&table=students')).json(),
+        (await fetch('/?api=data&table=classes')).json(),
+        (await fetch('/?api=data&table=subjects_master')).json(),
+        (await fetch('/?api=data&table=exam_marks')).json(),
+        (await fetch('/?api=data&table=exam_terms')).json(),
+        (await fetch('/?api=data&table=exam_datesheet')).json(),
+        (await fetch('/?api=data&table=student_assessments')).json(),
+        (await fetch('/?api=data&table=grading_rules')).json()
+      ]);
+
+      const classList = dbClasses && dbClasses.length ? dbClasses : PRESET_CLASSES;
+      if (!examSelClass && classList.length) {
+        examSelClass = classList[0].class_name + ' - ' + classList[0].section_name;
+      }
+
+      const classOptions = buildClassOptions(dbClasses);
+      const subjectOptions = buildSubjectOptions(dbSubjects);
+      const termsList = examTerms && examTerms.length
+        ? examTerms
+        : [
+            { id: 1, term_name: '1st Term', passing_pct: 40, is_published: true },
+            { id: 2, term_name: '2nd Term', passing_pct: 40, is_published: true },
+            { id: 3, term_name: 'Final Term', passing_pct: 40, is_published: true }
+          ];
+      const termOptionsHtml = termsList.map(t => '<option value="' + t.term_name + '">' + t.term_name + '</option>').join('');
+
+      const exTabs = [
+        { id: 'terms', label: '1. Exam Types & Terms' },
+        { id: 'datesheet', label: '2. Exam Date Sheet' },
+        { id: 'bulk_marks', label: '3. Class-Wise Bulk Marks Entry' },
+        { id: 'traits', label: '4. 5 Personality Traits & Assessments' },
+        { id: 'grading', label: '5. Grading Criteria' },
+        { id: 'compiled_results', label: '6. Compiled Result, Positions & Report Cards' },
+        { id: 'gazette', label: '7. Examination Gazette Report' }
+      ];
+
+      const exTabBar = '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px">' +
+        exTabs.map(t => '<button type="button" class="ex-tab-btn" data-tab="' + t.id + '" style="padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;font-weight:600;font-size:12px;background:' + (examTab === t.id ? '#1e3a8a' : '#fff') + ';color:' + (examTab === t.id ? '#fff' : '#1e293b') + '">' + t.label + '</button>').join('') +
+      '</div>';
+
+      // Helper: Compile Class Results with Auto-Merge of 1st Term + 2nd Term into Final Term
+      const compileClassResults = (targetClass, targetTerm) => {
+        const classStudents = allStudents.filter(s => s.class_name === targetClass && (s.status || 'ACTIVE') === 'ACTIVE');
+        const classMarks = allMarks.filter(m => m.class_name === targetClass || !m.class_name);
+        const isFinal = targetTerm.toLowerCase().includes('final');
+
+        // Collect all subjects recorded for this class
+        const subSet = new Set();
+        classMarks.forEach(m => { if (m.subject_name) subSet.add(m.subject_name); });
+        if (!subSet.size) ['English', 'Urdu', 'Math', 'General Science', 'Islamiat'].forEach(s => subSet.add(s));
+        const subjectsArr = Array.from(subSet);
+
+        const compiled = classStudents.map(st => {
+          const stMarks = classMarks.filter(m => m.student_name === st.full_name);
+          const stAssess = assessments.find(a => a.student_name === st.full_name && a.term_name === targetTerm) ||
+                           assessments.find(a => a.student_name === st.full_name) || null;
+          const practicalBonus = stAssess ? Number(stAssess.practical_marks || 0) : 0;
+
+          let totalObt = 0, totalMax = 0;
+          const subjectDetails = subjectsArr.map(subName => {
+            const m1 = stMarks.find(m => m.subject_name === subName && m.exam_title === '1st Term');
+            const m2 = stMarks.find(m => m.subject_name === subName && m.exam_title === '2nd Term');
+            const mFinal = stMarks.find(m => m.subject_name === subName && m.exam_title === 'Final Term');
+            const mExact = stMarks.find(m => m.subject_name === subName && m.exam_title === targetTerm);
+
+            const firstObt = m1 ? Number(m1.marks_obtained || 0) : null;
+            const firstTot = m1 ? Number(m1.total_marks || 100) : 0;
+            const secondObt = m2 ? Number(m2.marks_obtained || 0) : null;
+            const secondTot = m2 ? Number(m2.total_marks || 100) : 0;
+            const finalObt = mFinal ? Number(mFinal.marks_obtained || 0) : null;
+            const finalTot = mFinal ? Number(mFinal.total_marks || 100) : 0;
+
+            let grandObt = 0, grandTot = 0;
+            if (isFinal) {
+              // Final Term automatically receives 1st Term + 2nd Term + Final Term marks
+              grandObt = (firstObt || 0) + (secondObt || 0) + (finalObt || 0);
+              grandTot = firstTot + secondTot + finalTot;
+            } else if (mExact) {
+              grandObt = Number(mExact.marks_obtained || 0);
+              grandTot = Number(mExact.total_marks || 100);
+            }
+
+            totalObt += grandObt;
+            totalMax += grandTot;
+            const pct = grandTot > 0 ? (grandObt / grandTot) * 100 : 0;
+            const grObj = computeGradeFromRules(pct, gradingRules);
+
+            return {
+              subject: subName,
+              firstObt, firstTot,
+              secondObt, secondTot,
+              finalObt, finalTot,
+              grandObt, grandTot,
+              pct,
+              grade: grandTot > 0 ? grObj.grade : '-'
+            };
+          }).filter(sd => sd.grandTot > 0 || sd.firstObt !== null || sd.secondObt !== null);
+
+          totalObt += practicalBonus;
+          const overallPct = totalMax > 0 ? (totalObt / totalMax) * 100 : 0;
+          const overallGr = computeGradeFromRules(overallPct, gradingRules);
+          const termConfig = termsList.find(t => t.term_name === targetTerm) || { passing_pct: 40 };
+          const passed = totalMax > 0 && overallPct >= Number(termConfig.passing_pct || 40);
+
+          return {
+            studentName: st.full_name,
+            admissionNo: st.admission_no || '-',
+            guardianName: st.guardian_name || '-',
+            phone: st.phone || '',
+            className: targetClass,
+            subjects: subjectDetails,
+            practicalBonus,
+            totalObt,
+            totalMax,
+            overallPct,
+            overallGrade: totalMax > 0 ? overallGr.grade : '-',
+            passed,
+            traits: stAssess,
+            positionRank: 0,
+            positionLabel: '-'
+          };
+        });
+
+        // Sort descending by totalObt to assign 1st, 2nd, 3rd positions
+        const ranked = [...compiled].sort((a, b) => b.totalObt - a.totalObt);
+        ranked.forEach((item, idx) => {
+          if (item.totalMax > 0) {
+            item.positionRank = idx + 1;
+            item.positionLabel = idx === 0 ? '1st Position' : idx === 1 ? '2nd Position' : idx === 2 ? '3rd Position' : (idx + 1) + 'th';
+          }
+        });
+        return ranked;
+      };
+
+      let exBody = '';
+
+      if (examTab === 'terms') {
+        exBody = '<div class="panel"><h3>1. Exam Types, Terms &amp; Result Publication</h3>' +
+          '<form class="grid-form ex-form" data-table="exam_terms">' +
+            '<input name="term_name" placeholder="Term Name (e.g. 1st Term / 2nd Term / Final Term)" required />' +
+            '<input name="passing_pct" type="number" value="40" placeholder="Passing %" required />' +
+            '<input type="hidden" name="is_published" value="true" />' +
+            '<button class="btn" type="submit">Add Exam Term</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Exam Term</th><th>Passing %</th><th>Publication Status</th><th>Action</th></tr></thead>' +
+          '<tbody>' + examTerms.map(r => '<tr><td><strong>' + r.term_name + '</strong></td><td>' + r.passing_pct + '%</td>' +
+          '<td><span style="background:' + (r.is_published ? '#dcfce7' : '#fee2e2') + ';color:' + (r.is_published ? '#166534' : '#991b1b') + ';padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700">' + (r.is_published ? 'PUBLISHED' : 'UNPUBLISHED') + '</span></td>' +
+          '<td><button type="button" class="btn-print pub-term-btn" data-id="' + r.id + '" data-pub="' + (!r.is_published) + '">' + (r.is_published ? 'Unpublish' : 'Publish Result') + '</button>' +
+          '<button class="btn-del" data-table="exam_terms" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (examTab === 'datesheet') {
+        const filteredDS = dateSheets.filter(d => d.class_name === examSelClass && d.term_name === examSelTerm);
+        exBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
+            '<div><strong>2. Exam Scheduling &amp; Printable A4 Date Sheet:</strong></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="exClassSel">' + classOptions + '</select>' +
+              '<select id="exTermSel">' + termOptionsHtml + '</select>' +
+              '<button type="button" class="btn-print" id="printDsBtn">Print A4 Date Sheet</button>' +
+            '</div>' +
+          '</div>' +
+          '<form class="grid-form ex-form" data-table="exam_datesheet">' +
+            '<select name="term_name">' + termOptionsHtml + '</select>' +
+            '<select name="class_name">' + classOptions + '</select>' +
+            '<input name="exam_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<input name="time_slot" placeholder="Time (09:00 AM - 12:00 PM)" required />' +
+            '<select name="subject_name">' + subjectOptions + '</select>' +
+            '<input name="room_no" placeholder="Room / Hall #" value="Hall A" />' +
+            '<button class="btn" type="submit">Add Paper to Date Sheet</button>' +
+          '</form>' +
+          '<table id="dsTable"><thead><tr><th>Date</th><th>Day</th><th>Subject</th><th>Time</th><th>Room</th><th>Action</th></tr></thead>' +
+          '<tbody>' + filteredDS.map(r => {
+            const { dayName } = getDayAndFancyDate(r.exam_date);
+            return '<tr><td><strong>' + formatDateDDMMYYYY(r.exam_date) + '</strong></td><td>' + dayName + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.time_slot + '</td><td>' + (r.room_no || '-') + '</td>' +
+            '<td><button class="btn-del" data-table="exam_datesheet" data-id="' + r.id + '">Delete</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
+      } else if (examTab === 'bulk_marks') {
+        const classStudents = allStudents.filter(s => s.class_name === examSelClass && (s.status || 'ACTIVE') === 'ACTIVE');
+        const existingSubjectMarks = allMarks.filter(m => m.class_name === examSelClass && m.exam_title === examSelTerm && m.subject_name === examSelSubject);
+        const existingMap = {};
+        existingSubjectMarks.forEach(m => { existingMap[m.student_name] = m; });
+        const defaultTotal = existingSubjectMarks[0] ? existingSubjectMarks[0].total_marks : 100;
+
+        exBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
+            '<div><strong>3. Class-Wise Bulk Marks Entry:</strong> Select Class, Term &amp; Subject to enter marks for the whole class at once.</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="exClassSel">' + classOptions + '</select>' +
+              '<select id="exTermSel">' + termOptionsHtml + '</select>' +
+              '<select id="exSubjSel">' + subjectOptions + '</select>' +
+              '<label style="font-size:12px;font-weight:700">Max Marks:</label>' +
+              '<input id="bulkMaxMarks" type="number" value="' + defaultTotal + '" style="width:75px" />' +
+            '</div>' +
+          '</div>' +
+          (classStudents.length
+            ? '<table><thead><tr><th>Adm No</th><th>Student Name</th><th>Father Name</th><th>Obtained Marks</th></tr></thead>' +
+              '<tbody>' + classStudents.map(st => {
+                const prev = existingMap[st.full_name];
+                return '<tr class="mk-row" data-adm="' + (st.admission_no || '') + '" data-name="' + st.full_name + '">' +
+                  '<td><strong>' + (st.admission_no || '-') + '</strong></td>' +
+                  '<td>' + st.full_name + '</td>' +
+                  '<td>' + (st.guardian_name || '-') + '</td>' +
+                  '<td><input type="number" step="0.5" class="mk-obt-inp" value="' + (prev ? prev.marks_obtained : '') + '" placeholder="Enter Marks" style="width:130px" /></td>' +
+                '</tr>';
+              }).join('') + '</tbody></table>' +
+              '<div style="margin-top:14px;text-align:right"><button type="button" class="btn" style="background:#059669;padding:11px 22px" id="saveBulkMarksBtn">Save Class Marks (' + examSelSubject + ' - ' + examSelTerm + ')</button></div>'
+            : '<p style="color:#64748b;padding:12px;background:#f8fafc;border-radius:8px">No active students found in <strong>' + examSelClass + '</strong>.</p>'
+          ) +
+        '</div>';
+      } else if (examTab === 'traits') {
+        const classStudents = allStudents.filter(s => s.class_name === examSelClass && (s.status || 'ACTIVE') === 'ACTIVE');
+        const stOptions = classStudents.length
+          ? classStudents.map(s => '<option value="' + s.full_name + '">' + s.full_name + ' (' + s.admission_no + ')</option>').join('')
+          : '<option value="">No students in selected class</option>';
+        const filteredAssess = assessments.filter(a => a.class_name === examSelClass);
+
+        exBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
+            '<div><strong>4. Five Student Personality Traits &amp; Practical/Viva Assessments:</strong> Printed directly on A4 Report Card.</div>' +
+            '<div style="display:flex;gap:8px;align-items:center">' +
+              '<select id="exClassSel">' + classOptions + '</select>' +
+            '</div>' +
+          '</div>' +
+          '<form class="grid-form ex-form" data-table="student_assessments">' +
+            '<input type="hidden" name="class_name" value="' + examSelClass + '" />' +
+            '<select name="term_name">' + termOptionsHtml + '</select>' +
+            '<select name="student_name" required>' + stOptions + '</select>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">1. Punctuality</label><select name="punctuality"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">2. Discipline</label><select name="discipline"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">3. Cleanliness</label><select name="cleanliness"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">4. Participation</label><select name="participation"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">5. Homework Habit</label><select name="homework_habit"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">Practical/Viva Bonus</label><input name="practical_marks" type="number" value="0" /></div>' +
+            '<input name="teacher_remarks" value="Keep up the good work!" placeholder="Teacher Remarks" required />' +
+            '<button class="btn" type="submit">Save Traits &amp; Remarks</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Student</th><th>Term</th><th>1. Punctuality</th><th>2. Discipline</th><th>3. Cleanliness</th><th>4. Participation</th><th>5. Homework</th><th>Remarks</th><th>Action</th></tr></thead>' +
+          '<tbody>' + filteredAssess.map(r => '<tr><td><strong>' + r.student_name + '</strong></td><td>' + r.term_name + '</td><td>' + r.punctuality + '</td><td>' + r.discipline + '</td><td>' + r.cleanliness + '</td><td>' + r.participation + '</td><td>' + r.homework_habit + '</td><td>' + r.teacher_remarks + '</td>' +
+          '<td><button class="btn-del" data-table="student_assessments" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (examTab === 'grading') {
+        exBody = '<div class="panel">' +
+          '<div class="bulk-bar"><div><strong>5. Custom Grading Criteria:</strong> Configure percentage boundaries and report card remarks.</div>' +
+          '<button type="button" class="btn" style="background:#059669" id="loadGradPresetBtn">Load Standard A+ to F Grades</button></div>' +
+          '<form class="grid-form ex-form" data-table="grading_rules">' +
+            '<input name="grade_label" placeholder="Grade (e.g. A+)" required />' +
+            '<input name="min_pct" type="number" step="0.01" placeholder="Min % (e.g. 90)" required />' +
+            '<input name="max_pct" type="number" step="0.01" placeholder="Max % (e.g. 100)" required />' +
+            '<input name="remarks" placeholder="Remarks (e.g. Outstanding)" required />' +
+            '<button class="btn" type="submit">Add Grade Rule</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Grade</th><th>Min %</th><th>Max %</th><th>Remarks</th><th>Action</th></tr></thead>' +
+          '<tbody>' + gradingRules.map(r => '<tr><td><strong>' + r.grade_label + '</strong></td><td>' + r.min_pct + '%</td><td>' + r.max_pct + '%</td><td>' + r.remarks + '</td>' +
+          '<td><button class="btn-del" data-table="grading_rules" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (examTab === 'compiled_results') {
+        const compiledList = compileClassResults(examSelClass, examSelTerm);
+        window._compiledCards = compiledList;
+        const isFinal = examSelTerm.toLowerCase().includes('final');
+
+        exBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
+            '<div><strong>6. Result Compilation, 1st/2nd/3rd Positions &amp; A4 Report Cards:</strong>' +
+            (isFinal ? '<br><small style="color:#059669;font-weight:700">&#10003; Auto-Merged Mode Active: Final Term automatically includes 1st Term + 2nd Term + Final Exam marks!</small>' : '') +
+            '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="exClassSel">' + classOptions + '</select>' +
+              '<select id="exTermSel">' + termOptionsHtml + '</select>' +
+            '</div>' +
+          '</div>' +
+          '<table><thead><tr><th>Position</th><th>Adm No</th><th>Student Name</th><th>Subjects</th><th>Grand Total</th><th>Overall %</th><th>Grade</th><th>Status</th><th>Report Card &amp; WhatsApp</th></tr></thead>' +
+          '<tbody>' + (compiledList.length
+            ? compiledList.map((c, idx) => {
+                const waSummary = '*' + schoolBranding.school_name + ' — RESULT CARD (' + examSelTerm + ')*\\nStudent: *' + c.studentName + '* (' + c.className + ')\\nGrand Total: *' + c.totalObt + ' / ' + c.totalMax + '* (' + c.overallPct.toFixed(1) + '%)\\nGrade: *' + c.overallGrade + '* | Position: *' + c.positionLabel + '*';
+                return '<tr>' +
+                  '<td><span style="background:' + (c.positionRank === 1 ? '#fef08a' : c.positionRank <= 3 ? '#dcfce7' : '#f1f5f9') + ';color:#0f172a;padding:3px 9px;border-radius:999px;font-weight:800;font-size:11.5px">' + c.positionLabel + '</span></td>' +
+                  '<td>' + c.admissionNo + '</td>' +
+                  '<td><strong>' + c.studentName + '</strong></td>' +
+                  '<td>' + c.subjects.length + ' Subjects</td>' +
+                  '<td><strong>' + c.totalObt + ' / ' + c.totalMax + '</strong></td>' +
+                  '<td><strong>' + c.overallPct.toFixed(1) + '%</strong></td>' +
+                  '<td><strong>' + c.overallGrade + '</strong></td>' +
+                  '<td><span style="color:' + (c.passed ? '#16a34a' : '#dc2626') + ';font-weight:700">' + (c.passed ? 'PASS' : 'FAIL') + '</span></td>' +
+                  '<td><button type="button" class="btn-id print-dmc-btn" data-idx="' + idx + '">Print A4 Report Card</button>' +
+                  (c.phone ? '<button type="button" class="btn-print wa-res-btn" data-phone="' + c.phone + '" data-msg="' + encodeURIComponent(waSummary) + '">WhatsApp</button>' : '') + '</td>' +
+                '</tr>';
+              }).join('')
+            : '<tr><td colspan="9" style="text-align:center;color:#64748b">No students found in ' + examSelClass + '.</td></tr>'
+          ) + '</tbody></table>' +
+        '</div>';
+      } else if (examTab === 'gazette') {
+        const compiledList = compileClassResults(examSelClass, examSelTerm);
+        const totalSt = compiledList.length;
+        const passSt = compiledList.filter(c => c.passed).length;
+        const failSt = totalSt - passSt;
+        const passPct = totalSt > 0 ? ((passSt / totalSt) * 100).toFixed(1) + '%' : '0.0%';
+
+        exBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
+            '<div><strong>7. Examination Gazette / Class Broad Sheet:</strong> Total: ' + totalSt + ' | Passed: ' + passSt + ' | Failed: ' + failSt + ' | Pass Rate: ' + passPct + '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="exClassSel">' + classOptions + '</select>' +
+              '<select id="exTermSel">' + termOptionsHtml + '</select>' +
+              '<button type="button" class="btn-print" id="printGazetteBtn">Print A4 Gazette</button>' +
+            '</div>' +
+          '</div>' +
+          '<table id="gazetteTable"><thead><tr><th>Position</th><th>Adm No</th><th>Student Name</th><th>Father Name</th><th>Marks Obtained</th><th>Max Marks</th><th>%</th><th>Grade</th><th>Result</th></tr></thead>' +
+          '<tbody>' + compiledList.map(c => '<tr><td><strong>' + c.positionLabel + '</strong></td><td>' + c.admissionNo + '</td><td><strong>' + c.studentName + '</strong></td><td>' + c.guardianName + '</td><td>' + c.totalObt + '</td><td>' + c.totalMax + '</td><td>' + c.overallPct.toFixed(1) + '%</td><td><strong>' + c.overallGrade + '</strong></td><td>' + (c.passed ? 'PASS' : 'FAIL') + '</td></tr>').join('') + '</tbody></table>' +
+        '</div>';
+      }
+
+      ws.innerHTML = exTabBar + exBody;
+
+      document.querySelectorAll('.ex-tab-btn').forEach(b => {
+        b.onclick = () => { examTab = b.dataset.tab; selectModule('examinations'); };
+      });
+
+      const exCls = document.getElementById('exClassSel');
+      if (exCls) {
+        exCls.value = examSelClass;
+        exCls.onchange = () => { examSelClass = exCls.value; selectModule('examinations'); };
+      }
+      const exTrm = document.getElementById('exTermSel');
+      if (exTrm) {
+        exTrm.value = examSelTerm;
+        exTrm.onchange = () => { examSelTerm = exTrm.value; selectModule('examinations'); };
+      }
+      const exSub = document.getElementById('exSubjSel');
+      if (exSub) {
+        exSub.value = examSelSubject;
+        exSub.onchange = () => { examSelSubject = exSub.value; selectModule('examinations'); };
+      }
+
+      document.querySelectorAll('.ex-form').forEach(ef => {
+        ef.onsubmit = async (e) => {
+          e.preventDefault();
+          const body = Object.fromEntries(new FormData(ef).entries());
+          await fetch('/?api=data&table=' + ef.dataset.table, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify(body)
+          });
+          selectModule('examinations');
+        };
+      });
+
+      document.querySelectorAll('.pub-term-btn').forEach(b => {
+        b.onclick = async () => {
+          await fetch('/?api=toggle_publish_term', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ id: b.dataset.id, is_published: b.dataset.pub === 'true' })
+          });
+          selectModule('examinations');
+        };
+      });
+
+      const saveBulkMarksBtn = document.getElementById('saveBulkMarksBtn');
+      if (saveBulkMarksBtn) {
+        saveBulkMarksBtn.onclick = async () => {
+          saveBulkMarksBtn.innerText = 'Saving Marks...';
+          const maxM = Number(document.getElementById('bulkMaxMarks').value || 100);
+          const records = [];
+          document.querySelectorAll('.mk-row').forEach(row => {
+            const val = row.querySelector('.mk-obt-inp').value;
+            if (val !== '') {
+              const obt = Number(val);
+              const pct = (obt / maxM) * 100;
+              const gr = computeGradeFromRules(pct, gradingRules);
+              records.push({
+                exam_title: examSelTerm,
+                class_name: examSelClass,
+                admission_no: row.dataset.adm,
+                student_name: row.dataset.name,
+                subject_name: examSelSubject,
+                marks_obtained: obt,
+                total_marks: maxM,
+                grade: gr.grade
+              });
+            }
+          });
+          const res = await fetch('/?api=save_bulk_marks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ examTitle: examSelTerm, className: examSelClass, subjectName: examSelSubject, records })
+          });
+          const out = await res.json();
+          alert(out.ok ? 'Saved marks for ' + out.count + ' students!' : 'Save failed');
+          selectModule('examinations');
+        };
+      }
+
+      const loadGradBtn = document.getElementById('loadGradPresetBtn');
+      if (loadGradBtn) {
+        loadGradBtn.onclick = async () => {
+          const res = await fetch('/?api=preset_grading', { method: 'POST', headers: { 'x-user': currentUser } });
+          const out = await res.json();
+          alert(out.added > 0 ? 'Loaded ' + out.added + ' grading rules!' : 'Grading rules already loaded!');
+          selectModule('examinations');
+        };
+      }
+
+      document.querySelectorAll('.print-dmc-btn').forEach(b => {
+        b.onclick = () => {
+          const card = window._compiledCards[Number(b.dataset.idx)];
+          if (card) printFullReportCard(card, examSelTerm);
+        };
+      });
+
+      document.querySelectorAll('.wa-res-btn').forEach(b => {
+        b.onclick = () => openWhatsAppAlert(b.dataset.phone, decodeURIComponent(b.dataset.msg));
+      });
+
+      const printDsBtn = document.getElementById('printDsBtn');
+      if (printDsBtn) {
+        printDsBtn.onclick = () => {
+          const tbodyHtml = document.querySelector('#dsTable tbody').innerHTML;
+          printCustomReport('EXAMINATION DATE SHEET (' + examSelTerm.toUpperCase() + ')', examSelClass, ['Date', 'Day', 'Subject', 'Time', 'Room'], tbodyHtml);
+        };
+      }
+
+      const printGazBtn = document.getElementById('printGazetteBtn');
+      if (printGazBtn) {
+        printGazBtn.onclick = () => {
+          const tbodyHtml = document.querySelector('#gazetteTable tbody').innerHTML;
+          printCustomReport('EXAMINATION RESULT GAZETTE (' + examSelTerm.toUpperCase() + ')', examSelClass, ['Position', 'Adm No', 'Student Name', 'Father Name', 'Obtained', 'Max', '%', 'Grade', 'Result'], tbodyHtml);
+        };
+      }
+
       bindEvents('exam_marks', 'examinations');
     } else if (key === 'finance') {
       lastRows = await (await fetch('/?api=data&table=fee_challans')).json();
