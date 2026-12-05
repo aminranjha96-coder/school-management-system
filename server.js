@@ -1,8 +1,3 @@
-/**
- * ============================================================================
- * SCHOOL MANAGEMENT SYSTEM (ERP) - PRO EDITION (SUPABASE + LOGIN + PRINT)
- * ============================================================================
- */
 const express = require('express');
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -30,10 +25,14 @@ const fallbackStore = { students: [], classes: [], attendance: [], exam_marks: [
 
 async function dbGet(table) {
   if (!SUPABASE_URL || !SUPABASE_KEY) return fallbackStore[table] || [];
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.desc`, {
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
-  });
-  return res.ok ? await res.json() : [];
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.desc`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+    });
+    return res.ok ? await res.json() : [];
+  } catch (e) {
+    return [];
+  }
 }
 
 async function dbInsert(table, row) {
@@ -71,7 +70,7 @@ async function audit(actor, action, moduleKey) {
 }
 
 app.post('/api/login', (req, res) => {
-  const { username, password, role } = req.body;
+  const { username, password, role } = req.body || {};
   if ((username === 'admin' && password === '1234') || password === 'tlz2026') {
     return res.json({ ok: true, user: username, role: role || 'Principal / Admin' });
   }
@@ -117,6 +116,10 @@ app.delete('/api/data/:table/:id', async (req, res) => {
 });
 
 app.get('/', (_req, res) => {
+  const sidebarButtons = SYSTEM_CATALOG.map((m, idx) =>
+    `<button type="button" class="${idx === 0 ? 'active' : ''}" onclick="selectModule('${m.key}', this)">${m.name}</button>`
+  ).join('');
+
   res.send(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -162,17 +165,15 @@ app.get('/', (_req, res) => {
     <div class="login-box">
       <h2>The Learning Zone ERP</h2>
       <p>Sign in to access all 10 Modules &amp; 96 Sub-Modules</p>
-      <form id="loginForm">
-        <select id="loginRole">
-          <option>Principal / SuperAdmin</option>
-          <option>Teacher Portal</option>
-          <option>Accountant</option>
-          <option>Parent / Student Portal</option>
-        </select>
-        <input id="loginUser" value="admin" placeholder="Username" required />
-        <input id="loginPass" type="password" value="1234" placeholder="Password" required />
-        <button type="submit">Login to Portal</button>
-      </form>
+      <select id="loginRole">
+        <option>Principal / SuperAdmin</option>
+        <option>Teacher Portal</option>
+        <option>Accountant</option>
+        <option>Parent / Student Portal</option>
+      </select>
+      <input id="loginUser" value="admin" placeholder="Username" />
+      <input id="loginPass" type="password" value="1234" placeholder="Password" />
+      <button type="button" onclick="doLogin()">Login to Portal</button>
       <p id="loginErr" style="color:#dc2626;margin-top:10px;font-size:12.5px"></p>
     </div>
   </div>
@@ -180,8 +181,8 @@ app.get('/', (_req, res) => {
   <div id="appShell">
     <aside>
       <div class="brand">The Learning Zone ERP<br><small id="roleBadge" style="font-weight:400;color:#93c5fd">Principal / Admin</small></div>
-      ${SYSTEM_CATALOG.map((m, idx) => `<button class="${idx === 0 ? 'active' : ''}" onclick="selectModule('${m.key}', this)">${m.name}</button>`).join('')}
-      <button onclick="logout()" style="color:#fca5a5;margin-top:auto">Logout</button>
+      ${sidebarButtons}
+      <button type="button" onclick="logout()" style="color:#fca5a5;margin-top:auto">Logout</button>
     </aside>
     <main>
       <div class="topbar">
@@ -198,28 +199,33 @@ app.get('/', (_req, res) => {
     let currentUser = localStorage.getItem('tlz_user');
     let currentRole = localStorage.getItem('tlz_role');
 
-    document.getElementById('loginForm').addEventListener('submit', async function(e) {
-      e.preventDefault();
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: document.getElementById('loginUser').value,
-          password: document.getElementById('loginPass').value,
-          role: document.getElementById('loginRole').value
-        })
-      });
-      const data = await res.json();
-      if (data.ok) {
-        localStorage.setItem('tlz_user', data.user);
-        localStorage.setItem('tlz_role', data.role);
-        currentUser = data.user;
-        currentRole = data.role;
-        showApp();
-      } else {
-        document.getElementById('loginErr').innerText = data.message;
+    async function doLogin() {
+      const errBox = document.getElementById('loginErr');
+      errBox.innerText = 'Signing in...';
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('loginUser').value,
+            password: document.getElementById('loginPass').value,
+            role: document.getElementById('loginRole').value
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          localStorage.setItem('tlz_user', data.user);
+          localStorage.setItem('tlz_role', data.role);
+          currentUser = data.user;
+          currentRole = data.role;
+          showApp();
+        } else {
+          errBox.innerText = data.message || 'Login failed';
+        }
+      } catch (err) {
+        errBox.innerText = 'Error: ' + err.message;
       }
-    });
+    }
 
     if (currentUser) showApp();
 
