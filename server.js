@@ -11,7 +11,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const SYSTEM_CATALOG = [
   { id: '01', key: 'dashboard', name: '01. Dashboard & Analytics', subModules: ['School Overview', 'Student Statistics', 'Attendance Overview', 'Academic Performance', 'Financial Overview', 'Staff Overview', 'Reports & Statistics'] },
   { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Class-Wise Filter', 'Bulk Class Promotion', 'Student ID Cards', 'Transfer & Alumni Status', 'Parent & Guardian Records'] },
-  { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus', 'Class Timetable', 'Lesson Planning', 'Homework & Assignments', 'Learning Management System (LMS)'] },
+  { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus (JPG)', 'Class Timetable', 'Lesson Planning', 'Homework & Diary (JPG)', 'Learning Management System (LMS)'] },
   { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Class-Wise Bulk Attendance', 'Daily Absent History', 'WhatsApp Absence Alerts', 'Teacher & Staff Attendance', 'Student Leave Requests', 'Attendance Reports'] },
   { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'A4 Report Cards'] },
   { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses'] },
@@ -59,8 +59,23 @@ const SCHOOL_CLASSES_PRESET = [
   { class_name: 'Class 10th', section_name: 'Computer Group', class_teacher: 'Assigned Teacher' }
 ];
 
+const DEFAULT_SUBJECTS_PRESET = [
+  { subject_code: 'ENG', subject_name: 'English', category: 'Compulsory' },
+  { subject_code: 'URD', subject_name: 'Urdu', category: 'Compulsory' },
+  { subject_code: 'MTH', subject_name: 'Mathematics', category: 'Compulsory' },
+  { subject_code: 'GSC', subject_name: 'General Science', category: 'Compulsory' },
+  { subject_code: 'ISL', subject_name: 'Islamiat', category: 'Compulsory' },
+  { subject_code: 'NAZ', subject_name: 'Nazra Quran / Tarjuma-tul-Quran', category: 'Compulsory' },
+  { subject_code: 'SST', subject_name: 'Social Studies / Pak Studies', category: 'Compulsory' },
+  { subject_code: 'CMP', subject_name: 'Computer Science', category: 'Elective / Group' },
+  { subject_code: 'BIO', subject_name: 'Biology', category: 'Science Group' },
+  { subject_code: 'PHY', subject_name: 'Physics', category: 'Science Group' },
+  { subject_code: 'CHM', subject_name: 'Chemistry', category: 'Science Group' },
+  { subject_code: 'ART', subject_name: 'Art & Drawing / STEAM', category: 'Activity' }
+];
+
 const fallbackStore = {
-  students: [], classes: [], subject_allocations: [], academic_years: [], syllabus_records: [], class_timetable: [], lesson_plans: [], homework_records: [], lms_materials: [],
+  students: [], classes: [], subjects_master: [], subject_allocations: [], academic_years: [], syllabus_records: [], class_timetable: [], lesson_plans: [], homework_records: [], lms_materials: [],
   attendance: [], exam_marks: [], fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [],
   school_branding: [{ id: 1, school_name: 'THE LEARNING ZONE SYSTEM OF EDUCATION', school_address: 'Adda 143 Murad, Hasilpur', school_phone: '0300-1234567', school_slogan: 'Excellence in Modern & STEAM Education', school_logo: '' }]
 };
@@ -158,6 +173,15 @@ app.use(async (req, res, next) => {
       const toAdd = SCHOOL_CLASSES_PRESET.filter(p => !existingKeys.has(`${p.class_name} - ${p.section_name}`));
       if (toAdd.length) await dbInsert('classes', toAdd);
       await audit(req.headers['x-user'], `Loaded ${toAdd.length} school classes preset`, 'academics');
+      return res.json({ ok: true, added: toAdd.length });
+    }
+
+    if (apiAction === 'preset_subjects' && req.method === 'POST') {
+      const existing = await dbGet('subjects_master');
+      const existingNames = new Set(existing.map(s => s.subject_name.toLowerCase()));
+      const toAdd = DEFAULT_SUBJECTS_PRESET.filter(p => !existingNames.has(p.subject_name.toLowerCase()));
+      if (toAdd.length) await dbInsert('subjects_master', toAdd);
+      await audit(req.headers['x-user'], `Loaded ${toAdd.length} default subjects`, 'academics');
       return res.json({ ok: true, added: toAdd.length });
     }
 
@@ -261,12 +285,17 @@ app.use(async (req, res, next) => {
 const CLIENT_JS = Buffer.from(`
   const CATALOG = ${JSON.stringify(SYSTEM_CATALOG)};
   const PRESET_CLASSES = ${JSON.stringify(SCHOOL_CLASSES_PRESET)};
+  const DEFAULT_SUBJECTS = ${JSON.stringify(DEFAULT_SUBJECTS_PRESET)};
   let currentUser = localStorage.getItem('tlz_user');
   let currentRole = localStorage.getItem('tlz_role');
   let lastRows = [];
   let studentFilterClass = 'ALL';
-  let acadTab = 'classes';
+  let acadTab = 'subjects';
   let ttFilterClass = 'ALL';
+  let hwCardClass = '';
+  let hwCardDate = new Date().toISOString().split('T')[0];
+  let sylCardClass = '';
+  let sylCardTerm = '1st Term';
   let attSelectedClass = '';
   let attSelectedDate = new Date().toISOString().split('T')[0];
   let absentFilterDate = '';
@@ -356,6 +385,11 @@ const CLIENT_JS = Buffer.from(`
     }).join('');
   }
 
+  function buildSubjectOptions(dbSubjects) {
+    const list = dbSubjects && dbSubjects.length ? dbSubjects : DEFAULT_SUBJECTS;
+    return list.map(s => '<option value="' + s.subject_name + '">' + s.subject_name + '</option>').join('');
+  }
+
   function downloadSampleCSV(type) {
     const content = type === 'students'
       ? 'admission_no,full_name,class_name,guardian_name,phone,gender,status\\nADM-101,Muhammad Bilal,Play Group - Butterfly,Tariq Mahmood,0300-1234567,Male,ACTIVE\\nADM-102,Ayesha Noor,Nursery - Rainbow,Muhammad Ashraf,0301-7654321,Female,ACTIVE'
@@ -386,9 +420,179 @@ const CLIENT_JS = Buffer.from(`
     window.open('https://wa.me/' + clean + '?text=' + encodeURIComponent(msg), '_blank');
   }
 
-  function shareHomeworkWhatsApp(hw) {
-    const msg = '*' + schoolBranding.school_name + '*\\nDaily Diary / Homework (' + formatDateDDMMYYYY(hw.hw_date) + ')\\nClass: *' + hw.class_name + '*\\nSubject: *' + hw.subject_name + '*\\nTask: ' + hw.homework_text + '\\nSubmission Date: ' + formatDateDDMMYYYY(hw.due_date);
-    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = String(text || '').split(' ');
+    let line = '';
+    let curY = y;
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' ';
+      if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+        ctx.fillText(line.trim(), x, curY);
+        line = words[n] + ' ';
+        curY += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    ctx.fillText(line.trim(), x, curY);
+    return curY + lineHeight;
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  async function generateWhatsAppJPGCard(mode, className, subTitle, items) {
+    if (!items.length) {
+      alert('No entries found for ' + className + ' (' + subTitle + '). Please add at least 1 subject entry first!');
+      return;
+    }
+
+    const rowHeight = 115;
+    const headerH = 225;
+    const footerH = 85;
+    const canvasW = 900;
+    const canvasH = Math.max(540, headerH + items.length * rowHeight + footerH);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+    const ctx = canvas.getContext('2d');
+
+    // Background
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // Outer Border
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, canvasW - 8, canvasH - 8);
+
+    // Top School Header Banner
+    const grad = ctx.createLinearGradient(0, 0, canvasW, 0);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvasW, 130);
+
+    // Gold Accent Stripe
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(0, 130, canvasW, 6);
+
+    // Logo or Emblem
+    if (schoolBranding.school_logo) {
+      try {
+        const img = new Image();
+        img.src = schoolBranding.school_logo;
+        await new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; });
+        ctx.fillStyle = '#ffffff';
+        drawRoundRect(ctx, 28, 22, 84, 84, 14);
+        ctx.fill();
+        ctx.drawImage(img, 33, 27, 74, 74);
+      } catch (e) {}
+    } else {
+      ctx.fillStyle = '#fbbf24';
+      drawRoundRect(ctx, 28, 22, 84, 84, 14);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 30px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TLZ', 70, 74);
+    }
+
+    // School Name & Address
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.fillText(schoolBranding.school_name.toUpperCase(), 132, 58);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '16px system-ui, sans-serif';
+    ctx.fillText(schoolBranding.school_address + '  |  Ph: ' + schoolBranding.school_phone, 132, 88);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'italic 14px system-ui, sans-serif';
+    ctx.fillText(schoolBranding.school_slogan, 132, 112);
+
+    // Title & Class Pill Bar
+    ctx.fillStyle = mode === 'DIARY' ? '#059669' : '#7c3aed';
+    drawRoundRect(ctx, 28, 152, canvasW - 56, 52, 10);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.fillText((mode === 'DIARY' ? 'DAILY HOMEWORK DIARY' : 'TERM SYLLABUS OVERVIEW') + '  •  ' + className, 46, 185);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 17px system-ui, sans-serif';
+    ctx.fillText(subTitle, canvasW - 46, 185);
+    ctx.textAlign = 'left';
+
+    // Multicolor Subject Cards
+    const palette = [
+      { bg: '#eff6ff', border: '#2563eb', tag: '#1d4ed8' },
+      { bg: '#f0fdf4', border: '#16a34a', tag: '#15803d' },
+      { bg: '#fefce8', border: '#ca8a04', tag: '#a16207' },
+      { bg: '#fdf2f8', border: '#db2777', tag: '#be185d' },
+      { bg: '#f5f3ff', border: '#7c3aed', tag: '#6d28d9' },
+      { bg: '#ecfeff', border: '#0891b2', tag: '#0e7490' }
+    ];
+
+    let curY = headerH;
+    items.forEach((item, idx) => {
+      const c = palette[idx % palette.length];
+      ctx.fillStyle = c.bg;
+      drawRoundRect(ctx, 28, curY, canvasW - 56, 98, 12);
+      ctx.fill();
+
+      // Left Color Strip
+      ctx.fillStyle = c.border;
+      drawRoundRect(ctx, 28, curY, 12, 98, 6);
+      ctx.fill();
+
+      // Subject Badge
+      ctx.fillStyle = c.tag;
+      ctx.font = 'bold 19px system-ui, sans-serif';
+      ctx.fillText((idx + 1) + '. ' + item.subject.toUpperCase(), 54, curY + 30);
+
+      // Right Meta (Due Date or Status)
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.fillText(item.meta, canvasW - 46, curY + 29);
+      ctx.textAlign = 'left';
+
+      // Details Text
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '17px system-ui, sans-serif';
+      wrapCanvasText(ctx, item.detail, 54, curY + 58, canvasW - 110, 22);
+
+      curY += rowHeight;
+    });
+
+    // Footer Bar
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, canvasH - 54, canvasW, 54);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillText('Note: Please ensure daily revision & homework completion at home.', 28, canvasH - 22);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.fillText('Principal / Academic Desk', canvasW - 28, canvasH - 22);
+
+    // Download JPG
+    const link = document.createElement('a');
+    const safeClass = className.replace(/[^a-zA-Z0-9]/g, '_');
+    link.download = 'TLZ_' + mode + '_' + safeClass + '.jpg';
+    link.href = canvas.toDataURL('image/jpeg', 0.94);
+    link.click();
   }
 
   function printTimetable(className, rows) {
@@ -518,8 +722,9 @@ const CLIENT_JS = Buffer.from(`
       });
       bindEvents('students', 'students');
     } else if (key === 'academics') {
-      const [classesRows, allocRows, staffRows, yearsRows, sylRows, ttRows, lpRows, hwRows, lmsRows] = await Promise.all([
+      const [classesRows, subjectsRows, allocRows, staffRows, yearsRows, sylRows, ttRows, lpRows, hwRows, lmsRows] = await Promise.all([
         (await fetch('/?api=data&table=classes')).json(),
+        (await fetch('/?api=data&table=subjects_master')).json(),
         (await fetch('/?api=data&table=subject_allocations')).json(),
         (await fetch('/?api=data&table=staff')).json(),
         (await fetch('/?api=data&table=academic_years')).json(),
@@ -530,7 +735,13 @@ const CLIENT_JS = Buffer.from(`
         (await fetch('/?api=data&table=lms_materials')).json()
       ]);
 
+      const classList = classesRows && classesRows.length ? classesRows : PRESET_CLASSES;
+      const firstClassLabel = classList[0].class_name + ' - ' + classList[0].section_name;
+      if (!hwCardClass) hwCardClass = firstClassLabel;
+      if (!sylCardClass) sylCardClass = firstClassLabel;
+
       const classOptions = buildClassOptions(classesRows);
+      const subjectOptions = buildSubjectOptions(subjectsRows);
       const teacherOptions = staffRows.length
         ? staffRows.map(t => '<option value="' + t.full_name + '">' + t.full_name + ' (' + t.designation + ')</option>').join('')
         : '<option value="Ms. Uzma Amin">Ms. Uzma Amin</option><option value="Mr. Muhammad Amin">Mr. Muhammad Amin</option>';
@@ -538,11 +749,11 @@ const CLIENT_JS = Buffer.from(`
       const tabs = [
         { id: 'years', label: '1. Academic Years' },
         { id: 'classes', label: '2. Classes & Sections' },
-        { id: 'subjects', label: '3. Subjects & Teachers' },
-        { id: 'syllabus', label: '4. Curriculum & Syllabus' },
+        { id: 'subjects', label: '3. Subject Management & Teachers' },
+        { id: 'syllabus', label: '4. Curriculum & Syllabus (JPG)' },
         { id: 'timetable', label: '5. Class Timetable' },
         { id: 'lessons', label: '6. Lesson Planning' },
-        { id: 'homework', label: '7. Homework & Diary' },
+        { id: 'homework', label: '7. Daily Diary / Homework (JPG)' },
         { id: 'lms', label: '8. Digital LMS Portal' }
       ];
 
@@ -554,7 +765,7 @@ const CLIENT_JS = Buffer.from(`
 
       if (acadTab === 'years') {
         tabBodyHtml = '<div class="panel"><h3>Academic Years &amp; Sessions</h3>' +
-          '<form class="grid-form" id="acadForm" data-table="academic_years">' +
+          '<form class="grid-form acad-form" data-table="academic_years">' +
             '<input name="year_title" placeholder="Session (e.g. 2026-2027)" required />' +
             '<input name="start_date" type="date" required />' +
             '<input name="end_date" type="date" required />' +
@@ -571,7 +782,7 @@ const CLIENT_JS = Buffer.from(`
           '<div class="bulk-bar"><div><strong>The Learning Zone Structure:</strong> Load all 35 official Classes &amp; Sections (Play Group, Nursery &amp; KG Butterfly/Rainbow/Dolphin up to Class 10th) in one click.</div>' +
           '<button type="button" class="btn" style="background:#059669" id="loadPresetBtn">Load All School Classes</button></div>' +
           '<h3>Classes &amp; Sections (' + classesRows.length + ')</h3>' +
-          '<form class="grid-form" id="acadForm" data-table="classes">' +
+          '<form class="grid-form acad-form" data-table="classes">' +
             '<input name="class_name" placeholder="Class (e.g. Play Group)" required />' +
             '<input name="section_name" placeholder="Section (e.g. Butterfly)" required />' +
             '<input name="class_teacher" placeholder="Class Incharge / Teacher" required />' +
@@ -581,21 +792,47 @@ const CLIENT_JS = Buffer.from(`
           '<tbody>' + classesRows.map(r => '<tr><td><strong>' + r.class_name + '</strong></td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
           '<td><button class="btn-del" data-table="classes" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       } else if (acadTab === 'subjects') {
-        tabBodyHtml = '<div class="panel"><h3>Subject Management &amp; Teacher Assignments</h3>' +
-          '<form class="grid-form" id="acadForm" data-table="subject_allocations">' +
+        tabBodyHtml = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
+            '<div><strong>Step A — School Master Subjects (' + subjectsRows.length + '):</strong> Load all 12 standard school subjects or add your own subject below.</div>' +
+            '<button type="button" class="btn" style="background:#059669" id="loadSubjPresetBtn">Load Default Subjects</button>' +
+          '</div>' +
+          '<form class="grid-form acad-form" data-table="subjects_master">' +
+            '<input name="subject_code" placeholder="Code (e.g. ENG)" required />' +
+            '<input name="subject_name" placeholder="Subject Name (e.g. English)" required />' +
+            '<select name="category"><option>Compulsory</option><option>Science Group</option><option>Elective / Group</option><option>Activity</option></select>' +
+            '<button class="btn" type="submit">Add New Subject</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Code</th><th>Subject Name</th><th>Category</th><th>Action</th></tr></thead>' +
+          '<tbody>' + subjectsRows.map(r => '<tr><td><strong>' + (r.subject_code || '-') + '</strong></td><td>' + r.subject_name + '</td><td><span class="pill">' + (r.category || 'Compulsory') + '</span></td>' +
+          '<td><button class="btn-del" data-table="subjects_master" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table>' +
+        '</div>' +
+
+        '<div class="panel"><h3>Step B — Class-Wise Subject &amp; Teacher Assignments</h3>' +
+          '<form class="grid-form acad-form" data-table="subject_allocations">' +
             '<select name="class_name" required>' + classOptions + '</select>' +
-            '<input name="subject_name" placeholder="Subject (English / Biology / Math)" required />' +
+            '<select name="subject_name" required>' + subjectOptions + '</select>' +
             '<select name="teacher_name" required>' + teacherOptions + '</select>' +
             '<button class="btn" type="submit">Assign Subject &amp; Teacher</button>' +
           '</form>' +
           '<table><thead><tr><th>Class &amp; Section</th><th>Subject</th><th>Assigned Teacher</th><th>Action</th></tr></thead>' +
           '<tbody>' + allocRows.map(r => '<tr><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.teacher_name + '</td>' +
-          '<td><button class="btn-del" data-table="subject_allocations" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+          '<td><button class="btn-del" data-table="subject_allocations" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table>' +
+        '</div>';
       } else if (acadTab === 'syllabus') {
-        tabBodyHtml = '<div class="panel"><h3>Curriculum &amp; Term-Wise Syllabus</h3>' +
-          '<form class="grid-form" id="acadForm" data-table="syllabus_records">' +
+        tabBodyHtml = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#f5f3ff;border-color:#ddd6fe">' +
+            '<div><strong>WhatsApp Group Syllabus JPG Card:</strong> Select Class &amp; Term to download colorful Syllabus JPG.</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="sylCardClassSel">' + classOptions + '</select>' +
+              '<select id="sylCardTermSel"><option>1st Term</option><option>Mid Term</option><option>Final Term</option></select>' +
+              '<button type="button" class="btn" style="background:#7c3aed" id="dlSylJpgBtn">Download Syllabus JPG Card</button>' +
+            '</div>' +
+          '</div>' +
+          '<h3>Curriculum &amp; Term-Wise Syllabus</h3>' +
+          '<form class="grid-form acad-form" data-table="syllabus_records">' +
             '<select name="class_name" required>' + classOptions + '</select>' +
-            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="subject_name" required>' + subjectOptions + '</select>' +
             '<select name="term_name"><option>1st Term</option><option>Mid Term</option><option>Final Term</option></select>' +
             '<input name="topics" placeholder="Chapters / Syllabus Details" required />' +
             '<input type="hidden" name="status" value="IN PROGRESS" />' +
@@ -616,12 +853,12 @@ const CLIENT_JS = Buffer.from(`
               '<button type="button" class="btn-print" id="printTtBtn">Print Timetable</button>' +
             '</div>' +
           '</div>' +
-          '<form class="grid-form" id="acadForm" data-table="class_timetable">' +
+          '<form class="grid-form acad-form" data-table="class_timetable">' +
             '<select name="class_name" required>' + classOptions + '</select>' +
             '<select name="day_name"><option>Mon - Sat (Daily)</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select>' +
             '<input name="period_no" placeholder="Period (e.g. 1st Period)" required />' +
             '<input name="time_slot" placeholder="Time (08:30 - 09:10 AM)" required />' +
-            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="subject_name" required>' + subjectOptions + '</select>' +
             '<select name="teacher_name" required>' + teacherOptions + '</select>' +
             '<button class="btn" type="submit">Add Period</button>' +
           '</form>' +
@@ -630,10 +867,10 @@ const CLIENT_JS = Buffer.from(`
           '<td><button class="btn-del" data-table="class_timetable" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       } else if (acadTab === 'lessons') {
         tabBodyHtml = '<div class="panel"><h3>Teacher Lesson Planning</h3>' +
-          '<form class="grid-form" id="acadForm" data-table="lesson_plans">' +
+          '<form class="grid-form acad-form" data-table="lesson_plans">' +
             '<input name="plan_date" type="date" value="' + attSelectedDate + '" required />' +
             '<select name="class_name" required>' + classOptions + '</select>' +
-            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="subject_name" required>' + subjectOptions + '</select>' +
             '<select name="teacher_name" required>' + teacherOptions + '</select>' +
             '<input name="topic_title" placeholder="Lesson Topic / Unit" required />' +
             '<input name="objectives" placeholder="Learning Objectives / Activity" required />' +
@@ -643,25 +880,32 @@ const CLIENT_JS = Buffer.from(`
           '<tbody>' + lpRows.map(r => '<tr><td>' + formatDateDDMMYYYY(r.plan_date) + '</td><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.teacher_name + '</td><td>' + r.topic_title + '</td><td>' + r.objectives + '</td>' +
           '<td><button class="btn-del" data-table="lesson_plans" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       } else if (acadTab === 'homework') {
-        lastRows = hwRows;
-        tabBodyHtml = '<div class="panel"><h3>Daily Homework &amp; Assignments Diary</h3>' +
-          '<form class="grid-form" id="acadForm" data-table="homework_records">' +
-            '<input name="hw_date" type="date" value="' + attSelectedDate + '" required />' +
+        tabBodyHtml = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
+            '<div><strong>WhatsApp Group Daily Diary JPG Card:</strong> Select Class &amp; Date to download multicolor Homework JPG Card.</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="hwCardClassSel">' + classOptions + '</select>' +
+              '<input type="date" id="hwCardDateSel" value="' + hwCardDate + '" />' +
+              '<button type="button" class="btn" style="background:#059669" id="dlHwJpgBtn">Download Diary JPG Card</button>' +
+            '</div>' +
+          '</div>' +
+          '<h3>Daily Homework &amp; Assignments Diary</h3>' +
+          '<form class="grid-form acad-form" data-table="homework_records">' +
+            '<input name="hw_date" type="date" value="' + hwCardDate + '" required />' +
             '<select name="class_name" required>' + classOptions + '</select>' +
-            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="subject_name" required>' + subjectOptions + '</select>' +
             '<input name="homework_text" placeholder="Homework / Assignment Details" required />' +
-            '<input name="due_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<input name="due_date" type="date" value="' + hwCardDate + '" required />' +
             '<button class="btn" type="submit">Assign Homework</button>' +
           '</form>' +
           '<table><thead><tr><th>Date</th><th>Class</th><th>Subject</th><th>Homework Details</th><th>Due Date</th><th>Action</th></tr></thead>' +
-          '<tbody>' + hwRows.map((r, idx) => '<tr><td>' + formatDateDDMMYYYY(r.hw_date) + '</td><td><strong>' + r.class_name + '</strong></td><td>' + r.subject_name + '</td><td>' + r.homework_text + '</td><td>' + formatDateDDMMYYYY(r.due_date) + '</td>' +
-          '<td><button type="button" class="btn-print hw-wa-btn" data-idx="' + idx + '">WhatsApp Share</button>' +
-          '<button class="btn-del" data-table="homework_records" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+          '<tbody>' + hwRows.map(r => '<tr><td>' + formatDateDDMMYYYY(r.hw_date) + '</td><td><strong>' + r.class_name + '</strong></td><td>' + r.subject_name + '</td><td>' + r.homework_text + '</td><td>' + formatDateDDMMYYYY(r.due_date) + '</td>' +
+          '<td><button class="btn-del" data-table="homework_records" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       } else if (acadTab === 'lms') {
         tabBodyHtml = '<div class="panel"><h3>Learning Management System (LMS) — Digital Lectures &amp; Notes</h3>' +
-          '<form class="grid-form" id="acadForm" data-table="lms_materials">' +
+          '<form class="grid-form acad-form" data-table="lms_materials">' +
             '<select name="class_name" required>' + classOptions + '</select>' +
-            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="subject_name" required>' + subjectOptions + '</select>' +
             '<select name="material_type"><option>YouTube Video Lecture</option><option>PDF Study Notes</option><option>Online Worksheet</option><option>STEAM Activity Guide</option></select>' +
             '<input name="title" placeholder="Lecture / File Title" required />' +
             '<input name="resource_url" placeholder="Paste Video / Google Drive Link" required />' +
@@ -679,8 +923,7 @@ const CLIENT_JS = Buffer.from(`
         b.onclick = () => { acadTab = b.dataset.tab; selectModule('academics'); };
       });
 
-      const af = document.getElementById('acadForm');
-      if (af) {
+      document.querySelectorAll('.acad-form').forEach(af => {
         af.onsubmit = async (e) => {
           e.preventDefault();
           const targetTable = af.dataset.table;
@@ -692,7 +935,7 @@ const CLIENT_JS = Buffer.from(`
           });
           selectModule('academics');
         };
-      }
+      });
 
       const presetBtn = document.getElementById('loadPresetBtn');
       if (presetBtn) {
@@ -701,6 +944,17 @@ const CLIENT_JS = Buffer.from(`
           const res = await fetch('/?api=preset_classes', { method: 'POST', headers: { 'x-user': currentUser } });
           const out = await res.json();
           alert(out.added > 0 ? 'Loaded ' + out.added + ' official school classes & sections!' : 'All school classes are already loaded!');
+          selectModule('academics');
+        };
+      }
+
+      const subjPresetBtn = document.getElementById('loadSubjPresetBtn');
+      if (subjPresetBtn) {
+        subjPresetBtn.onclick = async () => {
+          subjPresetBtn.innerText = 'Loading Subjects...';
+          const res = await fetch('/?api=preset_subjects', { method: 'POST', headers: { 'x-user': currentUser } });
+          const out = await res.json();
+          alert(out.added > 0 ? 'Loaded ' + out.added + ' default school subjects!' : 'All default subjects are already loaded!');
           selectModule('academics');
         };
       }
@@ -737,9 +991,48 @@ const CLIENT_JS = Buffer.from(`
         printTtBtn.onclick = () => printTimetable(ttFilterClass === 'ALL' ? 'ALL CLASSES' : ttFilterClass, lastRows);
       }
 
-      document.querySelectorAll('.hw-wa-btn').forEach(b => {
-        b.onclick = () => shareHomeworkWhatsApp(lastRows[Number(b.dataset.idx)]);
-      });
+      // Homework JPG Card Controls
+      const hwClsSel = document.getElementById('hwCardClassSel');
+      if (hwClsSel) {
+        hwClsSel.value = hwCardClass;
+        hwClsSel.onchange = () => { hwCardClass = hwClsSel.value; };
+      }
+      const hwDtSel = document.getElementById('hwCardDateSel');
+      if (hwDtSel) {
+        hwDtSel.onchange = () => { hwCardDate = hwDtSel.value; };
+      }
+      const dlHwJpgBtn = document.getElementById('dlHwJpgBtn');
+      if (dlHwJpgBtn) {
+        dlHwJpgBtn.onclick = () => {
+          const selClass = document.getElementById('hwCardClassSel').value;
+          const selDate = document.getElementById('hwCardDateSel').value;
+          const matched = hwRows.filter(r => r.class_name === selClass && r.hw_date === selDate)
+            .map(r => ({ subject: r.subject_name, detail: r.homework_text, meta: 'Due: ' + formatDateDDMMYYYY(r.due_date) }));
+          generateWhatsAppJPGCard('DIARY', selClass, 'Date: ' + formatDateDDMMYYYY(selDate), matched);
+        };
+      }
+
+      // Syllabus JPG Card Controls
+      const sylClsSel = document.getElementById('sylCardClassSel');
+      if (sylClsSel) {
+        sylClsSel.value = sylCardClass;
+        sylClsSel.onchange = () => { sylCardClass = sylClsSel.value; };
+      }
+      const sylTermSel = document.getElementById('sylCardTermSel');
+      if (sylTermSel) {
+        sylTermSel.value = sylCardTerm;
+        sylTermSel.onchange = () => { sylCardTerm = sylTermSel.value; };
+      }
+      const dlSylJpgBtn = document.getElementById('dlSylJpgBtn');
+      if (dlSylJpgBtn) {
+        dlSylJpgBtn.onclick = () => {
+          const selClass = document.getElementById('sylCardClassSel').value;
+          const selTerm = document.getElementById('sylCardTermSel').value;
+          const matched = sylRows.filter(r => r.class_name === selClass && r.term_name === selTerm)
+            .map(r => ({ subject: r.subject_name, detail: r.topics, meta: 'Status: ' + r.status }));
+          generateWhatsAppJPGCard('SYLLABUS', selClass, selTerm, matched);
+        };
+      }
 
       bindEvents('classes', 'academics');
     } else if (key === 'attendance') {
