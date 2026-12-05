@@ -13,7 +13,7 @@ const SYSTEM_CATALOG = [
   { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Class-Wise Filter', 'Bulk Class Promotion', 'Student ID Cards', 'Transfer & Alumni Status', 'Parent & Guardian Records'] },
   { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus (JPG)', 'Class Timetable', 'Lesson Planning', 'Homework & Diary (JPG)', 'Learning Management System (LMS)'] },
   { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Section-Wise Student Attendance', 'Daily & Weekly / 4-Day Absent Tracker', 'Teacher & Staff Attendance', 'Student Leave Requests', 'Staff Leave Requests', 'Daily Class/Section Summary Report', 'Age-Wise Student List', 'Student Strength Report'] },
-  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling (Date Sheet)', 'Class-Wise Bulk Marks Entry', '5 Personality Traits & Assessments', 'Grading Criteria', 'Auto-Merged Final Result & Positions', 'Multi-Subject A4 Report Cards', 'Examination Gazette Reports'] },
+  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling (Date Sheet)', 'Class-Wise Bulk Marks Entry', '5 Personality Traits (1-4 Rating)', 'Grading Criteria', '3 Term Result Card Templates + Edit', 'Examination Gazette Reports'] },
   { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses'] },
   { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Bulk Staff CSV Import', 'Departments & Designations', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance'] },
   { id: '08', key: 'operations', name: '08. School Administration & Operations', subModules: ['School Profile', 'Campus & Branch Management', 'Front Desk Management', 'Visitor Management', 'Library Management', 'Transport Management', 'Hostel Management', 'Inventory & Stock', 'Asset Management'] },
@@ -90,12 +90,12 @@ const DEFAULT_SUBJECTS_PRESET = [
 ];
 
 const DEFAULT_GRADING_PRESET = [
-  { grade_label: 'A+', min_pct: 90, max_pct: 100, remarks: 'Outstanding Performance' },
-  { grade_label: 'A', min_pct: 80, max_pct: 89.99, remarks: 'Excellent Effort' },
+  { grade_label: 'A+', min_pct: 90, max_pct: 100, remarks: 'Outstanding' },
+  { grade_label: 'A', min_pct: 80, max_pct: 89.99, remarks: 'Excellent' },
   { grade_label: 'B', min_pct: 70, max_pct: 79.99, remarks: 'Very Good' },
-  { grade_label: 'C', min_pct: 60, max_pct: 69.99, remarks: 'Good / Satisfactory' },
-  { grade_label: 'D', min_pct: 40, max_pct: 59.99, remarks: 'Needs Improvement' },
-  { grade_label: 'F', min_pct: 0, max_pct: 39.99, remarks: 'Fail / Re-Appear' }
+  { grade_label: 'C', min_pct: 60, max_pct: 69.99, remarks: 'Good' },
+  { grade_label: 'D', min_pct: 40, max_pct: 59.99, remarks: 'Satisfactory' },
+  { grade_label: 'F', min_pct: 0, max_pct: 39.99, remarks: 'Needs Hard Work' }
 ];
 
 const fallbackStore = {
@@ -259,6 +259,17 @@ app.use(async (req, res, next) => {
       return res.json({ ok: true, count: records.length });
     }
 
+    if (apiAction === 'save_assessment_edit' && req.method === 'POST') {
+      const { id, payload } = req.body || {};
+      if (id) {
+        await dbUpdate('student_assessments', payload, id);
+      } else {
+        await dbInsert('student_assessments', payload);
+      }
+      await audit(req.headers['x-user'], `Saved personality traits for ${payload.student_name}`, 'examinations');
+      return res.json({ ok: true });
+    }
+
     if (apiAction === 'save_class_attendance' && req.method === 'POST') {
       const { className, attDate, records } = req.body || {};
       const existing = await dbGet('attendance');
@@ -420,7 +431,50 @@ const CLIENT_JS = Buffer.from(`
     for (const r of sorted) {
       if (pct >= Number(r.min_pct)) return { grade: r.grade_label, remarks: r.remarks || '' };
     }
-    return { grade: 'F', remarks: 'Fail' };
+    return { grade: 'F', remarks: 'Needs Hard Work' };
+  }
+
+  function getAutoSubjectTeacherRemark(pct) {
+    if (pct >= 90) return 'Outstanding Mastery';
+    if (pct >= 80) return 'Excellent Performance';
+    if (pct >= 70) return 'Very Good Effort';
+    if (pct >= 60) return 'Good, Can Do Better';
+    if (pct >= 40) return 'Satisfactory, Needs Practice';
+    return 'Needs Special Attention';
+  }
+
+  function getAutoPrincipalRemark(overallPct, passed) {
+    if (!passed) return 'Requires dedicated daily revision and close parental supervision to improve academic standing.';
+    if (overallPct >= 90) return 'Exceptional achievement! Keep soaring to achieve excellence and continue inspiring your peers.';
+    if (overallPct >= 80) return 'Commendable academic performance! Maintain this dedication and aim even higher.';
+    if (overallPct >= 70) return 'A very good result. With a little more focus, you can easily reach the top tier.';
+    if (overallPct >= 60) return 'Good progress shown. Consistent daily study habits will further strengthen your results.';
+    return 'Promoted with encouragement. Extra effort in core subjects is strongly recommended.';
+  }
+
+  function mapPersonalityCode(val) {
+    const str = String(val || '1').trim();
+    if (str === '1' || str.toLowerCase() === 'excellent') return { code: 1, assessment: 'Excellent', grade: 'A' };
+    if (str === '2' || str.toLowerCase() === 'very good') return { code: 2, assessment: 'Very Good', grade: 'B' };
+    if (str === '3' || str.toLowerCase() === 'good') return { code: 3, assessment: 'Good', grade: 'C' };
+    return { code: 4, assessment: 'Satisfactory', grade: 'D' };
+  }
+
+  function computePersonalitySummary(traitsObj) {
+    const t = traitsObj || {};
+    const items = [
+      { label: '1. Punctuality & Regularity', info: mapPersonalityCode(t.punctuality || '1') },
+      { label: '2. Behavior & Discipline', info: mapPersonalityCode(t.discipline || '1') },
+      { label: '3. Cleanliness & Uniform', info: mapPersonalityCode(t.cleanliness || '2') },
+      { label: '4. Class Participation & Confidence', info: mapPersonalityCode(t.participation || '2') },
+      { label: '5. Homework & Responsibility', info: mapPersonalityCode(t.homework_habit || '1') }
+    ];
+    const avgCode = items.reduce((sum, it) => sum + it.info.code, 0) / items.length;
+    let overallGrade = 'A', overallRemark = 'Exemplary character, discipline, and attitude towards learning.';
+    if (avgCode > 3.2) { overallGrade = 'D'; overallRemark = 'Satisfactory conduct; needs more consistency and active participation.'; }
+    else if (avgCode > 2.3) { overallGrade = 'C'; overallRemark = 'Good behavior and cooperative attitude; keep improving daily habits.'; }
+    else if (avgCode > 1.5) { overallGrade = 'B'; overallRemark = 'Very good discipline, neatness, and responsible classroom conduct.'; }
+    return { items, overallGrade, overallRemark };
   }
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -857,113 +911,217 @@ const CLIENT_JS = Buffer.from(`
     w.print();
   }
 
-  function printFullReportCard(cardData, termTitle) {
+  function printTemplateResultCard(cardData, templateMode, gradingRulesList) {
+    // templateMode: 'FIRST' | 'SECOND' | 'FINAL'
     const today = formatDateDDMMYYYY();
-    const w = window.open('', '_blank', 'width=900,height=1020');
-    const brandingHeader = schoolBranding.school_logo
-      ? '<img src="' + schoolBranding.school_logo + '" style="height:68px;width:68px;object-fit:contain;border-radius:8px" />'
-      : '<div style="width:68px;height:68px;background:#1e3a8a;color:#fbbf24;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px;border:2px solid #fbbf24">TLZ</div>';
+    const w = window.open('', '_blank', 'width=940,height=1080');
+    const rules = gradingRulesList && gradingRulesList.length ? gradingRulesList : DEFAULT_GRADING;
 
-    const isFinal = termTitle.toLowerCase().includes('final');
+    const templateTitle = templateMode === 'FIRST'
+      ? 'FIRST TERM EXAMINATION — OFFICIAL RESULT CARD'
+      : templateMode === 'SECOND'
+        ? 'SECOND TERM EXAMINATION — OFFICIAL RESULT CARD'
+        : 'FINAL TERM EXAMINATION — ANNUAL PROGRESS REPORT CARD';
+
+    const bannerColor = templateMode === 'FIRST' ? '#1e3a8a' : templateMode === 'SECOND' ? '#0f766e' : '#7f1d1d';
+
+    const brandingHeader = schoolBranding.school_logo
+      ? '<img src="' + schoolBranding.school_logo + '" style="height:62px;width:62px;object-fit:contain;border-radius:8px" />'
+      : '<div style="width:62px;height:62px;background:' + bannerColor + ';color:#fbbf24;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;border:2px solid #fbbf24">TLZ</div>';
+
+    // Grading Criteria compact table opposite Student Info
+    const gradingRowsHtml = rules.map(g =>
+      '<tr><td style="padding:2px 6px;border:1px solid #cbd5e1;font-weight:700;text-align:center">' + g.grade_label + '</td>' +
+      '<td style="padding:2px 6px;border:1px solid #cbd5e1;text-align:center">' + g.min_pct + '% - ' + g.max_pct + '%</td>' +
+      '<td style="padding:2px 6px;border:1px solid #cbd5e1">' + (g.remarks || '') + '</td></tr>'
+    ).join('');
+
+    // Build subject rows depending on templateMode
+    let sumObt = 0, sumMax = 0;
     const subjectRowsHtml = cardData.subjects.map((sub, i) => {
-      const diff = sub.secondObt !== null && sub.firstObt !== null ? (sub.secondObt - sub.firstObt) : null;
-      const diffBadge = diff === null ? '-' : (diff > 0 ? '<span style="color:#16a34a;font-weight:700">+' + diff + ' &uarr;</span>' : diff < 0 ? '<span style="color:#dc2626;font-weight:700">' + diff + ' &darr;</span>' : '0');
-      return '<tr>' +
-        '<td style="padding:7px 9px;border:1px solid #cbd5e1">' + (i + 1) + '</td>' +
-        '<td style="padding:7px 9px;border:1px solid #cbd5e1"><strong>' + sub.subject + '</strong></td>' +
-        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + (sub.firstObt !== null ? sub.firstObt + '/' + sub.firstTot : '-') + '</td>' +
-        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + (sub.secondObt !== null ? sub.secondObt + '/' + sub.secondTot : '-') + '</td>' +
-        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + diffBadge + '</td>' +
-        (isFinal ? '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + (sub.finalObt !== null ? sub.finalObt + '/' + sub.finalTot : '-') + '</td>' : '') +
-        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center;background:#f8fafc"><strong>' + sub.grandObt + ' / ' + sub.grandTot + '</strong></td>' +
-        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center">' + sub.pct.toFixed(1) + '%</td>' +
-        '<td style="padding:7px 9px;border:1px solid #cbd5e1;text-align:center"><strong>' + sub.grade + '</strong></td>' +
-      '</tr>';
+      let rowObt = 0, rowMax = 0;
+      if (templateMode === 'FIRST') {
+        rowObt = sub.firstObt !== null ? sub.firstObt : 0;
+        rowMax = sub.firstTot || 100;
+      } else if (templateMode === 'SECOND') {
+        rowObt = sub.secondObt !== null ? sub.secondObt : 0;
+        rowMax = sub.secondTot || 100;
+      } else {
+        rowObt = (sub.firstObt || 0) + (sub.secondObt || 0) + (sub.finalObt || 0);
+        rowMax = (sub.firstTot || 0) + (sub.secondTot || 0) + (sub.finalTot || 0);
+        if (rowMax === 0) rowMax = 100;
+      }
+      sumObt += rowObt;
+      sumMax += rowMax;
+      const pct = rowMax > 0 ? (rowObt / rowMax) * 100 : 0;
+      const grObj = computeGradeFromRules(pct, rules);
+      const autoSubRemark = getAutoSubjectTeacherRemark(pct);
+
+      const diff12 = (sub.secondObt !== null && sub.firstObt !== null) ? (sub.secondObt - sub.firstObt) : null;
+      const compHtml = diff12 === null ? '-' : (diff12 > 0 ? '<span style="color:#16a34a;font-weight:700">+' + diff12 + ' &uarr;</span>' : diff12 < 0 ? '<span style="color:#dc2626;font-weight:700">' + diff12 + ' &darr;</span>' : '0');
+
+      if (templateMode === 'FIRST') {
+        return '<tr>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + (i + 1) + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1"><strong>' + sub.subject + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + rowMax + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center"><strong>' + rowObt + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + pct.toFixed(1) + '%</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center"><strong>' + grObj.grade + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;font-size:11px;color:#334155">' + autoSubRemark + '</td>' +
+        '</tr>';
+      } else if (templateMode === 'SECOND') {
+        return '<tr>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + (i + 1) + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1"><strong>' + sub.subject + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + (sub.firstObt !== null ? sub.firstObt + '/' + sub.firstTot : '-') + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + rowMax + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center"><strong>' + rowObt + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + compHtml + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + pct.toFixed(1) + '%</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center"><strong>' + grObj.grade + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;font-size:11px;color:#334155">' + autoSubRemark + '</td>' +
+        '</tr>';
+      } else {
+        return '<tr>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + (i + 1) + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1"><strong>' + sub.subject + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + (sub.firstObt !== null ? sub.firstObt + '/' + sub.firstTot : '-') + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + (sub.secondObt !== null ? sub.secondObt + '/' + sub.secondTot : '-') + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + compHtml + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + (sub.finalObt !== null ? sub.finalObt + '/' + sub.finalTot : '-') + '</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center;background:#f8fafc"><strong>' + rowObt + ' / ' + rowMax + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center">' + pct.toFixed(1) + '%</td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;text-align:center"><strong>' + grObj.grade + '</strong></td>' +
+          '<td style="padding:5px 7px;border:1px solid #cbd5e1;font-size:11px;color:#334155">' + autoSubRemark + '</td>' +
+        '</tr>';
+      }
     }).join('');
 
-    const traits = cardData.traits || {
-      punctuality: 'Excellent',
-      discipline: 'Excellent',
-      cleanliness: 'Good',
-      participation: 'Good',
-      homework_habit: 'Excellent',
-      teacher_remarks: 'Keep up the good work!'
-    };
+    const totalObtWithBonus = sumObt + Number(cardData.practicalBonus || 0);
+    const overallPct = sumMax > 0 ? (totalObtWithBonus / sumMax) * 100 : 0;
+    const overallGradeObj = computeGradeFromRules(overallPct, rules);
+    const passed = sumMax > 0 && overallPct >= 40;
+    const autoPrincipalMsg = getAutoPrincipalRemark(overallPct, passed);
 
-    w.document.write('<!DOCTYPE html><html><head><title>Result Card - ' + cardData.studentName + '</title>' +
-      '<style>@page{size:A4;margin:12mm}body{font-family:system-ui,sans-serif;color:#0f172a;margin:0}' +
-      '.box{border:3px double #1e3a8a;padding:18px;border-radius:10px}' +
-      '.hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1e3a8a;padding-bottom:10px;margin-bottom:12px}' +
-      '.pill{background:#1e3a8a;color:#fff;padding:5px 14px;border-radius:6px;font-weight:700;font-size:13px;display:inline-block;margin-bottom:10px}' +
-      'table{width:100%;border-collapse:collapse;font-size:12px}</style></head><body>' +
-      '<div class="box">' +
-        '<div class="hdr"><div style="display:flex;align-items:center;gap:12px">' + brandingHeader +
-        '<div><h1 style="margin:0;font-size:20px;color:#1e3a8a">' + schoolBranding.school_name + '</h1>' +
-        '<p style="margin:2px 0 0;font-size:12px;color:#475569">' + schoolBranding.school_address + ' | Ph: ' + schoolBranding.school_phone + '</p></div></div>' +
-        '<div style="text-align:right;font-size:11.5px"><strong>Session:</strong> 2026-2027<br><strong>Issued:</strong> ' + today + '</div></div>' +
+    // Personality Traits 1-4 table
+    const pSummary = computePersonalitySummary(cardData.traits);
+    const personalityRowsHtml = pSummary.items.map(it =>
+      '<tr>' +
+        '<td style="padding:4px 8px;border:1px solid #cbd5e1"><strong>' + it.label + '</strong></td>' +
+        '<td style="padding:4px 8px;border:1px solid #cbd5e1;text-align:center"><strong>' + it.info.code + '</strong> — ' + it.info.assessment + '</td>' +
+        '<td style="padding:4px 8px;border:1px solid #cbd5e1;text-align:center;font-weight:800">' + it.info.grade + '</td>' +
+      '</tr>'
+    ).join('');
 
-        '<div style="display:flex;justify-content:space-between;align-items:center">' +
-          '<div class="pill">OFFICIAL PROGRESS REPORT CARD — ' + termTitle.toUpperCase() + '</div>' +
-          '<div style="background:#fef08a;color:#713f12;padding:5px 12px;border-radius:6px;font-weight:800;font-size:12.5px">CLASS POSITION: ' + cardData.positionLabel + '</div>' +
+    const att = cardData.attendanceStats || { totalDays: 0, presentDays: 0, absentDays: 0, attPct: '100%' };
+
+    const theadCols = templateMode === 'FIRST'
+      ? '<th>#</th><th style="text-align:left">Subject</th><th>Max Marks</th><th>Obtained</th><th>%</th><th>Grade</th><th style="text-align:left">Subject Teacher Remarks</th>'
+      : templateMode === 'SECOND'
+        ? '<th>#</th><th style="text-align:left">Subject</th><th>1st Term</th><th>Max Marks</th><th>2nd Term</th><th>1st vs 2nd</th><th>%</th><th>Grade</th><th style="text-align:left">Subject Teacher Remarks</th>'
+        : '<th>#</th><th style="text-align:left">Subject</th><th>1st Term</th><th>2nd Term</th><th>1st vs 2nd</th><th>Final Exam</th><th>Grand Total</th><th>%</th><th>Grade</th><th style="text-align:left">Subject Teacher Remarks</th>';
+
+    const colSpanAggregate = templateMode === 'FIRST' ? 3 : templateMode === 'SECOND' ? 4 : 6;
+
+    w.document.write('<!DOCTYPE html><html><head><title>' + templateTitle + ' - ' + cardData.studentName + '</title>' +
+      '<style>@page{size:A4;margin:10mm}body{font-family:system-ui,sans-serif;color:#0f172a;margin:0;font-size:11.5px}' +
+      '.outer{border:3px double ' + bannerColor + ';padding:14px;border-radius:10px}' +
+      '.hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid ' + bannerColor + ';padding-bottom:8px;margin-bottom:10px}' +
+      '.banner{background:' + bannerColor + ';color:#fff;padding:6px 14px;border-radius:6px;font-weight:800;font-size:12.5px;letter-spacing:0.5px;text-align:center;margin-bottom:10px}' +
+      'table{width:100%;border-collapse:collapse}' +
+      'th{padding:5px 7px;border:1px solid ' + bannerColor + ';background:' + bannerColor + ';color:#fff;font-size:11px}' +
+      '.boxes{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:10px;margin:10px 0}' +
+      '.sbox{border:1.5px solid ' + bannerColor + ';border-radius:8px;padding:8px 10px;background:#f8fafc;text-align:center}' +
+      '.sbox h5{margin:0 0 3px;font-size:10px;color:#475569;text-transform:uppercase}' +
+      '.sbox p{margin:0;font-size:15px;font-weight:900;color:' + bannerColor + '}' +
+      '@media print{.no-print{display:none!important}}</style></head><body>' +
+      '<div class="no-print" style="background:#fef08a;padding:8px 14px;margin-bottom:8px;border-radius:6px;display:flex;justify-content:space-between;align-items:center">' +
+        '<span><strong>Tip:</strong> Click any text on this card to edit before printing, or click Print Now.</span>' +
+        '<button onclick="window.print()" style="background:#16a34a;color:#fff;border:none;padding:7px 16px;border-radius:6px;font-weight:700;cursor:pointer">Print A4 Result Card</button>' +
+      '</div>' +
+      '<div class="outer" contenteditable="true">' +
+        '<div class="hdr"><div style="display:flex;align-items:center;gap:10px">' + brandingHeader +
+        '<div><h1 style="margin:0;font-size:19px;color:' + bannerColor + '">' + schoolBranding.school_name + '</h1>' +
+        '<p style="margin:2px 0 0;font-size:11px;color:#475569">' + schoolBranding.school_address + ' | Ph: ' + schoolBranding.school_phone + '</p></div></div>' +
+        '<div style="text-align:right;font-size:11px"><strong>Session:</strong> 2026-2027<br><strong>Issue Date:</strong> ' + today + '</div></div>' +
+
+        '<div class="banner">' + templateTitle + '</div>' +
+
+        // Student Info Left + Grading Criteria Opposite (Right)
+        '<div style="display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-bottom:10px">' +
+          '<table style="background:#f8fafc;font-size:11.5px">' +
+            '<tr><th colspan="2" style="text-align:left">STUDENT INFORMATION</th></tr>' +
+            '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1;width:38%"><strong>Student Name:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>' + cardData.studentName + '</strong></td></tr>' +
+            '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>Father Name:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1">' + cardData.guardianName + '</td></tr>' +
+            '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>Admission No:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1">' + cardData.admissionNo + '</td></tr>' +
+            '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>Class &amp; Section:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>' + cardData.className + '</strong></td></tr>' +
+            '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>Practical/Viva Bonus:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1">+' + (cardData.practicalBonus || 0) + ' Marks</td></tr>' +
+          '</table>' +
+          '<table style="font-size:10.5px">' +
+            '<tr><th colspan="3">GRADING CRITERIA</th></tr>' +
+            '<tr style="background:#e2e8f0;font-weight:700"><td style="padding:2px 6px;border:1px solid #cbd5e1;text-align:center">Grade</td><td style="padding:2px 6px;border:1px solid #cbd5e1;text-align:center">Percentage</td><td style="padding:2px 6px;border:1px solid #cbd5e1">Remarks</td></tr>' +
+            gradingRowsHtml +
+          '</table>' +
         '</div>' +
 
-        '<table style="margin-bottom:12px;background:#f8fafc"><tr>' +
-          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Student Name:</strong> ' + cardData.studentName + '</td>' +
-          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Adm No:</strong> ' + cardData.admissionNo + '</td>' +
-          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Class &amp; Section:</strong> ' + cardData.className + '</td>' +
-        '</tr><tr>' +
-          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Father Name:</strong> ' + cardData.guardianName + '</td>' +
-          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Practical / Viva Bonus:</strong> +' + cardData.practicalBonus + '</td>' +
-          '<td style="padding:7px;border:1px solid #cbd5e1"><strong>Result Status:</strong> <strong style="color:' + (cardData.passed ? '#16a34a' : '#dc2626') + '">' + (cardData.passed ? 'PASSED / PROMOTED' : 'NEEDS IMPROVEMENT') + '</strong></td>' +
-        '</tr></table>' +
-
-        '<h4 style="margin:6px 0;color:#1e3a8a;font-size:13px">1. ACADEMIC PERFORMANCE &amp; TERM-WISE COMPARISON</h4>' +
-        '<table><thead><tr style="background:#1e3a8a;color:#fff">' +
-          '<th style="padding:7px;border:1px solid #1e3a8a">#</th>' +
-          '<th style="padding:7px;border:1px solid #1e3a8a;text-align:left">Subject</th>' +
-          '<th style="padding:7px;border:1px solid #1e3a8a">1st Term</th>' +
-          '<th style="padding:7px;border:1px solid #1e3a8a">2nd Term</th>' +
-          '<th style="padding:7px;border:1px solid #1e3a8a">1st vs 2nd</th>' +
-          (isFinal ? '<th style="padding:7px;border:1px solid #1e3a8a">Final Exam</th>' : '') +
-          '<th style="padding:7px;border:1px solid #1e3a8a">Grand Total</th>' +
-          '<th style="padding:7px;border:1px solid #1e3a8a">%</th>' +
-          '<th style="padding:7px;border:1px solid #1e3a8a">Grade</th>' +
-        '</tr></thead><tbody>' + subjectRowsHtml +
-        '<tr style="background:#eff6ff;font-weight:800;font-size:13px">' +
-          '<td colspan="' + (isFinal ? '6' : '5') + '" style="padding:8px;border:1px solid #cbd5e1;text-align:right">AGGREGATE GRAND TOTAL &amp; OVERALL GRADE:</td>' +
-          '<td style="padding:8px;border:1px solid #cbd5e1;text-align:center">' + cardData.totalObt + ' / ' + cardData.totalMax + '</td>' +
-          '<td style="padding:8px;border:1px solid #cbd5e1;text-align:center">' + cardData.overallPct.toFixed(1) + '%</td>' +
-          '<td style="padding:8px;border:1px solid #cbd5e1;text-align:center">' + cardData.overallGrade + '</td>' +
+        // Academic Marks Table
+        '<table><thead><tr>' + theadCols + '</tr></thead><tbody>' + subjectRowsHtml +
+        '<tr style="background:#eff6ff;font-weight:800;font-size:12px">' +
+          '<td colspan="' + colSpanAggregate + '" style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right">GRAND TOTAL &amp; OVERALL RESULT:</td>' +
+          '<td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center">' + totalObtWithBonus + ' / ' + sumMax + '</td>' +
+          '<td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center">' + overallPct.toFixed(1) + '%</td>' +
+          '<td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center">' + overallGradeObj.grade + '</td>' +
+          '<td style="padding:6px 8px;border:1px solid #cbd5e1;color:' + (passed ? '#16a34a' : '#dc2626') + '">' + (passed ? 'PASSED' : 'FAIL') + '</td>' +
         '</tr></tbody></table>' +
 
-        '<h4 style="margin:14px 0 6px;color:#1e3a8a;font-size:13px">2. STUDENT PERSONALITY TRAITS &amp; CHARACTER EVALUATION (5 TRAITS)</h4>' +
-        '<table><thead><tr style="background:#f1f5f9">' +
-          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">1. Punctuality &amp; Attendance</th>' +
-          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">2. Behavior &amp; Discipline</th>' +
-          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">3. Cleanliness &amp; Uniform</th>' +
-          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">4. Class Participation</th>' +
-          '<th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left">5. Homework &amp; Responsibility</th>' +
-        '</tr></thead><tbody><tr>' +
-          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.punctuality + '</td>' +
-          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.discipline + '</td>' +
-          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.cleanliness + '</td>' +
-          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.participation + '</td>' +
-          '<td style="padding:7px 8px;border:1px solid #cbd5e1;font-weight:700;color:#0f172a">' + traits.homework_habit + '</td>' +
-        '</tr></tbody></table>' +
-
-        '<div style="margin-top:10px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:12.5px">' +
-          '<strong>Class Teacher Remarks:</strong> ' + traits.teacher_remarks +
+        // Position Box, Overall Grade Box, Overall Remarks Box
+        '<div class="boxes">' +
+          '<div class="sbox"><h5>Class Position Box</h5><p>' + cardData.positionLabel + '</p></div>' +
+          '<div class="sbox"><h5>Overall Grade Box</h5><p>' + overallGradeObj.grade + ' (' + overallPct.toFixed(1) + '%)</p></div>' +
+          '<div class="sbox" style="text-align:left"><h5>Overall Achievement Remarks</h5><p style="font-size:12px;font-weight:700;color:#0f172a">' + overallGradeObj.remarks + ' — ' + (passed ? 'Promoted / Qualified' : 'Needs Improvement') + '</p></div>' +
         '</div>' +
 
-        '<div style="margin-top:42px;display:flex;justify-content:space-between;font-size:12px">' +
-          '<div>_____________________<br><strong>Class Teacher</strong></div>' +
-          '<div>_____________________<br><strong>Parent Signature</strong></div>' +
+        // Personality Traits (Left) & Attendance History (Right)
+        '<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:10px;margin-top:8px">' +
+          '<div>' +
+            '<table style="font-size:11px">' +
+              '<thead><tr><th style="text-align:left">Personality Trait</th><th>Teacher Assessment (1-4)</th><th>Grade</th></tr></thead>' +
+              '<tbody>' + personalityRowsHtml +
+              '<tr style="background:#f1f5f9;font-weight:800">' +
+                '<td style="padding:5px 8px;border:1px solid #cbd5e1">OVERALL PERSONALITY GRADE &amp; REMARKS</td>' +
+                '<td style="padding:5px 8px;border:1px solid #cbd5e1;font-size:10.5px">' + pSummary.overallRemark + '</td>' +
+                '<td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center;font-size:13px;color:' + bannerColor + '">' + pSummary.overallGrade + '</td>' +
+              '</tr></tbody>' +
+            '</table>' +
+            '<div style="font-size:9.5px;color:#475569;margin-top:3px">Scale: 1 = Excellent (A) | 2 = Very Good (B) | 3 = Good (C) | 4 = Satisfactory (D)</div>' +
+          '</div>' +
+          '<div>' +
+            '<table style="font-size:11px;background:#f8fafc">' +
+              '<thead><tr><th colspan="2">ATTENDANCE HISTORY</th></tr></thead>' +
+              '<tbody>' +
+                '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>Total School Days:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center">' + att.totalDays + '</td></tr>' +
+                '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>Days Present:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center;color:#16a34a;font-weight:700">' + att.presentDays + '</td></tr>' +
+                '<tr><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>Days Absent / Leave:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center;color:#dc2626;font-weight:700">' + att.absentDays + '</td></tr>' +
+                '<tr style="background:#eff6ff"><td style="padding:5px 8px;border:1px solid #cbd5e1"><strong>Attendance %:</strong></td><td style="padding:5px 8px;border:1px solid #cbd5e1;text-align:center;font-weight:800">' + att.attPct + '</td></tr>' +
+              '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
+
+        // Auto Principal Remarks based on Overall Achievement
+        '<div style="margin-top:10px;padding:8px 12px;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:6px;font-size:11.5px">' +
+          '<strong>Principal Remarks:</strong> ' + autoPrincipalMsg +
+        '</div>' +
+
+        '<div style="margin-top:34px;display:flex;justify-content:space-between;font-size:11.5px">' +
+          '<div>_____________________<br><strong>Class Teacher Signature</strong></div>' +
+          '<div>_____________________<br><strong>Parent / Guardian Signature</strong></div>' +
           '<div style="text-align:right">_____________________<br><strong>Principal Signature &amp; Stamp</strong></div>' +
         '</div>' +
       '</div></body></html>');
     w.document.close();
     w.focus();
-    w.print();
   }
 
   async function selectModule(key, btn) {
@@ -1856,7 +2014,7 @@ const CLIENT_JS = Buffer.from(`
 
       bindEvents('attendance', 'attendance');
     } else if (key === 'examinations') {
-      const [allStudents, dbClasses, dbSubjects, allMarks, examTerms, dateSheets, assessments, gradingRules] = await Promise.all([
+      const [allStudents, dbClasses, dbSubjects, allMarks, examTerms, dateSheets, assessments, gradingRules, allAttendance] = await Promise.all([
         (await fetch('/?api=data&table=students')).json(),
         (await fetch('/?api=data&table=classes')).json(),
         (await fetch('/?api=data&table=subjects_master')).json(),
@@ -1864,7 +2022,8 @@ const CLIENT_JS = Buffer.from(`
         (await fetch('/?api=data&table=exam_terms')).json(),
         (await fetch('/?api=data&table=exam_datesheet')).json(),
         (await fetch('/?api=data&table=student_assessments')).json(),
-        (await fetch('/?api=data&table=grading_rules')).json()
+        (await fetch('/?api=data&table=grading_rules')).json(),
+        (await fetch('/?api=data&table=attendance')).json()
       ]);
 
       const classList = dbClasses && dbClasses.length ? dbClasses : PRESET_CLASSES;
@@ -1887,9 +2046,9 @@ const CLIENT_JS = Buffer.from(`
         { id: 'terms', label: '1. Exam Types & Terms' },
         { id: 'datesheet', label: '2. Exam Date Sheet' },
         { id: 'bulk_marks', label: '3. Class-Wise Bulk Marks Entry' },
-        { id: 'traits', label: '4. 5 Personality Traits & Assessments' },
+        { id: 'traits', label: '4. 5 Personality Traits (1-4 Rating)' },
         { id: 'grading', label: '5. Grading Criteria' },
-        { id: 'compiled_results', label: '6. Compiled Result, Positions & Report Cards' },
+        { id: 'compiled_results', label: '6. 3 Result Card Templates & Edit' },
         { id: 'gazette', label: '7. Examination Gazette Report' }
       ];
 
@@ -1897,13 +2056,11 @@ const CLIENT_JS = Buffer.from(`
         exTabs.map(t => '<button type="button" class="ex-tab-btn" data-tab="' + t.id + '" style="padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;font-weight:600;font-size:12px;background:' + (examTab === t.id ? '#1e3a8a' : '#fff') + ';color:' + (examTab === t.id ? '#fff' : '#1e293b') + '">' + t.label + '</button>').join('') +
       '</div>';
 
-      // Helper: Compile Class Results with Auto-Merge of 1st Term + 2nd Term into Final Term
       const compileClassResults = (targetClass, targetTerm) => {
         const classStudents = allStudents.filter(s => s.class_name === targetClass && (s.status || 'ACTIVE') === 'ACTIVE');
         const classMarks = allMarks.filter(m => m.class_name === targetClass || !m.class_name);
         const isFinal = targetTerm.toLowerCase().includes('final');
 
-        // Collect all subjects recorded for this class
         const subSet = new Set();
         classMarks.forEach(m => { if (m.subject_name) subSet.add(m.subject_name); });
         if (!subSet.size) ['English', 'Urdu', 'Math', 'General Science', 'Islamiat'].forEach(s => subSet.add(s));
@@ -1914,6 +2071,13 @@ const CLIENT_JS = Buffer.from(`
           const stAssess = assessments.find(a => a.student_name === st.full_name && a.term_name === targetTerm) ||
                            assessments.find(a => a.student_name === st.full_name) || null;
           const practicalBonus = stAssess ? Number(stAssess.practical_marks || 0) : 0;
+
+          // Compute Student Attendance History from attendance module
+          const stAttRows = allAttendance.filter(a => a.person_type === 'Student' && a.person_name === st.full_name);
+          const totalDays = stAttRows.length;
+          const presentDays = stAttRows.filter(a => a.status === 'PRESENT' || a.status === 'LATE').length;
+          const absentDays = stAttRows.filter(a => a.status === 'ABSENT' || a.status === 'LEAVE').length;
+          const attPct = totalDays > 0 ? ((presentDays / totalDays) * 100).toFixed(1) + '%' : '100%';
 
           let totalObt = 0, totalMax = 0;
           const subjectDetails = subjectsArr.map(subName => {
@@ -1931,7 +2095,6 @@ const CLIENT_JS = Buffer.from(`
 
             let grandObt = 0, grandTot = 0;
             if (isFinal) {
-              // Final Term automatically receives 1st Term + 2nd Term + Final Term marks
               grandObt = (firstObt || 0) + (secondObt || 0) + (finalObt || 0);
               grandTot = firstTot + secondTot + finalTot;
             } else if (mExact) {
@@ -1975,12 +2138,12 @@ const CLIENT_JS = Buffer.from(`
             overallGrade: totalMax > 0 ? overallGr.grade : '-',
             passed,
             traits: stAssess,
+            attendanceStats: { totalDays, presentDays, absentDays, attPct },
             positionRank: 0,
             positionLabel: '-'
           };
         });
 
-        // Sort descending by totalObt to assign 1st, 2nd, 3rd positions
         const ranked = [...compiled].sort((a, b) => b.totalObt - a.totalObt);
         ranked.forEach((item, idx) => {
           if (item.totalMax > 0) {
@@ -1996,7 +2159,7 @@ const CLIENT_JS = Buffer.from(`
       if (examTab === 'terms') {
         exBody = '<div class="panel"><h3>1. Exam Types, Terms &amp; Result Publication</h3>' +
           '<form class="grid-form ex-form" data-table="exam_terms">' +
-            '<input name="term_name" placeholder="Term Name (e.g. 1st Term / 2nd Term / Final Term)" required />' +
+            '<input name="term_name" placeholder="Term Name (1st Term / 2nd Term / Final Term)" required />' +
             '<input name="passing_pct" type="number" value="40" placeholder="Passing %" required />' +
             '<input type="hidden" name="is_published" value="true" />' +
             '<button class="btn" type="submit">Add Exam Term</button>' +
@@ -2071,33 +2234,38 @@ const CLIENT_JS = Buffer.from(`
           ? classStudents.map(s => '<option value="' + s.full_name + '">' + s.full_name + ' (' + s.admission_no + ')</option>').join('')
           : '<option value="">No students in selected class</option>';
         const filteredAssess = assessments.filter(a => a.class_name === examSelClass);
+        const traitSelectOpts = '<option value="1">1 = Excellent (Grade A)</option><option value="2">2 = Very Good (Grade B)</option><option value="3">3 = Good (Grade C)</option><option value="4">4 = Satisfactory (Grade D)</option>';
 
         exBody = '<div class="panel">' +
           '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
-            '<div><strong>4. Five Student Personality Traits &amp; Practical/Viva Assessments:</strong> Printed directly on A4 Report Card.</div>' +
-            '<div style="display:flex;gap:8px;align-items:center">' +
-              '<select id="exClassSel">' + classOptions + '</select>' +
-            '</div>' +
+            '<div><strong>4. Five Student Personality Traits (1-4 Rating Scale):</strong><br>' +
+            '<small style="color:#1e3a8a">1 = Excellent (A) | 2 = Very Good (B) | 3 = Good (C) | 4 = Satisfactory (D)</small></div>' +
+            '<div style="display:flex;gap:8px;align-items:center"><select id="exClassSel">' + classOptions + '</select></div>' +
           '</div>' +
           '<form class="grid-form ex-form" data-table="student_assessments">' +
             '<input type="hidden" name="class_name" value="' + examSelClass + '" />' +
             '<select name="term_name">' + termOptionsHtml + '</select>' +
             '<select name="student_name" required>' + stOptions + '</select>' +
-            '<div><label style="font-size:11px;font-weight:700;display:block">1. Punctuality</label><select name="punctuality"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
-            '<div><label style="font-size:11px;font-weight:700;display:block">2. Discipline</label><select name="discipline"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
-            '<div><label style="font-size:11px;font-weight:700;display:block">3. Cleanliness</label><select name="cleanliness"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
-            '<div><label style="font-size:11px;font-weight:700;display:block">4. Participation</label><select name="participation"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
-            '<div><label style="font-size:11px;font-weight:700;display:block">5. Homework Habit</label><select name="homework_habit"><option>Excellent</option><option>Good</option><option>Satisfactory</option><option>Needs Improvement</option></select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">1. Punctuality</label><select name="punctuality">' + traitSelectOpts + '</select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">2. Discipline</label><select name="discipline">' + traitSelectOpts + '</select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">3. Cleanliness</label><select name="cleanliness">' + traitSelectOpts + '</select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">4. Participation</label><select name="participation">' + traitSelectOpts + '</select></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block">5. Homework Habit</label><select name="homework_habit">' + traitSelectOpts + '</select></div>' +
             '<div><label style="font-size:11px;font-weight:700;display:block">Practical/Viva Bonus</label><input name="practical_marks" type="number" value="0" /></div>' +
             '<input name="teacher_remarks" value="Keep up the good work!" placeholder="Teacher Remarks" required />' +
             '<button class="btn" type="submit">Save Traits &amp; Remarks</button>' +
           '</form>' +
-          '<table><thead><tr><th>Student</th><th>Term</th><th>1. Punctuality</th><th>2. Discipline</th><th>3. Cleanliness</th><th>4. Participation</th><th>5. Homework</th><th>Remarks</th><th>Action</th></tr></thead>' +
-          '<tbody>' + filteredAssess.map(r => '<tr><td><strong>' + r.student_name + '</strong></td><td>' + r.term_name + '</td><td>' + r.punctuality + '</td><td>' + r.discipline + '</td><td>' + r.cleanliness + '</td><td>' + r.participation + '</td><td>' + r.homework_habit + '</td><td>' + r.teacher_remarks + '</td>' +
-          '<td><button class="btn-del" data-table="student_assessments" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+          '<table><thead><tr><th>Student</th><th>Term</th><th>1. Punctuality</th><th>2. Discipline</th><th>3. Cleanliness</th><th>4. Participation</th><th>5. Homework</th><th>Overall Grade</th><th>Action</th></tr></thead>' +
+          '<tbody>' + filteredAssess.map(r => {
+            const sum = computePersonalitySummary(r);
+            return '<tr><td><strong>' + r.student_name + '</strong></td><td>' + r.term_name + '</td>' +
+              sum.items.map(it => '<td>' + it.info.code + ' - ' + it.info.assessment + ' (<strong>' + it.info.grade + '</strong>)</td>').join('') +
+              '<td><strong style="color:#1e3a8a">' + sum.overallGrade + '</strong></td>' +
+              '<td><button class="btn-del" data-table="student_assessments" data-id="' + r.id + '">Delete</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
       } else if (examTab === 'grading') {
         exBody = '<div class="panel">' +
-          '<div class="bulk-bar"><div><strong>5. Custom Grading Criteria:</strong> Configure percentage boundaries and report card remarks.</div>' +
+          '<div class="bulk-bar"><div><strong>5. Custom Grading Criteria (Printed Opposite Student Info on Result Card):</strong></div>' +
           '<button type="button" class="btn" style="background:#059669" id="loadGradPresetBtn">Load Standard A+ to F Grades</button></div>' +
           '<form class="grid-form ex-form" data-table="grading_rules">' +
             '<input name="grade_label" placeholder="Grade (e.g. A+)" required />' +
@@ -2112,36 +2280,59 @@ const CLIENT_JS = Buffer.from(`
       } else if (examTab === 'compiled_results') {
         const compiledList = compileClassResults(examSelClass, examSelTerm);
         window._compiledCards = compiledList;
-        const isFinal = examSelTerm.toLowerCase().includes('final');
+        window._gradingRulesCache = gradingRules;
 
         exBody = '<div class="panel">' +
           '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
-            '<div><strong>6. Result Compilation, 1st/2nd/3rd Positions &amp; A4 Report Cards:</strong>' +
-            (isFinal ? '<br><small style="color:#059669;font-weight:700">&#10003; Auto-Merged Mode Active: Final Term automatically includes 1st Term + 2nd Term + Final Exam marks!</small>' : '') +
-            '</div>' +
+            '<div><strong>6. Three Result Card Templates + Interactive Edit Button:</strong><br>' +
+            '<small style="color:#1e3a8a">Print <strong>1st Term</strong>, <strong>2nd Term (with 1st Term Comparison)</strong>, or <strong>Final Term (Auto-Merged 1st+2nd+Final)</strong> — or click <strong>Edit Traits/Card</strong>.</small></div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
               '<select id="exClassSel">' + classOptions + '</select>' +
               '<select id="exTermSel">' + termOptionsHtml + '</select>' +
             '</div>' +
           '</div>' +
-          '<table><thead><tr><th>Position</th><th>Adm No</th><th>Student Name</th><th>Subjects</th><th>Grand Total</th><th>Overall %</th><th>Grade</th><th>Status</th><th>Report Card &amp; WhatsApp</th></tr></thead>' +
+
+          // Inline Quick Edit Drawer for Personality Traits & Remarks
+          '<div id="editCardModal" style="display:none;background:#fefce8;border:2px solid #f59e0b;padding:16px;border-radius:10px;margin-bottom:16px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+              '<h3 style="margin:0;color:#92400e">Edit Student Personality Traits &amp; Remarks — <span id="editStTitle"></span></h3>' +
+              '<button type="button" class="btn-del" id="closeEditModalBtn">Close</button>' +
+            '</div>' +
+            '<form id="editTraitsForm" class="grid-form">' +
+              '<input type="hidden" id="editAssessId" />' +
+              '<input type="hidden" id="editStName" />' +
+              '<div><label style="font-size:11px;font-weight:700">1. Punctuality</label><select id="edPunc"><option value="1">1 = Excellent (A)</option><option value="2">2 = Very Good (B)</option><option value="3">3 = Good (C)</option><option value="4">4 = Satisfactory (D)</option></select></div>' +
+              '<div><label style="font-size:11px;font-weight:700">2. Discipline</label><select id="edDisc"><option value="1">1 = Excellent (A)</option><option value="2">2 = Very Good (B)</option><option value="3">3 = Good (C)</option><option value="4">4 = Satisfactory (D)</option></select></div>' +
+              '<div><label style="font-size:11px;font-weight:700">3. Cleanliness</label><select id="edClean"><option value="1">1 = Excellent (A)</option><option value="2">2 = Very Good (B)</option><option value="3">3 = Good (C)</option><option value="4">4 = Satisfactory (D)</option></select></div>' +
+              '<div><label style="font-size:11px;font-weight:700">4. Participation</label><select id="edPart"><option value="1">1 = Excellent (A)</option><option value="2">2 = Very Good (B)</option><option value="3">3 = Good (C)</option><option value="4">4 = Satisfactory (D)</option></select></div>' +
+              '<div><label style="font-size:11px;font-weight:700">5. Homework Habit</label><select id="edHw"><option value="1">1 = Excellent (A)</option><option value="2">2 = Very Good (B)</option><option value="3">3 = Good (C)</option><option value="4">4 = Satisfactory (D)</option></select></div>' +
+              '<div><label style="font-size:11px;font-weight:700">Practical/Viva Bonus</label><input id="edPrac" type="number" value="0" /></div>' +
+              '<button type="submit" class="btn" style="background:#059669">Save &amp; Update Result Card</button>' +
+            '</form>' +
+          '</div>' +
+
+          '<table><thead><tr><th>Pos</th><th>Adm No</th><th>Student Name</th><th>Grand Total</th><th>% / Grade</th><th>3 Result Card Templates (A4 Print)</th><th>Edit / WhatsApp</th></tr></thead>' +
           '<tbody>' + (compiledList.length
             ? compiledList.map((c, idx) => {
                 const waSummary = '*' + schoolBranding.school_name + ' — RESULT CARD (' + examSelTerm + ')*\\nStudent: *' + c.studentName + '* (' + c.className + ')\\nGrand Total: *' + c.totalObt + ' / ' + c.totalMax + '* (' + c.overallPct.toFixed(1) + '%)\\nGrade: *' + c.overallGrade + '* | Position: *' + c.positionLabel + '*';
                 return '<tr>' +
-                  '<td><span style="background:' + (c.positionRank === 1 ? '#fef08a' : c.positionRank <= 3 ? '#dcfce7' : '#f1f5f9') + ';color:#0f172a;padding:3px 9px;border-radius:999px;font-weight:800;font-size:11.5px">' + c.positionLabel + '</span></td>' +
+                  '<td><span style="background:' + (c.positionRank === 1 ? '#fef08a' : c.positionRank <= 3 ? '#dcfce7' : '#f1f5f9') + ';color:#0f172a;padding:3px 8px;border-radius:999px;font-weight:800;font-size:11px">' + c.positionLabel + '</span></td>' +
                   '<td>' + c.admissionNo + '</td>' +
                   '<td><strong>' + c.studentName + '</strong></td>' +
-                  '<td>' + c.subjects.length + ' Subjects</td>' +
                   '<td><strong>' + c.totalObt + ' / ' + c.totalMax + '</strong></td>' +
-                  '<td><strong>' + c.overallPct.toFixed(1) + '%</strong></td>' +
-                  '<td><strong>' + c.overallGrade + '</strong></td>' +
-                  '<td><span style="color:' + (c.passed ? '#16a34a' : '#dc2626') + ';font-weight:700">' + (c.passed ? 'PASS' : 'FAIL') + '</span></td>' +
-                  '<td><button type="button" class="btn-id print-dmc-btn" data-idx="' + idx + '">Print A4 Report Card</button>' +
-                  (c.phone ? '<button type="button" class="btn-print wa-res-btn" data-phone="' + c.phone + '" data-msg="' + encodeURIComponent(waSummary) + '">WhatsApp</button>' : '') + '</td>' +
+                  '<td><strong>' + c.overallPct.toFixed(1) + '% (' + c.overallGrade + ')</strong></td>' +
+                  '<td style="white-space:nowrap">' +
+                    '<button type="button" class="btn-id tpl-btn" data-tpl="FIRST" data-idx="' + idx + '">1st Term Card</button>' +
+                    '<button type="button" class="btn-print tpl-btn" style="background:#0f766e" data-tpl="SECOND" data-idx="' + idx + '">2nd Term Card</button>' +
+                    '<button type="button" class="btn-print tpl-btn" style="background:#991b1b" data-tpl="FINAL" data-idx="' + idx + '">Final Term Card</button>' +
+                  '</td>' +
+                  '<td style="white-space:nowrap">' +
+                    '<button type="button" class="btn-outline edit-card-btn" data-idx="' + idx + '" style="padding:4px 9px;font-size:11.5px;margin-right:4px">Edit</button>' +
+                    (c.phone ? '<button type="button" class="btn-print wa-res-btn" data-phone="' + c.phone + '" data-msg="' + encodeURIComponent(waSummary) + '">WhatsApp</button>' : '') +
+                  '</td>' +
                 '</tr>';
               }).join('')
-            : '<tr><td colspan="9" style="text-align:center;color:#64748b">No students found in ' + examSelClass + '.</td></tr>'
+            : '<tr><td colspan="7" style="text-align:center;color:#64748b">No students found in ' + examSelClass + '.</td></tr>'
           ) + '</tbody></table>' +
         '</div>';
       } else if (examTab === 'gazette') {
@@ -2256,12 +2447,64 @@ const CLIENT_JS = Buffer.from(`
         };
       }
 
-      document.querySelectorAll('.print-dmc-btn').forEach(b => {
+      // 3 Result Card Templates (FIRST, SECOND, FINAL)
+      document.querySelectorAll('.tpl-btn').forEach(b => {
         b.onclick = () => {
           const card = window._compiledCards[Number(b.dataset.idx)];
-          if (card) printFullReportCard(card, examSelTerm);
+          if (card) printTemplateResultCard(card, b.dataset.tpl, window._gradingRulesCache);
         };
       });
+
+      // Edit Button Handler for Result Card Traits & Bonus
+      document.querySelectorAll('.edit-card-btn').forEach(b => {
+        b.onclick = () => {
+          const card = window._compiledCards[Number(b.dataset.idx)];
+          if (!card) return;
+          const modal = document.getElementById('editCardModal');
+          modal.style.display = 'block';
+          document.getElementById('editStTitle').innerText = card.studentName + ' (' + card.className + ')';
+          document.getElementById('editStName').value = card.studentName;
+          document.getElementById('editAssessId').value = card.traits && card.traits.id ? card.traits.id : '';
+          document.getElementById('edPunc').value = card.traits ? mapPersonalityCode(card.traits.punctuality).code : '1';
+          document.getElementById('edDisc').value = card.traits ? mapPersonalityCode(card.traits.discipline).code : '1';
+          document.getElementById('edClean').value = card.traits ? mapPersonalityCode(card.traits.cleanliness).code : '2';
+          document.getElementById('edPart').value = card.traits ? mapPersonalityCode(card.traits.participation).code : '2';
+          document.getElementById('edHw').value = card.traits ? mapPersonalityCode(card.traits.homework_habit).code : '1';
+          document.getElementById('edPrac').value = card.practicalBonus || 0;
+          modal.scrollIntoView({ behavior: 'smooth' });
+        };
+      });
+
+      const closeEditBtn = document.getElementById('closeEditModalBtn');
+      if (closeEditBtn) {
+        closeEditBtn.onclick = () => { document.getElementById('editCardModal').style.display = 'none'; };
+      }
+
+      const editTraitsForm = document.getElementById('editTraitsForm');
+      if (editTraitsForm) {
+        editTraitsForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const id = document.getElementById('editAssessId').value;
+          const payload = {
+            term_name: examSelTerm,
+            class_name: examSelClass,
+            student_name: document.getElementById('editStName').value,
+            punctuality: document.getElementById('edPunc').value,
+            discipline: document.getElementById('edDisc').value,
+            cleanliness: document.getElementById('edClean').value,
+            participation: document.getElementById('edPart').value,
+            homework_habit: document.getElementById('edHw').value,
+            practical_marks: Number(document.getElementById('edPrac').value || 0)
+          };
+          await fetch('/?api=save_assessment_edit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ id: id || null, payload })
+          });
+          alert('Result Card Personality Traits & Bonus Updated!');
+          selectModule('examinations');
+        };
+      }
 
       document.querySelectorAll('.wa-res-btn').forEach(b => {
         b.onclick = () => openWhatsAppAlert(b.dataset.phone, decodeURIComponent(b.dataset.msg));
@@ -2462,12 +2705,14 @@ const CLIENT_JS = Buffer.from(`
       };
     });
     document.querySelectorAll('.btn-print').forEach(btn => {
-      if (btn.dataset.idx !== undefined) {
+      if (btn.dataset.idx !== undefined && !btn.classList.contains('tpl-btn')) {
         btn.onclick = () => printA4Document(btn.dataset.title, Number(btn.dataset.idx));
       }
     });
     document.querySelectorAll('.btn-id').forEach(btn => {
-      btn.onclick = () => printIDCard(btn.dataset.type, Number(btn.dataset.idx));
+      if (!btn.classList.contains('tpl-btn')) {
+        btn.onclick = () => printIDCard(btn.dataset.type, Number(btn.dataset.idx));
+      }
     });
   }
 
