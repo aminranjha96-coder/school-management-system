@@ -5,23 +5,60 @@ const PORT = process.env.PORT || 3000;
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
-app.use(express.json({ limit: '5mb' }));
-app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 const SYSTEM_CATALOG = [
   { id: '01', key: 'dashboard', name: '01. Dashboard & Analytics', subModules: ['School Overview', 'Student Statistics', 'Attendance Overview', 'Academic Performance', 'Financial Overview', 'Staff Overview', 'Reports & Statistics'] },
-  { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Student Profiles', 'Parent & Guardian Records', 'Student Enrollment', 'Student Promotion', 'Student Transfer & Withdrawal', 'Student ID Cards', 'Student Health Records', 'Alumni Management'] },
-  { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus', 'Class Timetable', 'Lesson Planning', 'Homework & Assignments', 'Learning Management System (LMS)'] },
+  { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Class-Wise Filter', 'Bulk Class Promotion', 'Student ID Cards', 'Transfer & Alumni Status', 'Parent & Guardian Records'] },
+  { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Classes & Sections', 'School Structure Preset', 'Subject & Teacher Allocation', 'Academic Years', 'Curriculum & Syllabus', 'Class Timetable', 'Lesson Planning'] },
   { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Student Attendance', 'Teacher Attendance', 'Staff Attendance', 'Student Leave Requests', 'Staff Leave Requests', 'Attendance Reports'] },
-  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'A4 Report Cards', 'Examination Reports'] },
-  { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses', 'Budget Management', 'Financial Reports'] },
-  { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Bulk Staff CSV Import', 'Departments & Designations', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance', 'HR Reports'] },
-  { id: '08', key: 'operations', name: '08. School Administration & Operations', subModules: ['School Profile', 'Campus & Branch Management', 'Front Desk Management', 'Visitor Management', 'Library Management', 'Transport Management', 'Hostel Management', 'Inventory & Stock', 'Asset Management', 'Procurement Management', 'School Calendar & Events', 'Sports & Co-Curricular Activities', 'Certificates & Documents'] },
-  { id: '09', key: 'communication', name: '09. Communication & Portals', subModules: ['Notices & Announcements', 'SMS Notifications', 'Email Notifications', 'WhatsApp Notifications', 'Parent-Teacher Meetings', 'Complaints & Feedback', 'Student Portal', 'Parent Portal', 'Teacher Portal', 'Principal Portal', 'School Website'] },
-  { id: '10', key: 'settings', name: '10. System Settings, Users & Access Control', subModules: ['General Settings', 'User Management', 'Role Management', 'Permissions & Access Control', 'Approval Workflows', 'Print & Template Settings', 'Audit Logs & Activity Tracking', 'Data Import & Export', 'Database Backup & Recovery', 'Third-Party Integrations', 'Security Settings'] }
+  { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'A4 Report Cards'] },
+  { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses'] },
+  { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Bulk Staff CSV Import', 'Departments & Designations', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance'] },
+  { id: '08', key: 'operations', name: '08. School Administration & Operations', subModules: ['School Profile', 'Campus & Branch Management', 'Front Desk Management', 'Visitor Management', 'Library Management', 'Transport Management', 'Hostel Management', 'Inventory & Stock', 'Asset Management'] },
+  { id: '09', key: 'communication', name: '09. Communication & Portals', subModules: ['Notices & Announcements', 'SMS Notifications', 'Email Notifications', 'WhatsApp Notifications', 'Parent-Teacher Meetings', 'Complaints & Feedback', 'Parent & Student Portal'] },
+  { id: '10', key: 'settings', name: '10. System Settings, Users & Access Control', subModules: ['Branding, Dynamic Logo & Info', 'User Management', 'Role Management', 'Permissions & Access Control', 'Print & Template Settings', 'Audit Logs & Activity Tracking', 'Database Backup & Recovery'] }
 ];
 
-const fallbackStore = { students: [], classes: [], attendance: [], exam_marks: [], fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [] };
+const SCHOOL_CLASSES_PRESET = [
+  { class_name: 'Play Group', section_name: 'General', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Nursery', section_name: 'General', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Kindergarten', section_name: 'Butterfly', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Kindergarten', section_name: 'Rainbow', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Kindergarten', section_name: 'Dolphin', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 1', section_name: 'Rose', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 1', section_name: 'Marigold', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 1', section_name: 'Tulip', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 2', section_name: 'Rose', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 2', section_name: 'Marigold', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 2', section_name: 'Tulip', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 3', section_name: 'Rose', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 3', section_name: 'Marigold', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 3', section_name: 'Tulip', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 4', section_name: 'Rose', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 4', section_name: 'Marigold', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 4', section_name: 'Tulip', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 5', section_name: 'Limelight', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 5', section_name: 'Sapphire', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 6', section_name: 'Limelight', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 6', section_name: 'Sapphire', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 7', section_name: 'Limelight', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 7', section_name: 'Sapphire', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 8', section_name: 'Limelight', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 8', section_name: 'Sapphire', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Pre-9th', section_name: 'Biology Group', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Pre-9th', section_name: 'Computer Group', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 9th', section_name: 'Biology Group', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 9th', section_name: 'Computer Group', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 10th', section_name: 'Biology Group', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 10th', section_name: 'Computer Group', class_teacher: 'Assigned Teacher' }
+];
+
+const fallbackStore = {
+  students: [], classes: [], subject_allocations: [], attendance: [], exam_marks: [], fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [],
+  school_branding: [{ id: 1, school_name: 'THE LEARNING ZONE SYSTEM OF EDUCATION', school_address: 'Adda 143 Murad, Hasilpur', school_phone: '0300-1234567', school_slogan: 'Excellence in Modern & STEAM Education', school_logo: '' }]
+};
 
 async function dbGet(table) {
   if (!SUPABASE_URL || !SUPABASE_KEY) return fallbackStore[table] || [];
@@ -54,6 +91,19 @@ async function dbInsert(table, payload) {
   return res.ok ? await res.json() : { error: true };
 }
 
+async function dbUpdate(table, payload, id) {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
+    const index = fallbackStore[table].findIndex(item => String(item.id) === String(id));
+    if (index !== -1) fallbackStore[table][index] = { ...fallbackStore[table][index], ...payload };
+    return;
+  }
+  await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, {
+    method: 'PATCH',
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
 async function dbDelete(table, id) {
   if (!SUPABASE_URL || !SUPABASE_KEY) {
     fallbackStore[table] = (fallbackStore[table] || []).filter(r => String(r.id) !== String(id));
@@ -69,7 +119,6 @@ async function audit(actor, action, moduleKey) {
   await dbInsert('audit_logs', { actor: actor || 'Admin', action, module_key: moduleKey });
 }
 
-// UNIFIED API HANDLER
 app.use(async (req, res, next) => {
   const apiAction = req.query.api;
   if (!apiAction) return next();
@@ -84,16 +133,54 @@ app.use(async (req, res, next) => {
     }
 
     if (apiAction === 'summary') {
-      const [students, staff, classes, finance, notices] = await Promise.all([
-        dbGet('students'), dbGet('staff'), dbGet('classes'), dbGet('fee_challans'), dbGet('notices')
+      const [students, staff, classes, finance, notices, brand] = await Promise.all([
+        dbGet('students'), dbGet('staff'), dbGet('classes'), dbGet('fee_challans'), dbGet('notices'), dbGet('school_branding')
       ]);
+      const activeStudents = students.filter(s => (s.status || 'ACTIVE') === 'ACTIVE').length;
       const feeCollected = finance.reduce((s, f) => s + Number(f.amount_paid || 0), 0);
       const feePending = finance.reduce((s, f) => s + (Number(f.amount_due || 0) - Number(f.amount_paid || 0)), 0);
       return res.json({
-        students: students.length, staff: staff.length, classes: classes.length,
+        students: activeStudents, totalStudents: students.length, staff: staff.length, classes: classes.length,
         feeCollected, feePending, notices: notices.length,
-        dbConnected: Boolean(SUPABASE_URL && SUPABASE_KEY)
+        dbConnected: Boolean(SUPABASE_URL && SUPABASE_KEY),
+        branding: brand[0] || fallbackStore.school_branding[0]
       });
+    }
+
+    if (apiAction === 'preset_classes' && req.method === 'POST') {
+      const existing = await dbGet('classes');
+      const existingKeys = new Set(existing.map(c => `${c.class_name} - ${c.section_name}`));
+      const toAdd = SCHOOL_CLASSES_PRESET.filter(p => !existingKeys.has(`${p.class_name} - ${p.section_name}`));
+      if (toAdd.length) await dbInsert('classes', toAdd);
+      await audit(req.headers['x-user'], `Loaded ${toAdd.length} school classes preset`, 'academics');
+      return res.json({ ok: true, added: toAdd.length });
+    }
+
+    if (apiAction === 'promote' && req.method === 'POST') {
+      const { fromClass, toClass } = req.body || {};
+      const students = await dbGet('students');
+      const targets = students.filter(s => s.class_name === fromClass && (s.status || 'ACTIVE') === 'ACTIVE');
+      for (const st of targets) {
+        await dbUpdate('students', { class_name: toClass }, st.id);
+      }
+      await audit(req.headers['x-user'], `Promoted ${targets.length} students from ${fromClass} to ${toClass}`, 'students');
+      return res.json({ ok: true, count: targets.length });
+    }
+
+    if (apiAction === 'status' && req.method === 'POST') {
+      const { id, status } = req.body || {};
+      await dbUpdate('students', { status }, id);
+      await audit(req.headers['x-user'], `Updated student #${id} status to ${status}`, 'students');
+      return res.json({ ok: true });
+    }
+
+    if (apiAction === 'update_branding' && req.method === 'POST') {
+      const brandData = await dbGet('school_branding');
+      const payload = { ...req.body };
+      if (brandData.length) await dbUpdate('school_branding', payload, brandData[0].id);
+      else await dbInsert('school_branding', payload);
+      await audit(req.headers['x-user'], 'Updated School Branding & Settings', 'settings');
+      return res.json({ ok: true });
     }
 
     if (apiAction === 'bulk' && req.method === 'POST') {
@@ -107,9 +194,7 @@ app.use(async (req, res, next) => {
 
     if (apiAction === 'data') {
       const table = req.query.table;
-      if (req.method === 'GET') {
-        return res.json(await dbGet(table));
-      }
+      if (req.method === 'GET') return res.json(await dbGet(table));
       if (req.method === 'POST') {
         const payload = { ...req.body };
         if (table === 'exam_marks') {
@@ -140,9 +225,18 @@ app.use(async (req, res, next) => {
 
 const CLIENT_JS = Buffer.from(`
   const CATALOG = ${JSON.stringify(SYSTEM_CATALOG)};
+  const PRESET_CLASSES = ${JSON.stringify(SCHOOL_CLASSES_PRESET)};
   let currentUser = localStorage.getItem('tlz_user');
   let currentRole = localStorage.getItem('tlz_role');
   let lastRows = [];
+  let studentFilterClass = 'ALL';
+  let schoolBranding = {
+    school_name: 'THE LEARNING ZONE SYSTEM OF EDUCATION',
+    school_address: 'Adda 143 Murad, Hasilpur',
+    school_phone: '0300-1234567',
+    school_slogan: 'Excellence in Modern & STEAM Education',
+    school_logo: ''
+  };
 
   window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('loginBtn').onclick = doLogin;
@@ -150,8 +244,18 @@ const CLIENT_JS = Buffer.from(`
     document.querySelectorAll('aside button[data-key]').forEach(btn => {
       btn.onclick = () => selectModule(btn.dataset.key, btn);
     });
-    if (currentUser) showApp();
+    if (currentUser) fetchBrandingAndApp();
   });
+
+  async function fetchBrandingAndApp() {
+    try {
+      const summary = await (await fetch('/?api=summary')).json();
+      if (summary.branding) schoolBranding = summary.branding;
+      showApp();
+    } catch (e) {
+      showApp();
+    }
+  }
 
   async function doLogin() {
     const errBox = document.getElementById('loginErr');
@@ -172,7 +276,7 @@ const CLIENT_JS = Buffer.from(`
         localStorage.setItem('tlz_role', data.role);
         currentUser = data.user;
         currentRole = data.role;
-        showApp();
+        fetchBrandingAndApp();
       } else {
         errBox.style.color = '#dc2626';
         errBox.innerText = data.message || 'Invalid credentials';
@@ -204,9 +308,17 @@ const CLIENT_JS = Buffer.from(`
     return p.length === 3 && p[0].length === 4 ? p[2] + '-' + p[1] + '-' + p[0] : dStr;
   }
 
+  function buildClassOptions(dbClasses) {
+    const list = dbClasses && dbClasses.length ? dbClasses : PRESET_CLASSES;
+    return list.map(c => {
+      const label = c.class_name + ' - ' + c.section_name;
+      return '<option value="' + label + '">' + label + '</option>';
+    }).join('');
+  }
+
   function downloadSampleCSV(type) {
     const content = type === 'students'
-      ? 'admission_no,full_name,class_name,guardian_name,phone,gender\\nADM-101,Muhammad Bilal,Grade 5 - Rose,Tariq Mahmood,0300-1234567,Male\\nADM-102,Ayesha Noor,Grade 6 - Tulip,Muhammad Ashraf,0301-7654321,Female'
+      ? 'admission_no,full_name,class_name,guardian_name,phone,gender,status\\nADM-101,Muhammad Bilal,Class 5 - Limelight,Tariq Mahmood,0300-1234567,Male,ACTIVE\\nADM-102,Ayesha Noor,Class 6 - Sapphire,Muhammad Ashraf,0301-7654321,Female,ACTIVE'
       : 'emp_code,full_name,designation,department,basic_salary\\nEMP-01,Ms. Uzma Amin,Principal & STEAM Lead,Administration,65000\\nEMP-02,Sir Kamran Ali,Senior Science Teacher,Academics,42000';
     const blob = new Blob([content], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -244,45 +356,162 @@ const CLIENT_JS = Buffer.from(`
       ws.innerHTML = '<div class="cards">' +
         '<div class="stat"><h4>Active Students</h4><p>' + s.students + '</p></div>' +
         '<div class="stat"><h4>Total Staff</h4><p>' + s.staff + '</p></div>' +
-        '<div class="stat"><h4>Classes</h4><p>' + s.classes + '</p></div>' +
+        '<div class="stat"><h4>Classes &amp; Sections</h4><p>' + s.classes + '</p></div>' +
         '<div class="stat"><h4>Fees Collected</h4><p>PKR ' + s.feeCollected + '</p></div>' +
         '<div class="stat"><h4>Pending Fees</h4><p>PKR ' + s.feePending + '</p></div>' +
         '<div class="stat"><h4>Notices Sent</h4><p>' + s.notices + '</p></div>' +
       '</div>';
     } else if (key === 'students') {
-      lastRows = await (await fetch('/?api=data&table=students')).json();
+      const [allStudents, dbClasses] = await Promise.all([
+        (await fetch('/?api=data&table=students')).json(),
+        (await fetch('/?api=data&table=classes')).json()
+      ]);
+      const classOptions = buildClassOptions(dbClasses);
+      lastRows = studentFilterClass === 'ALL'
+        ? allStudents
+        : allStudents.filter(r => r.class_name === studentFilterClass);
+
       ws.innerHTML = '<div class="panel">' +
-        '<div class="bulk-bar"><div><strong>Bulk Excel / CSV Import:</strong> Upload CSV to admit multiple students at once.</div>' +
+        '<div class="bulk-bar"><div><strong>1. Bulk Excel / CSV Import:</strong> Upload CSV to admit multiple students at once.</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-outline" id="dlSampleBtn">Download Sample CSV</button>' +
         '<input type="file" id="csvFile" accept=".csv" style="padding:5px;background:#fff" />' +
         '<button type="button" class="btn" id="uploadCsvBtn">Import CSV</button></div></div>' +
-        '<h3>New Student Admission</h3>' +
+
+        '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
+        '<div><strong>2. Bulk Class Promotion:</strong> Promote all active students of a class to next class.</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+          '<select id="promoFrom"><option value="">From Class...</option>' + classOptions + '</select>' +
+          '<span>&rarr;</span>' +
+          '<select id="promoTo"><option value="">To Next Class...</option>' + classOptions + '</select>' +
+          '<button type="button" class="btn" style="background:#059669" id="promoBtn">Promote Class</button>' +
+        '</div></div>' +
+
+        '<h3>3. New Student Admission</h3>' +
         '<form class="grid-form" id="modForm">' +
           '<input name="admission_no" placeholder="Adm No (ADM-101)" required />' +
           '<input name="full_name" placeholder="Student Full Name" required />' +
-          '<input name="class_name" placeholder="Class (Grade 5 - Rose)" required />' +
+          '<select name="class_name" required>' + classOptions + '</select>' +
           '<input name="guardian_name" placeholder="Father / Guardian Name" required />' +
           '<input name="phone" placeholder="WhatsApp / Phone" required />' +
           '<select name="gender"><option>Male</option><option>Female</option></select>' +
+          '<input type="hidden" name="status" value="ACTIVE" />' +
           '<button class="btn" type="submit">Admit Student</button>' +
         '</form>' +
-        '<table><thead><tr><th>Adm No</th><th>Name</th><th>Class</th><th>Guardian</th><th>Phone</th><th>Action</th></tr></thead>' +
-        '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.admission_no + '</td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
+
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px;flex-wrap:wrap;gap:10px">' +
+          '<h3 style="margin:0">Student Directory (' + lastRows.length + ' Shown)</h3>' +
+          '<div style="display:flex;align-items:center;gap:8px"><label style="font-size:13px;font-weight:600">Filter by Class:</label>' +
+          '<select id="classFilterSelect"><option value="ALL">All Classes (' + allStudents.length + ')</option>' + classOptions + '</select></div>' +
+        '</div>' +
+
+        '<table><thead><tr><th>Adm No</th><th>Name</th><th>Class &amp; Section</th><th>Guardian</th><th>Phone</th><th>Status</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map((r, idx) => '<tr><td><strong>' + r.admission_no + '</strong></td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
+        '<td><select class="st-status" data-id="' + r.id + '" style="padding:4px 6px;font-size:12px">' +
+          '<option value="ACTIVE"' + ((r.status || 'ACTIVE') === 'ACTIVE' ? ' selected' : '') + '>ACTIVE</option>' +
+          '<option value="TRANSFERRED"' + (r.status === 'TRANSFERRED' ? ' selected' : '') + '>TRANSFERRED</option>' +
+          '<option value="ALUMNI"' + (r.status === 'ALUMNI' ? ' selected' : '') + '>ALUMNI</option>' +
+        '</select></td>' +
         '<td><button class="btn-id" data-type="STUDENT" data-idx="' + idx + '">ID Card</button>' +
         '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+
+      const cf = document.getElementById('classFilterSelect');
+      if (cf) {
+        cf.value = studentFilterClass;
+        cf.onchange = () => { studentFilterClass = cf.value; selectModule('students'); };
+      }
+
+      const promoBtn = document.getElementById('promoBtn');
+      if (promoBtn) {
+        promoBtn.onclick = async () => {
+          const fromClass = document.getElementById('promoFrom').value;
+          const toClass = document.getElementById('promoTo').value;
+          if (!fromClass || !toClass || fromClass === toClass) return alert('Select valid From and To classes!');
+          if (!confirm('Promote all active students from ' + fromClass + ' to ' + toClass + '?')) return;
+          promoBtn.innerText = 'Promoting...';
+          const res = await fetch('/?api=promote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ fromClass, toClass })
+          });
+          const out = await res.json();
+          alert('Promoted ' + out.count + ' students to ' + toClass + '!');
+          selectModule('students');
+        };
+      }
+
+      document.querySelectorAll('.st-status').forEach(sel => {
+        sel.onchange = async () => {
+          await fetch('/?api=status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ id: sel.dataset.id, status: sel.value })
+          });
+          selectModule('students');
+        };
+      });
+
       bindEvents('students', 'students');
     } else if (key === 'academics') {
-      lastRows = await (await fetch('/?api=data&table=classes')).json();
-      ws.innerHTML = '<div class="panel"><h3>Classes &amp; Sections</h3>' +
+      const [classesRows, allocRows, staffRows] = await Promise.all([
+        (await fetch('/?api=data&table=classes')).json(),
+        (await fetch('/?api=data&table=subject_allocations')).json(),
+        (await fetch('/?api=data&table=staff')).json()
+      ]);
+      const classOptions = buildClassOptions(classesRows);
+      const teacherOptions = staffRows.length
+        ? staffRows.map(t => '<option value="' + t.full_name + '">' + t.full_name + ' (' + t.designation + ')</option>').join('')
+        : '<option value="Ms. Uzma Amin">Ms. Uzma Amin</option><option value="Mr. Muhammad Amin">Mr. Muhammad Amin</option>';
+
+      ws.innerHTML = '<div class="panel">' +
+        '<div class="bulk-bar"><div><strong>The Learning Zone Structure:</strong> Load all 31 official Classes &amp; Sections (Play Group to Class 10th Bio/Comp) in one click.</div>' +
+        '<button type="button" class="btn" style="background:#059669" id="loadPresetBtn">Load All School Classes</button></div>' +
+        '<h3>Classes &amp; Sections (' + classesRows.length + ')</h3>' +
         '<form class="grid-form" id="modForm">' +
-          '<input name="class_name" placeholder="Class (e.g. Grade 8)" required />' +
-          '<input name="section_name" placeholder="Section (e.g. Tulip)" required />' +
-          '<input name="class_teacher" placeholder="Class Teacher" required />' +
+          '<input name="class_name" placeholder="Class (e.g. Class 9th)" required />' +
+          '<input name="section_name" placeholder="Section (e.g. Biology Group)" required />' +
+          '<input name="class_teacher" placeholder="Class Incharge / Teacher" required />' +
           '<button class="btn" type="submit">Add Class</button>' +
         '</form>' +
-        '<table><thead><tr><th>Class</th><th>Section</th><th>Teacher</th><th>Action</th></tr></thead>' +
-        '<tbody>' + lastRows.map(r => '<tr><td>' + r.class_name + '</td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
-        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        '<table><thead><tr><th>Class</th><th>Section / Group</th><th>Class Teacher</th><th>Action</th></tr></thead>' +
+        '<tbody>' + classesRows.map(r => '<tr><td><strong>' + r.class_name + '</strong></td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
+        '<td><button class="btn-del" data-table="classes" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>' +
+
+        '<div class="panel"><h3>Subject &amp; Teacher Allocation</h3>' +
+        '<form class="grid-form" id="subjForm">' +
+          '<select name="class_name" required>' + classOptions + '</select>' +
+          '<input name="subject_name" placeholder="Subject (English / Biology / Math)" required />' +
+          '<select name="teacher_name" required>' + teacherOptions + '</select>' +
+          '<button class="btn" type="submit">Assign Subject</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Class &amp; Section</th><th>Subject</th><th>Assigned Teacher</th><th>Action</th></tr></thead>' +
+        '<tbody>' + allocRows.map(r => '<tr><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.teacher_name + '</td>' +
+        '<td><button class="btn-del" data-table="subject_allocations" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+
+      const presetBtn = document.getElementById('loadPresetBtn');
+      if (presetBtn) {
+        presetBtn.onclick = async () => {
+          presetBtn.innerText = 'Loading Classes...';
+          const res = await fetch('/?api=preset_classes', { method: 'POST', headers: { 'x-user': currentUser } });
+          const out = await res.json();
+          alert(out.added > 0 ? 'Loaded ' + out.added + ' official school classes & sections!' : 'All school classes are already loaded!');
+          selectModule('academics');
+        };
+      }
+
+      const sf = document.getElementById('subjForm');
+      if (sf) {
+        sf.onsubmit = async (e) => {
+          e.preventDefault();
+          const body = Object.fromEntries(new FormData(sf).entries());
+          await fetch('/?api=data&table=subject_allocations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify(body)
+          });
+          selectModule('academics');
+        };
+      }
+
       bindEvents('classes', 'academics');
     } else if (key === 'attendance') {
       lastRows = await (await fetch('/?api=data&table=attendance')).json();
@@ -380,9 +609,69 @@ const CLIENT_JS = Buffer.from(`
       bindEvents('notices', 'communication');
     } else if (key === 'settings') {
       const logs = await (await fetch('/?api=data&table=audit_logs')).json();
-      ws.innerHTML = '<div class="panel"><h3>System Audit Logs &amp; Security</h3>' +
-        '<table><thead><tr><th>Actor</th><th>Action</th><th>Module</th><th>Date &amp; Time</th></tr></thead>' +
-        '<tbody>' + logs.map(l => '<tr><td>' + l.actor + '</td><td>' + l.action + '</td><td>' + l.module_key + '</td><td>' + formatDateDDMMYYYY(l.created_at) + '</td></tr>').join('') + '</tbody></table></div>';
+      ws.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px">' +
+        '<div class="panel"><h3>Custom School Branding &amp; Info</h3>' +
+          '<form class="grid-form" id="brandingForm" style="grid-template-columns:1fr">' +
+            '<label style="font-weight:700;font-size:12.5px;color:#475569">School Logo (File Upload)</label>' +
+            '<div style="display:flex;align-items:center;gap:12px">' +
+              '<input type="file" id="logoFileInput" accept="image/*" style="flex:1" />' +
+              (schoolBranding.school_logo ? '<img id="logoPreview" src="' + schoolBranding.school_logo + '" style="height:55px;width:55px;border-radius:6px;object-fit:cover;border:1px solid #cbd5e1" />' : '<div style="height:55px;width:55px;background:#f1f5f9;border:1px dashed #cbd5e1;border-radius:6px"></div>') +
+            '</div>' +
+            '<label style="font-weight:700;font-size:12.5px;color:#475569;margin-top:10px">School / Institute Name</label>' +
+            '<input name="school_name" value="' + schoolBranding.school_name + '" required />' +
+            '<label style="font-weight:700;font-size:12.5px;color:#475569">Address</label>' +
+            '<input name="school_address" value="' + schoolBranding.school_address + '" required />' +
+            '<label style="font-weight:700;font-size:12.5px;color:#475569">Mobile / WhatsApp Number</label>' +
+            '<input name="school_phone" value="' + schoolBranding.school_phone + '" required />' +
+            '<label style="font-weight:700;font-size:12.5px;color:#475569">Slogan / Footer Text</label>' +
+            '<input name="school_slogan" value="' + schoolBranding.school_slogan + '" required />' +
+            '<button class="btn" type="submit" style="margin-top:14px">Save Branding Details</button>' +
+          '</form>' +
+        '</div>' +
+        '<div class="panel"><h3>System Audit Logs</h3>' +
+          '<table><thead><tr><th>Actor</th><th>Action</th><th>Module</th><th>Date</th></tr></thead>' +
+          '<tbody>' + logs.slice(0, 15).map(l => '<tr><td>' + l.actor + '</td><td>' + l.action + '</td><td>' + l.module_key + '</td><td>' + formatDateDDMMYYYY(l.created_at) + '</td></tr>').join('') + '</tbody></table>' +
+        '</div>' +
+      '</div>';
+
+      const bf = document.getElementById('brandingForm');
+      if (bf) {
+        bf.onsubmit = async (e) => {
+          e.preventDefault();
+          const btn = bf.querySelector('button[type="submit"]');
+          btn.innerText = 'Saving...';
+          const fileInput = document.getElementById('logoFileInput');
+          let b64Logo = schoolBranding.school_logo;
+          if (fileInput && fileInput.files.length) {
+            b64Logo = await new Promise((res) => {
+              const reader = new FileReader();
+              reader.onloadend = () => res(reader.result);
+              reader.readAsDataURL(fileInput.files[0]);
+            });
+          }
+          const payload = {
+            school_name: bf.school_name.value,
+            school_address: bf.school_address.value,
+            school_phone: bf.school_phone.value,
+            school_slogan: bf.school_slogan.value,
+            school_logo: b64Logo
+          };
+          const upRes = await fetch('/?api=update_branding', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify(payload)
+          });
+          const out = await upRes.json();
+          if (out.ok) {
+            schoolBranding = payload;
+            alert('Branding & dynamic settings updated successfully!');
+            selectModule('settings');
+          } else {
+            alert('Save failed');
+            btn.innerText = 'Save Branding Details';
+          }
+        };
+      }
     }
   }
 
@@ -426,7 +715,8 @@ const CLIENT_JS = Buffer.from(`
     document.querySelectorAll('.btn-del').forEach(btn => {
       btn.onclick = async () => {
         if (!confirm('Delete this record?')) return;
-        await fetch('/?api=data&table=' + table + '&id=' + btn.dataset.id, { method: 'DELETE', headers: { 'x-user': currentUser } });
+        const targetTable = btn.dataset.table || table;
+        await fetch('/?api=data&table=' + targetTable + '&id=' + btn.dataset.id, { method: 'DELETE', headers: { 'x-user': currentUser } });
         selectModule(reloadKey);
       };
     });
@@ -447,21 +737,25 @@ const CLIENT_JS = Buffer.from(`
       '<td style="padding:11px 14px;border:1px solid #cbd5e1;font-size:14px">' + v + '</td></tr>'
     ).join('');
 
+    const brandingHeader = schoolBranding.school_logo
+      ? '<img src="' + schoolBranding.school_logo + '" style="height:64px;width:64px;object-fit:contain;border-radius:8px" />'
+      : '<div class="emblem">' + schoolBranding.school_name.split(' ').map(w => w[0]).join('').slice(0, 3) + '</div>';
+
     w.document.write('<!DOCTYPE html><html><head><title>' + title + '</title>' +
       '<style>@page{size:A4;margin:18mm}body{font-family:system-ui,sans-serif;color:#0f172a;margin:0}' +
       '.header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #1e3a8a;padding-bottom:14px;margin-bottom:20px}' +
       '.emblem{width:64px;height:64px;background:#1e3a8a;color:#fbbf24;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;border:2px solid #fbbf24}' +
       '.badge{background:#1e3a8a;color:#fff;padding:6px 16px;border-radius:6px;display:inline-block;font-weight:700;letter-spacing:1px;margin-bottom:16px}</style></head><body>' +
-      '<div class="header"><div style="display:flex;align-items:center;gap:14px"><div class="emblem">TLZ</div>' +
-      '<div><h1 style="margin:0;font-size:21px;color:#1e3a8a">THE LEARNING ZONE SYSTEM OF EDUCATION</h1>' +
-      '<p style="margin:3px 0 0;color:#475569;font-size:13px">Adda 143 Murad, Hasilpur | Excellence in Modern &amp; STEAM Education</p></div></div>' +
+      '<div class="header"><div style="display:flex;align-items:center;gap:14px">' + brandingHeader +
+      '<div><h1 style="margin:0;font-size:21px;color:#1e3a8a">' + schoolBranding.school_name + '</h1>' +
+      '<p style="margin:3px 0 0;color:#475569;font-size:13px">' + schoolBranding.school_address + ' | ' + schoolBranding.school_phone + '</p></div></div>' +
       '<div style="text-align:right;font-size:12.5px;color:#475569"><strong>Issue Date:</strong><br>' + today + '</div></div>' +
       '<div class="badge">' + title + '</div>' +
       '<table style="width:100%;border-collapse:collapse;margin-top:8px">' + rows + '</table>' +
       '<div style="margin-top:60px;display:flex;justify-content:space-between;font-size:13px">' +
       '<div>_______________________<br><strong>Accounts / Admin Officer</strong> (' + currentUser + ')</div>' +
       '<div style="text-align:right">_______________________<br><strong>Principal Signature &amp; Stamp</strong></div></div>' +
-      '<p style="margin-top:40px;text-align:center;font-size:11px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:10px">System Generated Official A4 Document — The Learning Zone ERP</p>' +
+      '<p style="margin-top:40px;text-align:center;font-size:11px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:10px">System Generated Official A4 Document — ' + schoolBranding.school_name + '</p>' +
       '</body></html>');
     w.document.close();
     w.focus();
@@ -476,21 +770,26 @@ const CLIENT_JS = Buffer.from(`
     const sub2 = type === 'STUDENT' ? 'Guardian: ' + r.guardian_name : 'Department: ' + r.department;
     const sub3 = type === 'STUDENT' ? 'Contact: ' + r.phone : 'Session: 2026-2027';
 
+    const cardBrandingLogo = schoolBranding.school_logo
+      ? '<img src="' + schoolBranding.school_logo + '" style="height:38px;width:38px;object-fit:contain;border-radius:4px" />'
+      : '<div style="font-weight:800;font-size:14px">' + schoolBranding.school_name.split(' ').map(w => w[0]).join('').slice(0, 3) + '</div>';
+
     w.document.write('<!DOCTYPE html><html><head><title>' + type + ' ID CARD</title>' +
       '<style>body{font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:30px;background:#f1f5f9}' +
       '.card{width:330px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,0.15);border:2px solid #1e3a8a;text-align:center}' +
-      '.top{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:16px 12px;border-bottom:4px solid #fbbf24}' +
+      '.top{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:14px 10px;border-bottom:4px solid #fbbf24;display:flex;align-items:center;justify-content:center;gap:10px}' +
       '.photo{width:95px;height:105px;margin:16px auto 10px;border:2px dashed #94a3b8;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px;background:#f8fafc}' +
       '.role-tag{background:#fbbf24;color:#0f172a;font-weight:800;font-size:11px;padding:3px 12px;border-radius:999px;display:inline-block;margin-bottom:8px}' +
       '.info{padding:0 20px 18px;font-size:13.5px;color:#334155;line-height:1.6}' +
       '.foot{background:#0f172a;color:#e2e8f0;font-size:11px;padding:8px}</style></head><body>' +
-      '<div class="card"><div class="top"><div style="font-weight:800;font-size:14px">THE LEARNING ZONE</div>' +
-      '<div style="font-size:11px;color:#cbd5e1">System of Education • Hasilpur</div></div>' +
+      '<div class="card"><div class="top">' + cardBrandingLogo +
+      '<div style="text-align:left"><div style="font-weight:800;font-size:12.5px">' + schoolBranding.school_name + '</div>' +
+      '<div style="font-size:10px;color:#cbd5e1">Hasilpur • Pakistan</div></div></div>' +
       '<div class="photo">PHOTO</div>' +
       '<div class="role-tag">' + type + ' IDENTITY CARD</div>' +
       '<h2 style="margin:4px 0 8px;color:#0f172a;font-size:19px">' + r.full_name + '</h2>' +
       '<div class="info"><strong>ID: ' + code + '</strong><br>' + sub1 + '<br>' + sub2 + '<br>' + sub3 + '</div>' +
-      '<div class="foot">Adda 143 Murad, Hasilpur | Valid Academic Session 2026</div></div>' +
+      '<div class="foot">' + schoolBranding.school_address + ' | Valid Session 2026</div></div>' +
       '</body></html>');
     w.document.close();
     w.focus();
