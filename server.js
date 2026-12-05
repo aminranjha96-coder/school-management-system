@@ -11,7 +11,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const SYSTEM_CATALOG = [
   { id: '01', key: 'dashboard', name: '01. Dashboard & Analytics', subModules: ['School Overview', 'Student Statistics', 'Attendance Overview', 'Academic Performance', 'Financial Overview', 'Staff Overview', 'Reports & Statistics'] },
   { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Class-Wise Filter', 'Bulk Class Promotion', 'Student ID Cards', 'Transfer & Alumni Status', 'Parent & Guardian Records'] },
-  { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Classes & Sections', 'School Structure Preset', 'Subject & Teacher Allocation', 'Academic Years', 'Curriculum & Syllabus', 'Class Timetable', 'Lesson Planning'] },
+  { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus', 'Class Timetable', 'Lesson Planning', 'Homework & Assignments', 'Learning Management System (LMS)'] },
   { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Class-Wise Bulk Attendance', 'Daily Absent History', 'WhatsApp Absence Alerts', 'Teacher & Staff Attendance', 'Student Leave Requests', 'Attendance Reports'] },
   { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'A4 Report Cards'] },
   { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses'] },
@@ -60,7 +60,8 @@ const SCHOOL_CLASSES_PRESET = [
 ];
 
 const fallbackStore = {
-  students: [], classes: [], subject_allocations: [], attendance: [], exam_marks: [], fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [],
+  students: [], classes: [], subject_allocations: [], academic_years: [], syllabus_records: [], class_timetable: [], lesson_plans: [], homework_records: [], lms_materials: [],
+  attendance: [], exam_marks: [], fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [],
   school_branding: [{ id: 1, school_name: 'THE LEARNING ZONE SYSTEM OF EDUCATION', school_address: 'Adda 143 Murad, Hasilpur', school_phone: '0300-1234567', school_slogan: 'Excellence in Modern & STEAM Education', school_logo: '' }]
 };
 
@@ -160,6 +161,22 @@ app.use(async (req, res, next) => {
       return res.json({ ok: true, added: toAdd.length });
     }
 
+    if (apiAction === 'set_active_year' && req.method === 'POST') {
+      const { id } = req.body || {};
+      const years = await dbGet('academic_years');
+      for (const y of years) {
+        await dbUpdate('academic_years', { status: String(y.id) === String(id) ? 'ACTIVE' : 'ARCHIVED' }, y.id);
+      }
+      await audit(req.headers['x-user'], `Set active academic year #${id}`, 'academics');
+      return res.json({ ok: true });
+    }
+
+    if (apiAction === 'toggle_syllabus' && req.method === 'POST') {
+      const { id, status } = req.body || {};
+      await dbUpdate('syllabus_records', { status }, id);
+      return res.json({ ok: true });
+    }
+
     if (apiAction === 'save_class_attendance' && req.method === 'POST') {
       const { className, attDate, records } = req.body || {};
       const existing = await dbGet('attendance');
@@ -248,6 +265,8 @@ const CLIENT_JS = Buffer.from(`
   let currentRole = localStorage.getItem('tlz_role');
   let lastRows = [];
   let studentFilterClass = 'ALL';
+  let acadTab = 'classes';
+  let ttFilterClass = 'ALL';
   let attSelectedClass = '';
   let attSelectedDate = new Date().toISOString().split('T')[0];
   let absentFilterDate = '';
@@ -367,6 +386,28 @@ const CLIENT_JS = Buffer.from(`
     window.open('https://wa.me/' + clean + '?text=' + encodeURIComponent(msg), '_blank');
   }
 
+  function shareHomeworkWhatsApp(hw) {
+    const msg = '*' + schoolBranding.school_name + '*\\nDaily Diary / Homework (' + formatDateDDMMYYYY(hw.hw_date) + ')\\nClass: *' + hw.class_name + '*\\nSubject: *' + hw.subject_name + '*\\nTask: ' + hw.homework_text + '\\nSubmission Date: ' + formatDateDDMMYYYY(hw.due_date);
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  }
+
+  function printTimetable(className, rows) {
+    const today = formatDateDDMMYYYY();
+    const w = window.open('', '_blank', 'width=850,height=900');
+    const trs = rows.map(r => '<tr><td style="padding:9px;border:1px solid #cbd5e1">' + r.day_name + '</td><td style="padding:9px;border:1px solid #cbd5e1"><strong>' + r.period_no + '</strong></td><td style="padding:9px;border:1px solid #cbd5e1">' + r.time_slot + '</td><td style="padding:9px;border:1px solid #cbd5e1">' + r.subject_name + '</td><td style="padding:9px;border:1px solid #cbd5e1">' + r.teacher_name + '</td></tr>').join('');
+    w.document.write('<!DOCTYPE html><html><head><title>Class Timetable</title><style>@page{size:A4;margin:16mm}body{font-family:system-ui,sans-serif;color:#0f172a}</style></head><body>' +
+      '<div style="border-bottom:3px solid #1e3a8a;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">' +
+      '<div><h2 style="margin:0;color:#1e3a8a">' + schoolBranding.school_name + '</h2><p style="margin:2px 0 0;font-size:12.5px;color:#475569">' + schoolBranding.school_address + ' | ' + schoolBranding.school_phone + '</p></div>' +
+      '<div style="font-size:12px;text-align:right"><strong>Printed:</strong> ' + today + '</div></div>' +
+      '<h3 style="background:#1e3a8a;color:#fff;padding:7px 14px;border-radius:6px;display:inline-block">WEEKLY CLASS TIMETABLE — ' + className + '</h3>' +
+      '<table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:13px"><thead><tr style="background:#f1f5f9"><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Day</th><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Period</th><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Time</th><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Subject</th><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Teacher</th></tr></thead><tbody>' + trs + '</tbody></table>' +
+      '<div style="margin-top:50px;display:flex;justify-content:space-between;font-size:12.5px"><span>Academic Coordinator: ______________</span><span>Principal Signature: ______________</span></div>' +
+      '</body></html>');
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
   async function selectModule(key, btn) {
     document.querySelectorAll('aside button').forEach(b => b.classList.remove('active'));
     if (btn) btn.classList.add('active');
@@ -447,7 +488,6 @@ const CLIENT_JS = Buffer.from(`
         cf.value = studentFilterClass;
         cf.onchange = () => { studentFilterClass = cf.value; selectModule('students'); };
       }
-
       const promoBtn = document.getElementById('promoBtn');
       if (promoBtn) {
         promoBtn.onclick = async () => {
@@ -466,7 +506,6 @@ const CLIENT_JS = Buffer.from(`
           selectModule('students');
         };
       }
-
       document.querySelectorAll('.st-status').forEach(sel => {
         sel.onchange = async () => {
           await fetch('/?api=status', {
@@ -477,43 +516,183 @@ const CLIENT_JS = Buffer.from(`
           selectModule('students');
         };
       });
-
       bindEvents('students', 'students');
     } else if (key === 'academics') {
-      const [classesRows, allocRows, staffRows] = await Promise.all([
+      const [classesRows, allocRows, staffRows, yearsRows, sylRows, ttRows, lpRows, hwRows, lmsRows] = await Promise.all([
         (await fetch('/?api=data&table=classes')).json(),
         (await fetch('/?api=data&table=subject_allocations')).json(),
-        (await fetch('/?api=data&table=staff')).json()
+        (await fetch('/?api=data&table=staff')).json(),
+        (await fetch('/?api=data&table=academic_years')).json(),
+        (await fetch('/?api=data&table=syllabus_records')).json(),
+        (await fetch('/?api=data&table=class_timetable')).json(),
+        (await fetch('/?api=data&table=lesson_plans')).json(),
+        (await fetch('/?api=data&table=homework_records')).json(),
+        (await fetch('/?api=data&table=lms_materials')).json()
       ]);
+
       const classOptions = buildClassOptions(classesRows);
       const teacherOptions = staffRows.length
         ? staffRows.map(t => '<option value="' + t.full_name + '">' + t.full_name + ' (' + t.designation + ')</option>').join('')
         : '<option value="Ms. Uzma Amin">Ms. Uzma Amin</option><option value="Mr. Muhammad Amin">Mr. Muhammad Amin</option>';
 
-      ws.innerHTML = '<div class="panel">' +
-        '<div class="bulk-bar"><div><strong>The Learning Zone Structure:</strong> Load all 35 official Classes &amp; Sections (Play Group, Nursery &amp; KG Butterfly/Rainbow/Dolphin up to Class 10th) in one click.</div>' +
-        '<button type="button" class="btn" style="background:#059669" id="loadPresetBtn">Load All School Classes</button></div>' +
-        '<h3>Classes &amp; Sections (' + classesRows.length + ')</h3>' +
-        '<form class="grid-form" id="modForm">' +
-          '<input name="class_name" placeholder="Class (e.g. Play Group)" required />' +
-          '<input name="section_name" placeholder="Section (e.g. Butterfly)" required />' +
-          '<input name="class_teacher" placeholder="Class Incharge / Teacher" required />' +
-          '<button class="btn" type="submit">Add Class</button>' +
-        '</form>' +
-        '<table><thead><tr><th>Class</th><th>Section / Group</th><th>Class Teacher</th><th>Action</th></tr></thead>' +
-        '<tbody>' + classesRows.map(r => '<tr><td><strong>' + r.class_name + '</strong></td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
-        '<td><button class="btn-del" data-table="classes" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>' +
+      const tabs = [
+        { id: 'years', label: '1. Academic Years' },
+        { id: 'classes', label: '2. Classes & Sections' },
+        { id: 'subjects', label: '3. Subjects & Teachers' },
+        { id: 'syllabus', label: '4. Curriculum & Syllabus' },
+        { id: 'timetable', label: '5. Class Timetable' },
+        { id: 'lessons', label: '6. Lesson Planning' },
+        { id: 'homework', label: '7. Homework & Diary' },
+        { id: 'lms', label: '8. Digital LMS Portal' }
+      ];
 
-        '<div class="panel"><h3>Subject &amp; Teacher Allocation</h3>' +
-        '<form class="grid-form" id="subjForm">' +
-          '<select name="class_name" required>' + classOptions + '</select>' +
-          '<input name="subject_name" placeholder="Subject (English / Biology / Math)" required />' +
-          '<select name="teacher_name" required>' + teacherOptions + '</select>' +
-          '<button class="btn" type="submit">Assign Subject</button>' +
-        '</form>' +
-        '<table><thead><tr><th>Class &amp; Section</th><th>Subject</th><th>Assigned Teacher</th><th>Action</th></tr></thead>' +
-        '<tbody>' + allocRows.map(r => '<tr><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.teacher_name + '</td>' +
-        '<td><button class="btn-del" data-table="subject_allocations" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      const tabBarHtml = '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">' +
+        tabs.map(t => '<button type="button" class="acad-tab-btn" data-tab="' + t.id + '" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;font-weight:600;font-size:12.5px;background:' + (acadTab === t.id ? '#1e3a8a' : '#fff') + ';color:' + (acadTab === t.id ? '#fff' : '#1e293b') + '">' + t.label + '</button>').join('') +
+      '</div>';
+
+      let tabBodyHtml = '';
+
+      if (acadTab === 'years') {
+        tabBodyHtml = '<div class="panel"><h3>Academic Years &amp; Sessions</h3>' +
+          '<form class="grid-form" id="acadForm" data-table="academic_years">' +
+            '<input name="year_title" placeholder="Session (e.g. 2026-2027)" required />' +
+            '<input name="start_date" type="date" required />' +
+            '<input name="end_date" type="date" required />' +
+            '<select name="status"><option value="ACTIVE">ACTIVE</option><option value="UPCOMING">UPCOMING</option><option value="ARCHIVED">ARCHIVED</option></select>' +
+            '<button class="btn" type="submit">Add Session</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Academic Session</th><th>Start Date</th><th>End Date</th><th>Status</th><th>Action</th></tr></thead>' +
+          '<tbody>' + yearsRows.map(r => '<tr><td><strong>' + r.year_title + '</strong></td><td>' + formatDateDDMMYYYY(r.start_date) + '</td><td>' + formatDateDDMMYYYY(r.end_date) + '</td>' +
+          '<td><span style="background:' + (r.status === 'ACTIVE' ? '#dcfce7' : '#e2e8f0') + ';color:' + (r.status === 'ACTIVE' ? '#166534' : '#475569') + ';padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700">' + r.status + '</span></td>' +
+          '<td><button type="button" class="btn-print set-yr-btn" data-id="' + r.id + '">Set Active</button>' +
+          '<button class="btn-del" data-table="academic_years" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (acadTab === 'classes') {
+        tabBodyHtml = '<div class="panel">' +
+          '<div class="bulk-bar"><div><strong>The Learning Zone Structure:</strong> Load all 35 official Classes &amp; Sections (Play Group, Nursery &amp; KG Butterfly/Rainbow/Dolphin up to Class 10th) in one click.</div>' +
+          '<button type="button" class="btn" style="background:#059669" id="loadPresetBtn">Load All School Classes</button></div>' +
+          '<h3>Classes &amp; Sections (' + classesRows.length + ')</h3>' +
+          '<form class="grid-form" id="acadForm" data-table="classes">' +
+            '<input name="class_name" placeholder="Class (e.g. Play Group)" required />' +
+            '<input name="section_name" placeholder="Section (e.g. Butterfly)" required />' +
+            '<input name="class_teacher" placeholder="Class Incharge / Teacher" required />' +
+            '<button class="btn" type="submit">Add Class</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Class</th><th>Section / Group</th><th>Class Teacher</th><th>Action</th></tr></thead>' +
+          '<tbody>' + classesRows.map(r => '<tr><td><strong>' + r.class_name + '</strong></td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
+          '<td><button class="btn-del" data-table="classes" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (acadTab === 'subjects') {
+        tabBodyHtml = '<div class="panel"><h3>Subject Management &amp; Teacher Assignments</h3>' +
+          '<form class="grid-form" id="acadForm" data-table="subject_allocations">' +
+            '<select name="class_name" required>' + classOptions + '</select>' +
+            '<input name="subject_name" placeholder="Subject (English / Biology / Math)" required />' +
+            '<select name="teacher_name" required>' + teacherOptions + '</select>' +
+            '<button class="btn" type="submit">Assign Subject &amp; Teacher</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Class &amp; Section</th><th>Subject</th><th>Assigned Teacher</th><th>Action</th></tr></thead>' +
+          '<tbody>' + allocRows.map(r => '<tr><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.teacher_name + '</td>' +
+          '<td><button class="btn-del" data-table="subject_allocations" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (acadTab === 'syllabus') {
+        tabBodyHtml = '<div class="panel"><h3>Curriculum &amp; Term-Wise Syllabus</h3>' +
+          '<form class="grid-form" id="acadForm" data-table="syllabus_records">' +
+            '<select name="class_name" required>' + classOptions + '</select>' +
+            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="term_name"><option>1st Term</option><option>Mid Term</option><option>Final Term</option></select>' +
+            '<input name="topics" placeholder="Chapters / Syllabus Details" required />' +
+            '<input type="hidden" name="status" value="IN PROGRESS" />' +
+            '<button class="btn" type="submit">Add Syllabus</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Class</th><th>Subject</th><th>Term</th><th>Chapters / Topics</th><th>Status</th><th>Action</th></tr></thead>' +
+          '<tbody>' + sylRows.map(r => '<tr><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.term_name + '</td><td>' + r.topics + '</td>' +
+          '<td><button type="button" class="btn-outline tog-syl-btn" data-id="' + r.id + '" data-st="' + (r.status === 'COMPLETED' ? 'IN PROGRESS' : 'COMPLETED') + '">' + r.status + '</button></td>' +
+          '<td><button class="btn-del" data-table="syllabus_records" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (acadTab === 'timetable') {
+        const filteredTT = ttFilterClass === 'ALL' ? ttRows : ttRows.filter(r => r.class_name === ttFilterClass);
+        lastRows = filteredTT;
+        tabBodyHtml = '<div class="panel">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">' +
+            '<h3 style="margin:0">Class Timetable (' + filteredTT.length + ')</h3>' +
+            '<div style="display:flex;gap:8px;align-items:center">' +
+              '<select id="ttFilterSel"><option value="ALL">All Classes</option>' + classOptions + '</select>' +
+              '<button type="button" class="btn-print" id="printTtBtn">Print Timetable</button>' +
+            '</div>' +
+          '</div>' +
+          '<form class="grid-form" id="acadForm" data-table="class_timetable">' +
+            '<select name="class_name" required>' + classOptions + '</select>' +
+            '<select name="day_name"><option>Mon - Sat (Daily)</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select>' +
+            '<input name="period_no" placeholder="Period (e.g. 1st Period)" required />' +
+            '<input name="time_slot" placeholder="Time (08:30 - 09:10 AM)" required />' +
+            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="teacher_name" required>' + teacherOptions + '</select>' +
+            '<button class="btn" type="submit">Add Period</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Class</th><th>Day</th><th>Period</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Action</th></tr></thead>' +
+          '<tbody>' + filteredTT.map(r => '<tr><td><strong>' + r.class_name + '</strong></td><td>' + r.day_name + '</td><td>' + r.period_no + '</td><td>' + r.time_slot + '</td><td>' + r.subject_name + '</td><td>' + r.teacher_name + '</td>' +
+          '<td><button class="btn-del" data-table="class_timetable" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (acadTab === 'lessons') {
+        tabBodyHtml = '<div class="panel"><h3>Teacher Lesson Planning</h3>' +
+          '<form class="grid-form" id="acadForm" data-table="lesson_plans">' +
+            '<input name="plan_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<select name="class_name" required>' + classOptions + '</select>' +
+            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="teacher_name" required>' + teacherOptions + '</select>' +
+            '<input name="topic_title" placeholder="Lesson Topic / Unit" required />' +
+            '<input name="objectives" placeholder="Learning Objectives / Activity" required />' +
+            '<button class="btn" type="submit">Save Lesson Plan</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Date</th><th>Class</th><th>Subject</th><th>Teacher</th><th>Topic</th><th>Objectives</th><th>Action</th></tr></thead>' +
+          '<tbody>' + lpRows.map(r => '<tr><td>' + formatDateDDMMYYYY(r.plan_date) + '</td><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.teacher_name + '</td><td>' + r.topic_title + '</td><td>' + r.objectives + '</td>' +
+          '<td><button class="btn-del" data-table="lesson_plans" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (acadTab === 'homework') {
+        lastRows = hwRows;
+        tabBodyHtml = '<div class="panel"><h3>Daily Homework &amp; Assignments Diary</h3>' +
+          '<form class="grid-form" id="acadForm" data-table="homework_records">' +
+            '<input name="hw_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<select name="class_name" required>' + classOptions + '</select>' +
+            '<input name="subject_name" placeholder="Subject" required />' +
+            '<input name="homework_text" placeholder="Homework / Assignment Details" required />' +
+            '<input name="due_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<button class="btn" type="submit">Assign Homework</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Date</th><th>Class</th><th>Subject</th><th>Homework Details</th><th>Due Date</th><th>Action</th></tr></thead>' +
+          '<tbody>' + hwRows.map((r, idx) => '<tr><td>' + formatDateDDMMYYYY(r.hw_date) + '</td><td><strong>' + r.class_name + '</strong></td><td>' + r.subject_name + '</td><td>' + r.homework_text + '</td><td>' + formatDateDDMMYYYY(r.due_date) + '</td>' +
+          '<td><button type="button" class="btn-print hw-wa-btn" data-idx="' + idx + '">WhatsApp Share</button>' +
+          '<button class="btn-del" data-table="homework_records" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (acadTab === 'lms') {
+        tabBodyHtml = '<div class="panel"><h3>Learning Management System (LMS) — Digital Lectures &amp; Notes</h3>' +
+          '<form class="grid-form" id="acadForm" data-table="lms_materials">' +
+            '<select name="class_name" required>' + classOptions + '</select>' +
+            '<input name="subject_name" placeholder="Subject" required />' +
+            '<select name="material_type"><option>YouTube Video Lecture</option><option>PDF Study Notes</option><option>Online Worksheet</option><option>STEAM Activity Guide</option></select>' +
+            '<input name="title" placeholder="Lecture / File Title" required />' +
+            '<input name="resource_url" placeholder="Paste Video / Google Drive Link" required />' +
+            '<button class="btn" type="submit">Publish to LMS</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Class</th><th>Subject</th><th>Type</th><th>Title</th><th>Resource</th><th>Action</th></tr></thead>' +
+          '<tbody>' + lmsRows.map(r => '<tr><td>' + r.class_name + '</td><td>' + r.subject_name + '</td><td><span class="pill">' + r.material_type + '</span></td><td><strong>' + r.title + '</strong></td>' +
+          '<td><a href="' + r.resource_url + '" target="_blank" style="color:#2563eb;font-weight:600">Open Material &nearr;</a></td>' +
+          '<td><button class="btn-del" data-table="lms_materials" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      }
+
+      ws.innerHTML = tabBarHtml + tabBodyHtml;
+
+      document.querySelectorAll('.acad-tab-btn').forEach(b => {
+        b.onclick = () => { acadTab = b.dataset.tab; selectModule('academics'); };
+      });
+
+      const af = document.getElementById('acadForm');
+      if (af) {
+        af.onsubmit = async (e) => {
+          e.preventDefault();
+          const targetTable = af.dataset.table;
+          const body = Object.fromEntries(new FormData(af).entries());
+          await fetch('/?api=data&table=' + targetTable, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify(body)
+          });
+          selectModule('academics');
+        };
+      }
 
       const presetBtn = document.getElementById('loadPresetBtn');
       if (presetBtn) {
@@ -526,19 +705,41 @@ const CLIENT_JS = Buffer.from(`
         };
       }
 
-      const sf = document.getElementById('subjForm');
-      if (sf) {
-        sf.onsubmit = async (e) => {
-          e.preventDefault();
-          const body = Object.fromEntries(new FormData(sf).entries());
-          await fetch('/?api=data&table=subject_allocations', {
+      document.querySelectorAll('.set-yr-btn').forEach(b => {
+        b.onclick = async () => {
+          await fetch('/?api=set_active_year', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
-            body: JSON.stringify(body)
+            body: JSON.stringify({ id: b.dataset.id })
           });
           selectModule('academics');
         };
+      });
+
+      document.querySelectorAll('.tog-syl-btn').forEach(b => {
+        b.onclick = async () => {
+          await fetch('/?api=toggle_syllabus', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ id: b.dataset.id, status: b.dataset.st })
+          });
+          selectModule('academics');
+        };
+      });
+
+      const ttSel = document.getElementById('ttFilterSel');
+      if (ttSel) {
+        ttSel.value = ttFilterClass;
+        ttSel.onchange = () => { ttFilterClass = ttSel.value; selectModule('academics'); };
       }
+      const printTtBtn = document.getElementById('printTtBtn');
+      if (printTtBtn) {
+        printTtBtn.onclick = () => printTimetable(ttFilterClass === 'ALL' ? 'ALL CLASSES' : ttFilterClass, lastRows);
+      }
+
+      document.querySelectorAll('.hw-wa-btn').forEach(b => {
+        b.onclick = () => shareHomeworkWhatsApp(lastRows[Number(b.dataset.idx)]);
+      });
 
       bindEvents('classes', 'academics');
     } else if (key === 'attendance') {
@@ -875,7 +1076,9 @@ const CLIENT_JS = Buffer.from(`
       };
     });
     document.querySelectorAll('.btn-print').forEach(btn => {
-      btn.onclick = () => printA4Document(btn.dataset.title, Number(btn.dataset.idx));
+      if (btn.dataset.idx !== undefined) {
+        btn.onclick = () => printA4Document(btn.dataset.title, Number(btn.dataset.idx));
+      }
     });
     document.querySelectorAll('.btn-id').forEach(btn => {
       btn.onclick = () => printIDCard(btn.dataset.type, Number(btn.dataset.idx));
