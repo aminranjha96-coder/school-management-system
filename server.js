@@ -22,39 +22,53 @@ const SYSTEM_CATALOG = [
 ];
 
 const SCHOOL_CLASSES_PRESET = [
+  { class_name: 'Play Group', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Play Group', section_name: 'Butterfly', class_teacher: 'Assigned Teacher' },
   { class_name: 'Play Group', section_name: 'Rainbow', class_teacher: 'Assigned Teacher' },
   { class_name: 'Play Group', section_name: 'Dolphin', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Nursery', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Nursery', section_name: 'Butterfly', class_teacher: 'Assigned Teacher' },
   { class_name: 'Nursery', section_name: 'Rainbow', class_teacher: 'Assigned Teacher' },
   { class_name: 'Nursery', section_name: 'Dolphin', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Kindergarten', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Kindergarten', section_name: 'Butterfly', class_teacher: 'Assigned Teacher' },
   { class_name: 'Kindergarten', section_name: 'Rainbow', class_teacher: 'Assigned Teacher' },
   { class_name: 'Kindergarten', section_name: 'Dolphin', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 1', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 1', section_name: 'Rose', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 1', section_name: 'Marigold', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 1', section_name: 'Tulip', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 2', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 2', section_name: 'Rose', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 2', section_name: 'Marigold', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 2', section_name: 'Tulip', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 3', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 3', section_name: 'Rose', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 3', section_name: 'Marigold', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 3', section_name: 'Tulip', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 4', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 4', section_name: 'Rose', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 4', section_name: 'Marigold', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 4', section_name: 'Tulip', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 5', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 5', section_name: 'Limelight', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 5', section_name: 'Sapphire', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 6', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 6', section_name: 'Limelight', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 6', section_name: 'Sapphire', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 7', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 7', section_name: 'Limelight', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 7', section_name: 'Sapphire', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 8', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 8', section_name: 'Limelight', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 8', section_name: 'Sapphire', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Pre-9th', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Pre-9th', section_name: 'Biology Group', class_teacher: 'Assigned Teacher' },
   { class_name: 'Pre-9th', section_name: 'Computer Group', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 9th', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 9th', section_name: 'Biology Group', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 9th', section_name: 'Computer Group', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Class 10th', section_name: 'All Section', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 10th', section_name: 'Biology Group', class_teacher: 'Assigned Teacher' },
   { class_name: 'Class 10th', section_name: 'Computer Group', class_teacher: 'Assigned Teacher' }
 ];
@@ -290,7 +304,7 @@ const CLIENT_JS = Buffer.from(`
   let currentRole = localStorage.getItem('tlz_role');
   let lastRows = [];
   let studentFilterClass = 'ALL';
-  let acadTab = 'subjects';
+  let acadTab = 'homework';
   let ttFilterClass = 'ALL';
   let hwCardClass = '';
   let hwCardDate = new Date().toISOString().split('T')[0];
@@ -452,12 +466,7 @@ const CLIENT_JS = Buffer.from(`
     ctx.closePath();
   }
 
-  async function generateWhatsAppJPGCard(mode, className, subTitle, items) {
-    if (!items.length) {
-      alert('No entries found for ' + className + ' (' + subTitle + '). Please add at least 1 subject entry first!');
-      return;
-    }
-
+  async function buildCardCanvas(mode, className, subTitle, items) {
     const rowHeight = 115;
     const headerH = 225;
     const footerH = 85;
@@ -469,27 +478,22 @@ const CLIENT_JS = Buffer.from(`
     canvas.height = canvasH;
     const ctx = canvas.getContext('2d');
 
-    // Background
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, canvasW, canvasH);
 
-    // Outer Border
     ctx.strokeStyle = '#1e3a8a';
     ctx.lineWidth = 8;
     ctx.strokeRect(4, 4, canvasW - 8, canvasH - 8);
 
-    // Top School Header Banner
     const grad = ctx.createLinearGradient(0, 0, canvasW, 0);
     grad.addColorStop(0, '#0f172a');
     grad.addColorStop(1, '#1e3a8a');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, canvasW, 130);
 
-    // Gold Accent Stripe
     ctx.fillStyle = '#fbbf24';
     ctx.fillRect(0, 130, canvasW, 6);
 
-    // Logo or Emblem
     if (schoolBranding.school_logo) {
       try {
         const img = new Image();
@@ -510,7 +514,6 @@ const CLIENT_JS = Buffer.from(`
       ctx.fillText('TLZ', 70, 74);
     }
 
-    // School Name & Address
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 26px system-ui, sans-serif';
@@ -522,7 +525,6 @@ const CLIENT_JS = Buffer.from(`
     ctx.font = 'italic 14px system-ui, sans-serif';
     ctx.fillText(schoolBranding.school_slogan, 132, 112);
 
-    // Title & Class Pill Bar
     ctx.fillStyle = mode === 'DIARY' ? '#059669' : '#7c3aed';
     drawRoundRect(ctx, 28, 152, canvasW - 56, 52, 10);
     ctx.fill();
@@ -534,7 +536,6 @@ const CLIENT_JS = Buffer.from(`
     ctx.fillText(subTitle, canvasW - 46, 185);
     ctx.textAlign = 'left';
 
-    // Multicolor Subject Cards
     const palette = [
       { bg: '#eff6ff', border: '#2563eb', tag: '#1d4ed8' },
       { bg: '#f0fdf4', border: '#16a34a', tag: '#15803d' },
@@ -551,24 +552,20 @@ const CLIENT_JS = Buffer.from(`
       drawRoundRect(ctx, 28, curY, canvasW - 56, 98, 12);
       ctx.fill();
 
-      // Left Color Strip
       ctx.fillStyle = c.border;
       drawRoundRect(ctx, 28, curY, 12, 98, 6);
       ctx.fill();
 
-      // Subject Badge
       ctx.fillStyle = c.tag;
       ctx.font = 'bold 19px system-ui, sans-serif';
       ctx.fillText((idx + 1) + '. ' + item.subject.toUpperCase(), 54, curY + 30);
 
-      // Right Meta (Due Date or Status)
       ctx.textAlign = 'right';
       ctx.fillStyle = '#475569';
       ctx.font = 'bold 14px system-ui, sans-serif';
       ctx.fillText(item.meta, canvasW - 46, curY + 29);
       ctx.textAlign = 'left';
 
-      // Details Text
       ctx.fillStyle = '#0f172a';
       ctx.font = '17px system-ui, sans-serif';
       wrapCanvasText(ctx, item.detail, 54, curY + 58, canvasW - 110, 22);
@@ -576,7 +573,6 @@ const CLIENT_JS = Buffer.from(`
       curY += rowHeight;
     });
 
-    // Footer Bar
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, canvasH - 54, canvasW, 54);
     ctx.fillStyle = '#e2e8f0';
@@ -587,12 +583,62 @@ const CLIENT_JS = Buffer.from(`
     ctx.font = 'bold 15px system-ui, sans-serif';
     ctx.fillText('Principal / Academic Desk', canvasW - 28, canvasH - 22);
 
-    // Download JPG
-    const link = document.createElement('a');
+    return canvas;
+  }
+
+  async function generateWhatsAppJPGCard(mode, className, subTitle, items, shareDirect) {
+    if (!items.length) {
+      alert('No entries found for ' + className + ' (' + subTitle + '). Please add at least 1 subject entry first!');
+      return;
+    }
+    const canvas = await buildCardCanvas(mode, className, subTitle, items);
     const safeClass = className.replace(/[^a-zA-Z0-9]/g, '_');
-    link.download = 'TLZ_' + mode + '_' + safeClass + '.jpg';
+    const fileName = 'TLZ_' + mode + '_' + safeClass + '.jpg';
+
+    if (!shareDirect) {
+      const link = document.createElement('a');
+      link.download = fileName;
+      link.href = canvas.toDataURL('image/jpeg', 0.94);
+      link.click();
+      return;
+    }
+
+    // Direct WhatsApp Image Share Flow
+    const jpgBlob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.94));
+    const jpgFile = new File([jpgBlob], fileName, { type: 'image/jpeg' });
+    const caption = '*' + schoolBranding.school_name + '*\\n' + (mode === 'DIARY' ? 'Daily Homework Diary' : 'Term Syllabus') + ' — *' + className + '* (' + subTitle + ')';
+
+    if (navigator.canShare && navigator.canShare({ files: [jpgFile] })) {
+      try {
+        await navigator.share({
+          files: [jpgFile],
+          title: className + ' ' + mode,
+          text: caption
+        });
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+
+    // Desktop Fallback: Download JPG + Copy PNG to Clipboard + Open WhatsApp Web
+    const link = document.createElement('a');
+    link.download = fileName;
     link.href = canvas.toDataURL('image/jpeg', 0.94);
     link.click();
+
+    try {
+      const pngBlob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        alert('JPG Card downloaded & copied to clipboard! WhatsApp Web is opening — select your Class Group and press Ctrl + V (Paste) to send the JPG directly.');
+      } else {
+        alert('JPG Card downloaded! WhatsApp Web is opening — attach the downloaded JPG file in your Class Group.');
+      }
+    } catch (e) {
+      alert('JPG Card downloaded! WhatsApp Web is opening — attach the downloaded JPG file in your Class Group.');
+    }
+    window.open('https://web.whatsapp.com/', '_blank');
   }
 
   function printTimetable(className, rows) {
@@ -779,12 +825,12 @@ const CLIENT_JS = Buffer.from(`
           '<button class="btn-del" data-table="academic_years" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
       } else if (acadTab === 'classes') {
         tabBodyHtml = '<div class="panel">' +
-          '<div class="bulk-bar"><div><strong>The Learning Zone Structure:</strong> Load all 35 official Classes &amp; Sections (Play Group, Nursery &amp; KG Butterfly/Rainbow/Dolphin up to Class 10th) in one click.</div>' +
+          '<div class="bulk-bar"><div><strong>The Learning Zone Structure:</strong> Load all 49 official Classes &amp; Sections (including <strong>All Section</strong> for every class) in one click.</div>' +
           '<button type="button" class="btn" style="background:#059669" id="loadPresetBtn">Load All School Classes</button></div>' +
           '<h3>Classes &amp; Sections (' + classesRows.length + ')</h3>' +
           '<form class="grid-form acad-form" data-table="classes">' +
-            '<input name="class_name" placeholder="Class (e.g. Play Group)" required />' +
-            '<input name="section_name" placeholder="Section (e.g. Butterfly)" required />' +
+            '<input name="class_name" placeholder="Class (e.g. Nursery)" required />' +
+            '<input name="section_name" placeholder="Section (e.g. All Section)" required />' +
             '<input name="class_teacher" placeholder="Class Incharge / Teacher" required />' +
             '<button class="btn" type="submit">Add Class</button>' +
           '</form>' +
@@ -822,11 +868,12 @@ const CLIENT_JS = Buffer.from(`
       } else if (acadTab === 'syllabus') {
         tabBodyHtml = '<div class="panel">' +
           '<div class="bulk-bar" style="background:#f5f3ff;border-color:#ddd6fe">' +
-            '<div><strong>WhatsApp Group Syllabus JPG Card:</strong> Select Class &amp; Term to download colorful Syllabus JPG.</div>' +
+            '<div><strong>WhatsApp Group Syllabus JPG Card:</strong> Select Class &amp; Term to download or share colorful Syllabus JPG.</div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
               '<select id="sylCardClassSel">' + classOptions + '</select>' +
               '<select id="sylCardTermSel"><option>1st Term</option><option>Mid Term</option><option>Final Term</option></select>' +
-              '<button type="button" class="btn" style="background:#7c3aed" id="dlSylJpgBtn">Download Syllabus JPG Card</button>' +
+              '<button type="button" class="btn" style="background:#7c3aed" id="dlSylJpgBtn">Download JPG</button>' +
+              '<button type="button" class="btn" style="background:#16a34a" id="shareSylWaBtn">Share JPG on WhatsApp</button>' +
             '</div>' +
           '</div>' +
           '<h3>Curriculum &amp; Term-Wise Syllabus</h3>' +
@@ -882,11 +929,12 @@ const CLIENT_JS = Buffer.from(`
       } else if (acadTab === 'homework') {
         tabBodyHtml = '<div class="panel">' +
           '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
-            '<div><strong>WhatsApp Group Daily Diary JPG Card:</strong> Select Class &amp; Date to download multicolor Homework JPG Card.</div>' +
+            '<div><strong>WhatsApp Class Group Daily Diary JPG:</strong> Select Class (or All Section) &amp; Date to download or share directly.</div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
               '<select id="hwCardClassSel">' + classOptions + '</select>' +
               '<input type="date" id="hwCardDateSel" value="' + hwCardDate + '" />' +
-              '<button type="button" class="btn" style="background:#059669" id="dlHwJpgBtn">Download Diary JPG Card</button>' +
+              '<button type="button" class="btn" style="background:#1e3a8a" id="dlHwJpgBtn">Download JPG</button>' +
+              '<button type="button" class="btn" style="background:#16a34a" id="shareHwWaBtn">Share JPG on WhatsApp</button>' +
             '</div>' +
           '</div>' +
           '<h3>Daily Homework &amp; Assignments Diary</h3>' +
@@ -943,7 +991,7 @@ const CLIENT_JS = Buffer.from(`
           presetBtn.innerText = 'Loading Classes...';
           const res = await fetch('/?api=preset_classes', { method: 'POST', headers: { 'x-user': currentUser } });
           const out = await res.json();
-          alert(out.added > 0 ? 'Loaded ' + out.added + ' official school classes & sections!' : 'All school classes are already loaded!');
+          alert(out.added > 0 ? 'Loaded ' + out.added + ' official school classes & All Sections!' : 'All school classes are already loaded!');
           selectModule('academics');
         };
       }
@@ -1001,14 +1049,28 @@ const CLIENT_JS = Buffer.from(`
       if (hwDtSel) {
         hwDtSel.onchange = () => { hwCardDate = hwDtSel.value; };
       }
+      const getHwMatched = () => {
+        const selClass = document.getElementById('hwCardClassSel').value;
+        const selDate = document.getElementById('hwCardDateSel').value;
+        return {
+          selClass,
+          selDate,
+          matched: hwRows.filter(r => r.class_name === selClass && r.hw_date === selDate)
+            .map(r => ({ subject: r.subject_name, detail: r.homework_text, meta: 'Due: ' + formatDateDDMMYYYY(r.due_date) }))
+        };
+      };
       const dlHwJpgBtn = document.getElementById('dlHwJpgBtn');
       if (dlHwJpgBtn) {
         dlHwJpgBtn.onclick = () => {
-          const selClass = document.getElementById('hwCardClassSel').value;
-          const selDate = document.getElementById('hwCardDateSel').value;
-          const matched = hwRows.filter(r => r.class_name === selClass && r.hw_date === selDate)
-            .map(r => ({ subject: r.subject_name, detail: r.homework_text, meta: 'Due: ' + formatDateDDMMYYYY(r.due_date) }));
-          generateWhatsAppJPGCard('DIARY', selClass, 'Date: ' + formatDateDDMMYYYY(selDate), matched);
+          const { selClass, selDate, matched } = getHwMatched();
+          generateWhatsAppJPGCard('DIARY', selClass, 'Date: ' + formatDateDDMMYYYY(selDate), matched, false);
+        };
+      }
+      const shareHwWaBtn = document.getElementById('shareHwWaBtn');
+      if (shareHwWaBtn) {
+        shareHwWaBtn.onclick = () => {
+          const { selClass, selDate, matched } = getHwMatched();
+          generateWhatsAppJPGCard('DIARY', selClass, 'Date: ' + formatDateDDMMYYYY(selDate), matched, true);
         };
       }
 
@@ -1023,14 +1085,28 @@ const CLIENT_JS = Buffer.from(`
         sylTermSel.value = sylCardTerm;
         sylTermSel.onchange = () => { sylCardTerm = sylTermSel.value; };
       }
+      const getSylMatched = () => {
+        const selClass = document.getElementById('sylCardClassSel').value;
+        const selTerm = document.getElementById('sylCardTermSel').value;
+        return {
+          selClass,
+          selTerm,
+          matched: sylRows.filter(r => r.class_name === selClass && r.term_name === selTerm)
+            .map(r => ({ subject: r.subject_name, detail: r.topics, meta: 'Status: ' + r.status }))
+        };
+      };
       const dlSylJpgBtn = document.getElementById('dlSylJpgBtn');
       if (dlSylJpgBtn) {
         dlSylJpgBtn.onclick = () => {
-          const selClass = document.getElementById('sylCardClassSel').value;
-          const selTerm = document.getElementById('sylCardTermSel').value;
-          const matched = sylRows.filter(r => r.class_name === selClass && r.term_name === selTerm)
-            .map(r => ({ subject: r.subject_name, detail: r.topics, meta: 'Status: ' + r.status }));
-          generateWhatsAppJPGCard('SYLLABUS', selClass, selTerm, matched);
+          const { selClass, selTerm, matched } = getSylMatched();
+          generateWhatsAppJPGCard('SYLLABUS', selClass, selTerm, matched, false);
+        };
+      }
+      const shareSylWaBtn = document.getElementById('shareSylWaBtn');
+      if (shareSylWaBtn) {
+        shareSylWaBtn.onclick = () => {
+          const { selClass, selTerm, matched } = getSylMatched();
+          generateWhatsAppJPGCard('SYLLABUS', selClass, selTerm, matched, true);
         };
       }
 
