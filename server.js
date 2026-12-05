@@ -117,7 +117,7 @@ app.delete('/api/data/:table/:id', async (req, res) => {
 
 app.get('/', (_req, res) => {
   const sidebarButtons = SYSTEM_CATALOG.map((m, idx) =>
-    `<button type="button" class="${idx === 0 ? 'active' : ''}" onclick="selectModule('${m.key}', this)">${m.name}</button>`
+    `<button type="button" class="${idx === 0 ? 'active' : ''}" data-key="${m.key}" onclick="selectModule(this.dataset.key, this)">${m.name}</button>`
   ).join('');
 
   res.send(`<!DOCTYPE html>
@@ -173,7 +173,7 @@ app.get('/', (_req, res) => {
       </select>
       <input id="loginUser" value="admin" placeholder="Username" />
       <input id="loginPass" type="password" value="1234" placeholder="Password" />
-      <button type="button" onclick="doLogin()">Login to Portal</button>
+      <button type="button" id="loginBtn">Login to Portal</button>
       <p id="loginErr" style="color:#dc2626;margin-top:10px;font-size:12.5px"></p>
     </div>
   </div>
@@ -182,7 +182,7 @@ app.get('/', (_req, res) => {
     <aside>
       <div class="brand">The Learning Zone ERP<br><small id="roleBadge" style="font-weight:400;color:#93c5fd">Principal / Admin</small></div>
       ${sidebarButtons}
-      <button type="button" onclick="logout()" style="color:#fca5a5;margin-top:auto">Logout</button>
+      <button type="button" id="logoutBtn" style="color:#fca5a5;margin-top:auto">Logout</button>
     </aside>
     <main>
       <div class="topbar">
@@ -198,19 +198,22 @@ app.get('/', (_req, res) => {
     const CATALOG = ${JSON.stringify(SYSTEM_CATALOG)};
     let currentUser = localStorage.getItem('tlz_user');
     let currentRole = localStorage.getItem('tlz_role');
+    let lastRows = [];
+
+    document.getElementById('loginBtn').addEventListener('click', doLogin);
+    document.getElementById('logoutBtn').addEventListener('click', logout);
 
     async function doLogin() {
       const errBox = document.getElementById('loginErr');
+      const userVal = document.getElementById('loginUser').value.trim();
+      const passVal = document.getElementById('loginPass').value.trim();
+      const roleVal = document.getElementById('loginRole').value;
       errBox.innerText = 'Signing in...';
       try {
         const res = await fetch('/api/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: document.getElementById('loginUser').value,
-            password: document.getElementById('loginPass').value,
-            role: document.getElementById('loginRole').value
-          })
+          body: JSON.stringify({ username: userVal, password: passVal, role: roleVal })
         });
         const data = await res.json();
         if (data.ok) {
@@ -220,7 +223,7 @@ app.get('/', (_req, res) => {
           currentRole = data.role;
           showApp();
         } else {
-          errBox.innerText = data.message || 'Login failed';
+          errBox.innerText = data.message || 'Invalid credentials';
         }
       } catch (err) {
         errBox.innerText = 'Error: ' + err.message;
@@ -264,114 +267,122 @@ app.get('/', (_req, res) => {
           '<div class="stat"><h4>Notices Sent</h4><p>' + s.notices + '</p></div>' +
         '</div>';
       } else if (key === 'students') {
-        const rows = await (await fetch('/api/data/students')).json();
+        lastRows = await (await fetch('/api/data/students')).json();
         ws.innerHTML = '<div class="panel"><h3>New Student Admission</h3>' +
-          '<form class="grid-form" onsubmit="saveRow(event, \'students\', \'students\')">' +
+          '<form class="grid-form" id="modForm">' +
             '<input name="admission_no" placeholder="Adm No (ADM-101)" required />' +
             '<input name="full_name" placeholder="Student Full Name" required />' +
             '<input name="class_name" placeholder="Class (Grade 5 - Rose)" required />' +
             '<input name="guardian_name" placeholder="Father / Guardian Name" required />' +
             '<input name="phone" placeholder="WhatsApp / Phone" required />' +
             '<select name="gender"><option>Male</option><option>Female</option></select>' +
-            '<button class="btn">Admit Student</button>' +
+            '<button class="btn" type="submit">Admit Student</button>' +
           '</form>' +
           '<table><thead><tr><th>Adm No</th><th>Name</th><th>Class</th><th>Guardian</th><th>Phone</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows.map(r => '<tr><td>' + r.admission_no + '</td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
+          '<tbody>' + lastRows.map(r => '<tr><td>' + r.admission_no + '</td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
           '<td><button class="btn-del" onclick="delRow(\'students\', ' + r.id + ', \'students\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        bindForm('students', 'students');
       } else if (key === 'academics') {
-        const rows = await (await fetch('/api/data/classes')).json();
+        lastRows = await (await fetch('/api/data/classes')).json();
         ws.innerHTML = '<div class="panel"><h3>Classes &amp; Sections</h3>' +
-          '<form class="grid-form" onsubmit="saveRow(event, \'classes\', \'academics\')">' +
+          '<form class="grid-form" id="modForm">' +
             '<input name="class_name" placeholder="Class (e.g. Grade 8)" required />' +
             '<input name="section_name" placeholder="Section (e.g. Tulip)" required />' +
             '<input name="class_teacher" placeholder="Class Teacher" required />' +
-            '<button class="btn">Add Class</button>' +
+            '<button class="btn" type="submit">Add Class</button>' +
           '</form>' +
           '<table><thead><tr><th>Class</th><th>Section</th><th>Teacher</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows.map(r => '<tr><td>' + r.class_name + '</td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
+          '<tbody>' + lastRows.map(r => '<tr><td>' + r.class_name + '</td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
           '<td><button class="btn-del" onclick="delRow(\'classes\', ' + r.id + ', \'academics\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        bindForm('classes', 'academics');
       } else if (key === 'attendance') {
-        const rows = await (await fetch('/api/data/attendance')).json();
+        lastRows = await (await fetch('/api/data/attendance')).json();
         ws.innerHTML = '<div class="panel"><h3>Daily Attendance</h3>' +
-          '<form class="grid-form" onsubmit="saveRow(event, \'attendance\', \'attendance\')">' +
+          '<form class="grid-form" id="modForm">' +
             '<select name="person_type"><option>Student</option><option>Teacher</option><option>Staff</option></select>' +
             '<input name="person_name" placeholder="Full Name" required />' +
             '<input name="att_date" type="date" required />' +
             '<select name="status"><option>PRESENT</option><option>ABSENT</option><option>LATE</option><option>LEAVE</option></select>' +
-            '<button class="btn">Save Attendance</button>' +
+            '<button class="btn" type="submit">Save Attendance</button>' +
           '</form>' +
           '<table><thead><tr><th>Type</th><th>Name</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows.map(r => '<tr><td>' + r.person_type + '</td><td>' + r.person_name + '</td><td>' + r.att_date + '</td><td><strong>' + r.status + '</strong></td>' +
+          '<tbody>' + lastRows.map(r => '<tr><td>' + r.person_type + '</td><td>' + r.person_name + '</td><td>' + r.att_date + '</td><td><strong>' + r.status + '</strong></td>' +
           '<td><button class="btn-del" onclick="delRow(\'attendance\', ' + r.id + ', \'attendance\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        bindForm('attendance', 'attendance');
       } else if (key === 'examinations') {
-        const rows = await (await fetch('/api/data/exam_marks')).json();
+        lastRows = await (await fetch('/api/data/exam_marks')).json();
         ws.innerHTML = '<div class="panel"><h3>Marks Entry &amp; Printable Report Cards</h3>' +
-          '<form class="grid-form" onsubmit="saveRow(event, \'exam_marks\', \'examinations\')">' +
+          '<form class="grid-form" id="modForm">' +
             '<input name="exam_title" placeholder="Exam (Final Term 2026)" required />' +
             '<input name="student_name" placeholder="Student Name" required />' +
             '<input name="subject_name" placeholder="Subject" required />' +
             '<input name="marks_obtained" type="number" placeholder="Obtained" required />' +
             '<input name="total_marks" type="number" value="100" required />' +
-            '<button class="btn">Save Result</button>' +
+            '<button class="btn" type="submit">Save Result</button>' +
           '</form>' +
           '<table><thead><tr><th>Exam</th><th>Student</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows.map(r => '<tr><td>' + r.exam_title + '</td><td>' + r.student_name + '</td><td>' + r.subject_name + '</td><td>' + r.marks_obtained + '/' + r.total_marks + '</td><td><strong>' + r.grade + '</strong></td>' +
-          '<td><button class="btn-print" onclick=\'printSlip("REPORT CARD", ' + JSON.stringify(r) + ')\'>Print Card</button>' +
+          '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.exam_title + '</td><td>' + r.student_name + '</td><td>' + r.subject_name + '</td><td>' + r.marks_obtained + '/' + r.total_marks + '</td><td><strong>' + r.grade + '</strong></td>' +
+          '<td><button class="btn-print" onclick="printByIdx(\'REPORT CARD\', ' + idx + ')">Print Card</button>' +
           '<button class="btn-del" onclick="delRow(\'exam_marks\', ' + r.id + ', \'examinations\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        bindForm('exam_marks', 'examinations');
       } else if (key === 'finance') {
-        const rows = await (await fetch('/api/data/fee_challans')).json();
+        lastRows = await (await fetch('/api/data/fee_challans')).json();
         ws.innerHTML = '<div class="panel"><h3>Fee Challans &amp; Printable Receipts</h3>' +
-          '<form class="grid-form" onsubmit="saveRow(event, \'fee_challans\', \'finance\')">' +
+          '<form class="grid-form" id="modForm">' +
             '<input name="challan_no" placeholder="Challan # (CH-101)" required />' +
             '<input name="student_name" placeholder="Student Name" required />' +
             '<input name="month" placeholder="Month (Dec 2026)" required />' +
             '<input name="amount_due" type="number" placeholder="Total Fee" required />' +
             '<input name="amount_paid" type="number" placeholder="Paid Amount" value="0" />' +
-            '<button class="btn">Create Challan</button>' +
+            '<button class="btn" type="submit">Create Challan</button>' +
           '</form>' +
           '<table><thead><tr><th>Challan #</th><th>Student</th><th>Month</th><th>Due</th><th>Paid</th><th>Status</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows.map(r => '<tr><td>' + r.challan_no + '</td><td>' + r.student_name + '</td><td>' + r.month + '</td><td>' + r.amount_due + '</td><td>' + r.amount_paid + '</td><td><strong>' + r.status + '</strong></td>' +
-          '<td><button class="btn-print" onclick=\'printSlip("FEE CHALLAN", ' + JSON.stringify(r) + ')\'>Print Challan</button>' +
+          '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.challan_no + '</td><td>' + r.student_name + '</td><td>' + r.month + '</td><td>' + r.amount_due + '</td><td>' + r.amount_paid + '</td><td><strong>' + r.status + '</strong></td>' +
+          '<td><button class="btn-print" onclick="printByIdx(\'FEE CHALLAN\', ' + idx + ')">Print Challan</button>' +
           '<button class="btn-del" onclick="delRow(\'fee_challans\', ' + r.id + ', \'finance\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        bindForm('fee_challans', 'finance');
       } else if (key === 'hr') {
-        const rows = await (await fetch('/api/data/staff')).json();
+        lastRows = await (await fetch('/api/data/staff')).json();
         ws.innerHTML = '<div class="panel"><h3>Teacher &amp; Staff Management</h3>' +
-          '<form class="grid-form" onsubmit="saveRow(event, \'staff\', \'hr\')">' +
+          '<form class="grid-form" id="modForm">' +
             '<input name="emp_code" placeholder="Emp Code (EMP-01)" required />' +
             '<input name="full_name" placeholder="Staff Name" required />' +
             '<input name="designation" placeholder="Designation" required />' +
             '<input name="department" placeholder="Department" required />' +
             '<input name="basic_salary" type="number" placeholder="Basic Salary" required />' +
-            '<button class="btn">Add Staff</button>' +
+            '<button class="btn" type="submit">Add Staff</button>' +
           '</form>' +
           '<table><thead><tr><th>Code</th><th>Name</th><th>Designation</th><th>Dept</th><th>Salary</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows.map(r => '<tr><td>' + r.emp_code + '</td><td>' + r.full_name + '</td><td>' + r.designation + '</td><td>' + r.department + '</td><td>' + r.basic_salary + '</td>' +
+          '<tbody>' + lastRows.map(r => '<tr><td>' + r.emp_code + '</td><td>' + r.full_name + '</td><td>' + r.designation + '</td><td>' + r.department + '</td><td>' + r.basic_salary + '</td>' +
           '<td><button class="btn-del" onclick="delRow(\'staff\', ' + r.id + ', \'hr\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        bindForm('staff', 'hr');
       } else if (key === 'operations') {
-        const rows = await (await fetch('/api/data/operations_records')).json();
+        lastRows = await (await fetch('/api/data/operations_records')).json();
         ws.innerHTML = '<div class="panel"><h3>Operations (Library, Transport, Hostel, Inventory)</h3>' +
-          '<form class="grid-form" onsubmit="saveRow(event, \'operations_records\', \'operations\')">' +
+          '<form class="grid-form" id="modForm">' +
             '<select name="category"><option>Library Book</option><option>Transport Route</option><option>Hostel Room</option><option>Inventory Asset</option><option>Visitor Log</option></select>' +
             '<input name="title" placeholder="Title / Item" required />' +
             '<input name="details" placeholder="Details / Qty" required />' +
-            '<button class="btn">Add Record</button>' +
+            '<button class="btn" type="submit">Add Record</button>' +
           '</form>' +
           '<table><thead><tr><th>Category</th><th>Title</th><th>Details</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows.map(r => '<tr><td>' + r.category + '</td><td>' + r.title + '</td><td>' + r.details + '</td>' +
+          '<tbody>' + lastRows.map(r => '<tr><td>' + r.category + '</td><td>' + r.title + '</td><td>' + r.details + '</td>' +
           '<td><button class="btn-del" onclick="delRow(\'operations_records\', ' + r.id + ', \'operations\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        bindForm('operations_records', 'operations');
       } else if (key === 'communication') {
-        const rows = await (await fetch('/api/data/notices')).json();
+        lastRows = await (await fetch('/api/data/notices')).json();
         ws.innerHTML = '<div class="panel"><h3>Notices &amp; Announcements</h3>' +
-          '<form class="grid-form" onsubmit="saveRow(event, \'notices\', \'communication\')">' +
+          '<form class="grid-form" id="modForm">' +
             '<input name="title" placeholder="Notice Title" required />' +
             '<select name="audience"><option>All Students &amp; Parents</option><option>Teachers &amp; Staff</option></select>' +
             '<select name="channel"><option>WhatsApp &amp; SMS</option><option>Email</option><option>Portal Notice</option></select>' +
             '<input name="message" placeholder="Message" required />' +
-            '<button class="btn">Send Notice</button>' +
+            '<button class="btn" type="submit">Send Notice</button>' +
           '</form>' +
           '<table><thead><tr><th>Title</th><th>Audience</th><th>Channel</th><th>Message</th><th>Action</th></tr></thead>' +
-          '<tbody>' + rows.map(r => '<tr><td>' + r.title + '</td><td>' + r.audience + '</td><td>' + r.channel + '</td><td>' + r.message + '</td>' +
+          '<tbody>' + lastRows.map(r => '<tr><td>' + r.title + '</td><td>' + r.audience + '</td><td>' + r.channel + '</td><td>' + r.message + '</td>' +
           '<td><button class="btn-del" onclick="delRow(\'notices\', ' + r.id + ', \'communication\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+        bindForm('notices', 'communication');
       } else if (key === 'settings') {
         const logs = await (await fetch('/api/data/audit_logs')).json();
         ws.innerHTML = '<div class="panel"><h3>System Audit Logs &amp; Security</h3>' +
@@ -380,15 +391,19 @@ app.get('/', (_req, res) => {
       }
     }
 
-    async function saveRow(e, table, reloadKey) {
-      e.preventDefault();
-      const body = Object.fromEntries(new FormData(e.target).entries());
-      await fetch('/api/data/' + table, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
-        body: JSON.stringify(body)
+    function bindForm(table, reloadKey) {
+      const f = document.getElementById('modForm');
+      if (!f) return;
+      f.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(f).entries());
+        await fetch('/api/data/' + table, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+          body: JSON.stringify(body)
+        });
+        selectModule(reloadKey);
       });
-      selectModule(reloadKey);
     }
 
     async function delRow(table, id, reloadKey) {
@@ -397,7 +412,8 @@ app.get('/', (_req, res) => {
       selectModule(reloadKey);
     }
 
-    function printSlip(title, data) {
+    function printByIdx(title, idx) {
+      const data = lastRows[idx] || {};
       const w = window.open('', '_blank', 'width=600,height=650');
       const rows = Object.entries(data).filter(([k]) => k !== 'id').map(([k, v]) => '<tr><td style="padding:8px;border:1px solid #cbd5e1;text-transform:uppercase"><strong>' + k + '</strong></td><td style="padding:8px;border:1px solid #cbd5e1">' + v + '</td></tr>').join('');
       w.document.write('<html><body style="font-family:sans-serif;padding:30px">' +
