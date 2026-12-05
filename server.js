@@ -69,57 +69,61 @@ async function audit(actor, action, moduleKey) {
   await dbInsert('audit_logs', { actor: actor || 'Admin', action, module_key: moduleKey });
 }
 
-// UNIFIED API HANDLER (WORKS EVEN IF VERCEL REWRITES PATH TO /server.js)
+// UNIFIED API HANDLER (WORKS ON ALL EXPRESS VERSIONS & VERCEL REWRITES)
 app.use(async (req, res, next) => {
   const apiAction = req.query.api;
   if (!apiAction) return next();
 
-  if (apiAction === 'login' && req.method === 'POST') {
-    const { username, password, role } = req.body || {};
-    if ((username === 'admin' && password === '1234') || password === 'tlz2026') {
-      return res.json({ ok: true, user: username, role: role || 'Principal / Admin' });
-    }
-    return res.status(401).json({ ok: false, message: 'Invalid Username or Password (Use admin / 1234)' });
-  }
-
-  if (apiAction === 'summary') {
-    const [students, staff, classes, finance, notices] = await Promise.all([
-      dbGet('students'), dbGet('staff'), dbGet('classes'), dbGet('fee_challans'), dbGet('notices')
-    ]);
-    const feeCollected = finance.reduce((s, f) => s + Number(f.amount_paid || 0), 0);
-    const feePending = finance.reduce((s, f) => s + (Number(f.amount_due || 0) - Number(f.amount_paid || 0)), 0);
-    return res.json({
-      students: students.length, staff: staff.length, classes: classes.length,
-      feeCollected, feePending, notices: notices.length,
-      dbConnected: Boolean(SUPABASE_URL && SUPABASE_KEY)
-    });
-  }
-
-  if (apiAction === 'data') {
-    const table = req.query.table;
-    if (req.method === 'GET') {
-      return res.json(await dbGet(table));
-    }
-    if (req.method === 'POST') {
-      const payload = { ...req.body };
-      if (table === 'exam_marks') {
-        const pct = (Number(payload.marks_obtained) / Number(payload.total_marks)) * 100;
-        payload.grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : 'F';
+  try {
+    if (apiAction === 'login' && req.method === 'POST') {
+      const { username, password, role } = req.body || {};
+      if ((username === 'admin' && password === '1234') || password === 'tlz2026') {
+        return res.json({ ok: true, user: username, role: role || 'Principal / Admin' });
       }
-      if (table === 'fee_challans') {
-        const due = Number(payload.amount_due);
-        const paid = Number(payload.amount_paid || 0);
-        payload.status = paid >= due ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+      return res.status(401).json({ ok: false, message: 'Invalid Username or Password (Use admin / 1234)' });
+    }
+
+    if (apiAction === 'summary') {
+      const [students, staff, classes, finance, notices] = await Promise.all([
+        dbGet('students'), dbGet('staff'), dbGet('classes'), dbGet('fee_challans'), dbGet('notices')
+      ]);
+      const feeCollected = finance.reduce((s, f) => s + Number(f.amount_paid || 0), 0);
+      const feePending = finance.reduce((s, f) => s + (Number(f.amount_due || 0) - Number(f.amount_paid || 0)), 0);
+      return res.json({
+        students: students.length, staff: staff.length, classes: classes.length,
+        feeCollected, feePending, notices: notices.length,
+        dbConnected: Boolean(SUPABASE_URL && SUPABASE_KEY)
+      });
+    }
+
+    if (apiAction === 'data') {
+      const table = req.query.table;
+      if (req.method === 'GET') {
+        return res.json(await dbGet(table));
       }
-      await dbInsert(table, payload);
-      await audit(req.headers['x-user'], `Added record in ${table}`, table);
-      return res.json({ ok: true });
+      if (req.method === 'POST') {
+        const payload = { ...req.body };
+        if (table === 'exam_marks') {
+          const pct = (Number(payload.marks_obtained) / Number(payload.total_marks)) * 100;
+          payload.grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : 'F';
+        }
+        if (table === 'fee_challans') {
+          const due = Number(payload.amount_due);
+          const paid = Number(payload.amount_paid || 0);
+          payload.status = paid >= due ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+        }
+        await dbInsert(table, payload);
+        await audit(req.headers['x-user'], `Added record in ${table}`, table);
+        return res.json({ ok: true });
+      }
+      if (req.method === 'DELETE') {
+        await dbDelete(table, req.query.id);
+        await audit(req.headers['x-user'], `Deleted record #${req.query.id} from ${table}`, table);
+        return res.json({ ok: true });
+      }
     }
-    if (req.method === 'DELETE') {
-      await dbDelete(table, req.query.id);
-      await audit(req.headers['x-user'], `Deleted record #${req.query.id} from ${table}`, table);
-      return res.json({ ok: true });
-    }
+  } catch (err) {
+    return res.status(500).json({ ok: false, message: err.message });
   }
 
   next();
@@ -371,7 +375,8 @@ const CLIENT_JS = Buffer.from(`
   }
 `).toString('base64');
 
-app.all('*', (_req, res) => {
+// EXPRESS 5 COMPATIBLE CATCH-ALL MIDDLEWARE
+app.use((_req, res) => {
   const sidebarButtons = SYSTEM_CATALOG.map((m, idx) =>
     `<button type="button" class="${idx === 0 ? 'active' : ''}" data-key="${m.key}">${m.name}</button>`
   ).join('');
