@@ -115,216 +115,215 @@ app.delete('/api/data/:table/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-// CLEAN SEPARATE JS BUNDLE ROUTE (NO INLINE ESCAPING ISSUES)
-app.get('/app.js', (_req, res) => {
-  res.type('application/javascript');
-  res.send(`
-    const CATALOG = ${JSON.stringify(SYSTEM_CATALOG)};
-    let currentUser = localStorage.getItem('tlz_user');
-    let currentRole = localStorage.getItem('tlz_role');
-    let lastRows = [];
+// CLIENT APP SCRIPT (ENCODED VIA BASE64 SO ZERO ESCAPING ERRORS CAN EVER OCCUR)
+const CLIENT_JS = Buffer.from(`
+  const CATALOG = ${JSON.stringify(SYSTEM_CATALOG)};
+  let currentUser = localStorage.getItem('tlz_user');
+  let currentRole = localStorage.getItem('tlz_role');
+  let lastRows = [];
 
-    document.addEventListener('DOMContentLoaded', function() {
-      const loginBtn = document.getElementById('loginBtn');
-      const logoutBtn = document.getElementById('logoutBtn');
-      if (loginBtn) loginBtn.addEventListener('click', doLogin);
-      if (logoutBtn) logoutBtn.addEventListener('click', logout);
-      if (currentUser) showApp();
+  window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('loginBtn').onclick = doLogin;
+    document.getElementById('logoutBtn').onclick = logout;
+    document.querySelectorAll('aside button[data-key]').forEach(btn => {
+      btn.onclick = () => selectModule(btn.dataset.key, btn);
     });
+    if (currentUser) showApp();
+  });
 
-    async function doLogin() {
-      const errBox = document.getElementById('loginErr');
-      const userVal = document.getElementById('loginUser').value.trim();
-      const passVal = document.getElementById('loginPass').value.trim();
-      const roleVal = document.getElementById('loginRole').value;
-      errBox.style.color = '#2563eb';
-      errBox.innerText = 'Signing in...';
-      try {
-        const res = await fetch('/api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: userVal, password: passVal, role: roleVal })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          localStorage.setItem('tlz_user', data.user);
-          localStorage.setItem('tlz_role', data.role);
-          currentUser = data.user;
-          currentRole = data.role;
-          showApp();
-        } else {
-          errBox.style.color = '#dc2626';
-          errBox.innerText = data.message || 'Invalid credentials';
-        }
-      } catch (err) {
+  async function doLogin() {
+    const errBox = document.getElementById('loginErr');
+    const userVal = document.getElementById('loginUser').value.trim();
+    const passVal = document.getElementById('loginPass').value.trim();
+    const roleVal = document.getElementById('loginRole').value;
+    errBox.style.color = '#2563eb';
+    errBox.innerText = 'Signing in...';
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: userVal, password: passVal, role: roleVal })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        localStorage.setItem('tlz_user', data.user);
+        localStorage.setItem('tlz_role', data.role);
+        currentUser = data.user;
+        currentRole = data.role;
+        showApp();
+      } else {
         errBox.style.color = '#dc2626';
-        errBox.innerText = 'Network Error: ' + err.message;
+        errBox.innerText = data.message || 'Invalid credentials';
       }
+    } catch (err) {
+      errBox.style.color = '#dc2626';
+      errBox.innerText = 'Error: ' + err.message;
     }
+  }
 
-    function showApp() {
-      document.getElementById('loginScreen').style.display = 'none';
-      document.getElementById('appShell').style.display = 'flex';
-      document.getElementById('roleBadge').innerText = currentRole + ' (' + currentUser + ')';
-      selectModule('dashboard');
+  function showApp() {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appShell').style.display = 'flex';
+    document.getElementById('roleBadge').innerText = currentRole + ' (' + currentUser + ')';
+    selectModule('dashboard');
+  }
+
+  function logout() {
+    localStorage.clear();
+    location.href = '/';
+  }
+
+  async function selectModule(key, btn) {
+    document.querySelectorAll('aside button').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const mod = CATALOG.find(m => m.key === key);
+    document.getElementById('modTitle').innerText = mod.name;
+    document.getElementById('subPills').innerHTML = mod.subModules.map(s => '<span class="pill">' + s + '</span>').join('');
+    const ws = document.getElementById('workspace');
+
+    if (key === 'dashboard') {
+      const s = await (await fetch('/api/summary')).json();
+      const badge = document.getElementById('dbBadge');
+      badge.innerText = s.dbConnected ? 'Supabase Permanent DB Connected' : 'Temporary Memory (Add Supabase Keys)';
+      badge.style.background = s.dbConnected ? '#dcfce7' : '#fef3c7';
+      badge.style.color = s.dbConnected ? '#166534' : '#92400e';
+      ws.innerHTML = '<div class="cards">' +
+        '<div class="stat"><h4>Active Students</h4><p>' + s.students + '</p></div>' +
+        '<div class="stat"><h4>Total Staff</h4><p>' + s.staff + '</p></div>' +
+        '<div class="stat"><h4>Classes</h4><p>' + s.classes + '</p></div>' +
+        '<div class="stat"><h4>Fees Collected</h4><p>PKR ' + s.feeCollected + '</p></div>' +
+        '<div class="stat"><h4>Pending Fees</h4><p>PKR ' + s.feePending + '</p></div>' +
+        '<div class="stat"><h4>Notices Sent</h4><p>' + s.notices + '</p></div>' +
+      '</div>';
+    } else if (key === 'students') {
+      lastRows = await (await fetch('/api/data/students')).json();
+      ws.innerHTML = '<div class="panel"><h3>New Student Admission</h3>' +
+        '<form class="grid-form" id="modForm">' +
+          '<input name="admission_no" placeholder="Adm No (ADM-101)" required />' +
+          '<input name="full_name" placeholder="Student Full Name" required />' +
+          '<input name="class_name" placeholder="Class (Grade 5 - Rose)" required />' +
+          '<input name="guardian_name" placeholder="Father / Guardian Name" required />' +
+          '<input name="phone" placeholder="WhatsApp / Phone" required />' +
+          '<select name="gender"><option>Male</option><option>Female</option></select>' +
+          '<button class="btn" type="submit">Admit Student</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Adm No</th><th>Name</th><th>Class</th><th>Guardian</th><th>Phone</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map(r => '<tr><td>' + r.admission_no + '</td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
+        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      bindEvents('students', 'students');
+    } else if (key === 'academics') {
+      lastRows = await (await fetch('/api/data/classes')).json();
+      ws.innerHTML = '<div class="panel"><h3>Classes &amp; Sections</h3>' +
+        '<form class="grid-form" id="modForm">' +
+          '<input name="class_name" placeholder="Class (e.g. Grade 8)" required />' +
+          '<input name="section_name" placeholder="Section (e.g. Tulip)" required />' +
+          '<input name="class_teacher" placeholder="Class Teacher" required />' +
+          '<button class="btn" type="submit">Add Class</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Class</th><th>Section</th><th>Teacher</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map(r => '<tr><td>' + r.class_name + '</td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
+        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      bindEvents('classes', 'academics');
+    } else if (key === 'attendance') {
+      lastRows = await (await fetch('/api/data/attendance')).json();
+      ws.innerHTML = '<div class="panel"><h3>Daily Attendance</h3>' +
+        '<form class="grid-form" id="modForm">' +
+          '<select name="person_type"><option>Student</option><option>Teacher</option><option>Staff</option></select>' +
+          '<input name="person_name" placeholder="Full Name" required />' +
+          '<input name="att_date" type="date" required />' +
+          '<select name="status"><option>PRESENT</option><option>ABSENT</option><option>LATE</option><option>LEAVE</option></select>' +
+          '<button class="btn" type="submit">Save Attendance</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Type</th><th>Name</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map(r => '<tr><td>' + r.person_type + '</td><td>' + r.person_name + '</td><td>' + r.att_date + '</td><td><strong>' + r.status + '</strong></td>' +
+        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      bindEvents('attendance', 'attendance');
+    } else if (key === 'examinations') {
+      lastRows = await (await fetch('/api/data/exam_marks')).json();
+      ws.innerHTML = '<div class="panel"><h3>Marks Entry &amp; Printable Report Cards</h3>' +
+        '<form class="grid-form" id="modForm">' +
+          '<input name="exam_title" placeholder="Exam (Final Term 2026)" required />' +
+          '<input name="student_name" placeholder="Student Name" required />' +
+          '<input name="subject_name" placeholder="Subject" required />' +
+          '<input name="marks_obtained" type="number" placeholder="Obtained" required />' +
+          '<input name="total_marks" type="number" value="100" required />' +
+          '<button class="btn" type="submit">Save Result</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Exam</th><th>Student</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.exam_title + '</td><td>' + r.student_name + '</td><td>' + r.subject_name + '</td><td>' + r.marks_obtained + '/' + r.total_marks + '</td><td><strong>' + r.grade + '</strong></td>' +
+        '<td><button class="btn-print" data-title="REPORT CARD" data-idx="' + idx + '">Print Card</button>' +
+        '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      bindEvents('exam_marks', 'examinations');
+    } else if (key === 'finance') {
+      lastRows = await (await fetch('/api/data/fee_challans')).json();
+      ws.innerHTML = '<div class="panel"><h3>Fee Challans &amp; Printable Receipts</h3>' +
+        '<form class="grid-form" id="modForm">' +
+          '<input name="challan_no" placeholder="Challan # (CH-101)" required />' +
+          '<input name="student_name" placeholder="Student Name" required />' +
+          '<input name="month" placeholder="Month (Dec 2026)" required />' +
+          '<input name="amount_due" type="number" placeholder="Total Fee" required />' +
+          '<input name="amount_paid" type="number" placeholder="Paid Amount" value="0" />' +
+          '<button class="btn" type="submit">Create Challan</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Challan #</th><th>Student</th><th>Month</th><th>Due</th><th>Paid</th><th>Status</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.challan_no + '</td><td>' + r.student_name + '</td><td>' + r.month + '</td><td>' + r.amount_due + '</td><td>' + r.amount_paid + '</td><td><strong>' + r.status + '</strong></td>' +
+        '<td><button class="btn-print" data-title="FEE CHALLAN" data-idx="' + idx + '">Print Challan</button>' +
+        '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      bindEvents('fee_challans', 'finance');
+    } else if (key === 'hr') {
+      lastRows = await (await fetch('/api/data/staff')).json();
+      ws.innerHTML = '<div class="panel"><h3>Teacher &amp; Staff Management</h3>' +
+        '<form class="grid-form" id="modForm">' +
+          '<input name="emp_code" placeholder="Emp Code (EMP-01)" required />' +
+          '<input name="full_name" placeholder="Staff Name" required />' +
+          '<input name="designation" placeholder="Designation" required />' +
+          '<input name="department" placeholder="Department" required />' +
+          '<input name="basic_salary" type="number" placeholder="Basic Salary" required />' +
+          '<button class="btn" type="submit">Add Staff</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Code</th><th>Name</th><th>Designation</th><th>Dept</th><th>Salary</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map(r => '<tr><td>' + r.emp_code + '</td><td>' + r.full_name + '</td><td>' + r.designation + '</td><td>' + r.department + '</td><td>' + r.basic_salary + '</td>' +
+        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      bindEvents('staff', 'hr');
+    } else if (key === 'operations') {
+      lastRows = await (await fetch('/api/data/operations_records')).json();
+      ws.innerHTML = '<div class="panel"><h3>Operations (Library, Transport, Hostel, Inventory)</h3>' +
+        '<form class="grid-form" id="modForm">' +
+          '<select name="category"><option>Library Book</option><option>Transport Route</option><option>Hostel Room</option><option>Inventory Asset</option><option>Visitor Log</option></select>' +
+          '<input name="title" placeholder="Title / Item" required />' +
+          '<input name="details" placeholder="Details / Qty" required />' +
+          '<button class="btn" type="submit">Add Record</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Category</th><th>Title</th><th>Details</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map(r => '<tr><td>' + r.category + '</td><td>' + r.title + '</td><td>' + r.details + '</td>' +
+        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      bindEvents('operations_records', 'operations');
+    } else if (key === 'communication') {
+      lastRows = await (await fetch('/api/data/notices')).json();
+      ws.innerHTML = '<div class="panel"><h3>Notices &amp; Announcements</h3>' +
+        '<form class="grid-form" id="modForm">' +
+          '<input name="title" placeholder="Notice Title" required />' +
+          '<select name="audience"><option>All Students &amp; Parents</option><option>Teachers &amp; Staff</option></select>' +
+          '<select name="channel"><option>WhatsApp &amp; SMS</option><option>Email</option><option>Portal Notice</option></select>' +
+          '<input name="message" placeholder="Message" required />' +
+          '<button class="btn" type="submit">Send Notice</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Title</th><th>Audience</th><th>Channel</th><th>Message</th><th>Action</th></tr></thead>' +
+        '<tbody>' + lastRows.map(r => '<tr><td>' + r.title + '</td><td>' + r.audience + '</td><td>' + r.channel + '</td><td>' + r.message + '</td>' +
+        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      bindEvents('notices', 'communication');
+    } else if (key === 'settings') {
+      const logs = await (await fetch('/api/data/audit_logs')).json();
+      ws.innerHTML = '<div class="panel"><h3>System Audit Logs &amp; Security</h3>' +
+        '<table><thead><tr><th>Actor</th><th>Action</th><th>Module</th><th>Time</th></tr></thead>' +
+        '<tbody>' + logs.map(l => '<tr><td>' + l.actor + '</td><td>' + l.action + '</td><td>' + l.module_key + '</td><td>' + l.created_at + '</td></tr>').join('') + '</tbody></table></div>';
     }
+  }
 
-    function logout() {
-      localStorage.clear();
-      location.href = '/';
-    }
-
-    async function selectModule(key, btn) {
-      document.querySelectorAll('aside button').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      const mod = CATALOG.find(m => m.key === key);
-      document.getElementById('modTitle').innerText = mod.name;
-      document.getElementById('subPills').innerHTML = mod.subModules.map(s => '<span class="pill">' + s + '</span>').join('');
-      const ws = document.getElementById('workspace');
-
-      if (key === 'dashboard') {
-        const s = await (await fetch('/api/summary')).json();
-        const badge = document.getElementById('dbBadge');
-        badge.innerText = s.dbConnected ? 'Supabase Permanent DB Connected' : 'Temporary Memory (Add Supabase Keys)';
-        badge.style.background = s.dbConnected ? '#dcfce7' : '#fef3c7';
-        badge.style.color = s.dbConnected ? '#166534' : '#92400e';
-        ws.innerHTML = '<div class="cards">' +
-          '<div class="stat"><h4>Active Students</h4><p>' + s.students + '</p></div>' +
-          '<div class="stat"><h4>Total Staff</h4><p>' + s.staff + '</p></div>' +
-          '<div class="stat"><h4>Classes</h4><p>' + s.classes + '</p></div>' +
-          '<div class="stat"><h4>Fees Collected</h4><p>PKR ' + s.feeCollected + '</p></div>' +
-          '<div class="stat"><h4>Pending Fees</h4><p>PKR ' + s.feePending + '</p></div>' +
-          '<div class="stat"><h4>Notices Sent</h4><p>' + s.notices + '</p></div>' +
-        '</div>';
-      } else if (key === 'students') {
-        lastRows = await (await fetch('/api/data/students')).json();
-        ws.innerHTML = '<div class="panel"><h3>New Student Admission</h3>' +
-          '<form class="grid-form" id="modForm">' +
-            '<input name="admission_no" placeholder="Adm No (ADM-101)" required />' +
-            '<input name="full_name" placeholder="Student Full Name" required />' +
-            '<input name="class_name" placeholder="Class (Grade 5 - Rose)" required />' +
-            '<input name="guardian_name" placeholder="Father / Guardian Name" required />' +
-            '<input name="phone" placeholder="WhatsApp / Phone" required />' +
-            '<select name="gender"><option>Male</option><option>Female</option></select>' +
-            '<button class="btn" type="submit">Admit Student</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Adm No</th><th>Name</th><th>Class</th><th>Guardian</th><th>Phone</th><th>Action</th></tr></thead>' +
-          '<tbody>' + lastRows.map(r => '<tr><td>' + r.admission_no + '</td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
-          '<td><button class="btn-del" onclick="delRow(\\'students\\', ' + r.id + ', \\'students\\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-        bindForm('students', 'students');
-      } else if (key === 'academics') {
-        lastRows = await (await fetch('/api/data/classes')).json();
-        ws.innerHTML = '<div class="panel"><h3>Classes &amp; Sections</h3>' +
-          '<form class="grid-form" id="modForm">' +
-            '<input name="class_name" placeholder="Class (e.g. Grade 8)" required />' +
-            '<input name="section_name" placeholder="Section (e.g. Tulip)" required />' +
-            '<input name="class_teacher" placeholder="Class Teacher" required />' +
-            '<button class="btn" type="submit">Add Class</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Class</th><th>Section</th><th>Teacher</th><th>Action</th></tr></thead>' +
-          '<tbody>' + lastRows.map(r => '<tr><td>' + r.class_name + '</td><td>' + r.section_name + '</td><td>' + r.class_teacher + '</td>' +
-          '<td><button class="btn-del" onclick="delRow(\\'classes\\', ' + r.id + ', \\'academics\\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-        bindForm('classes', 'academics');
-      } else if (key === 'attendance') {
-        lastRows = await (await fetch('/api/data/attendance')).json();
-        ws.innerHTML = '<div class="panel"><h3>Daily Attendance</h3>' +
-          '<form class="grid-form" id="modForm">' +
-            '<select name="person_type"><option>Student</option><option>Teacher</option><option>Staff</option></select>' +
-            '<input name="person_name" placeholder="Full Name" required />' +
-            '<input name="att_date" type="date" required />' +
-            '<select name="status"><option>PRESENT</option><option>ABSENT</option><option>LATE</option><option>LEAVE</option></select>' +
-            '<button class="btn" type="submit">Save Attendance</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Type</th><th>Name</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>' +
-          '<tbody>' + lastRows.map(r => '<tr><td>' + r.person_type + '</td><td>' + r.person_name + '</td><td>' + r.att_date + '</td><td><strong>' + r.status + '</strong></td>' +
-          '<td><button class="btn-del" onclick="delRow(\\'attendance\\', ' + r.id + ', \\'attendance\\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-        bindForm('attendance', 'attendance');
-      } else if (key === 'examinations') {
-        lastRows = await (await fetch('/api/data/exam_marks')).json();
-        ws.innerHTML = '<div class="panel"><h3>Marks Entry &amp; Printable Report Cards</h3>' +
-          '<form class="grid-form" id="modForm">' +
-            '<input name="exam_title" placeholder="Exam (Final Term 2026)" required />' +
-            '<input name="student_name" placeholder="Student Name" required />' +
-            '<input name="subject_name" placeholder="Subject" required />' +
-            '<input name="marks_obtained" type="number" placeholder="Obtained" required />' +
-            '<input name="total_marks" type="number" value="100" required />' +
-            '<button class="btn" type="submit">Save Result</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Exam</th><th>Student</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Action</th></tr></thead>' +
-          '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.exam_title + '</td><td>' + r.student_name + '</td><td>' + r.subject_name + '</td><td>' + r.marks_obtained + '/' + r.total_marks + '</td><td><strong>' + r.grade + '</strong></td>' +
-          '<td><button class="btn-print" onclick="printByIdx(\\'REPORT CARD\\', ' + idx + ')">Print Card</button>' +
-          '<button class="btn-del" onclick="delRow(\\'exam_marks\\', ' + r.id + ', \\'examinations\\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-        bindForm('exam_marks', 'examinations');
-      } else if (key === 'finance') {
-        lastRows = await (await fetch('/api/data/fee_challans')).json();
-        ws.innerHTML = '<div class="panel"><h3>Fee Challans &amp; Printable Receipts</h3>' +
-          '<form class="grid-form" id="modForm">' +
-            '<input name="challan_no" placeholder="Challan # (CH-101)" required />' +
-            '<input name="student_name" placeholder="Student Name" required />' +
-            '<input name="month" placeholder="Month (Dec 2026)" required />' +
-            '<input name="amount_due" type="number" placeholder="Total Fee" required />' +
-            '<input name="amount_paid" type="number" placeholder="Paid Amount" value="0" />' +
-            '<button class="btn" type="submit">Create Challan</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Challan #</th><th>Student</th><th>Month</th><th>Due</th><th>Paid</th><th>Status</th><th>Action</th></tr></thead>' +
-          '<tbody>' + lastRows.map((r, idx) => '<tr><td>' + r.challan_no + '</td><td>' + r.student_name + '</td><td>' + r.month + '</td><td>' + r.amount_due + '</td><td>' + r.amount_paid + '</td><td><strong>' + r.status + '</strong></td>' +
-          '<td><button class="btn-print" onclick="printByIdx(\\'FEE CHALLAN\\', ' + idx + ')">Print Challan</button>' +
-          '<button class="btn-del" onclick="delRow(\\'fee_challans\\', ' + r.id + ', \\'finance\\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-        bindForm('fee_challans', 'finance');
-      } else if (key === 'hr') {
-        lastRows = await (await fetch('/api/data/staff')).json();
-        ws.innerHTML = '<div class="panel"><h3>Teacher &amp; Staff Management</h3>' +
-          '<form class="grid-form" id="modForm">' +
-            '<input name="emp_code" placeholder="Emp Code (EMP-01)" required />' +
-            '<input name="full_name" placeholder="Staff Name" required />' +
-            '<input name="designation" placeholder="Designation" required />' +
-            '<input name="department" placeholder="Department" required />' +
-            '<input name="basic_salary" type="number" placeholder="Basic Salary" required />' +
-            '<button class="btn" type="submit">Add Staff</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Code</th><th>Name</th><th>Designation</th><th>Dept</th><th>Salary</th><th>Action</th></tr></thead>' +
-          '<tbody>' + lastRows.map(r => '<tr><td>' + r.emp_code + '</td><td>' + r.full_name + '</td><td>' + r.designation + '</td><td>' + r.department + '</td><td>' + r.basic_salary + '</td>' +
-          '<td><button class="btn-del" onclick="delRow(\\'staff\\', ' + r.id + ', \\'hr\\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-        bindForm('staff', 'hr');
-      } else if (key === 'operations') {
-        lastRows = await (await fetch('/api/data/operations_records')).json();
-        ws.innerHTML = '<div class="panel"><h3>Operations (Library, Transport, Hostel, Inventory)</h3>' +
-          '<form class="grid-form" id="modForm">' +
-            '<select name="category"><option>Library Book</option><option>Transport Route</option><option>Hostel Room</option><option>Inventory Asset</option><option>Visitor Log</option></select>' +
-            '<input name="title" placeholder="Title / Item" required />' +
-            '<input name="details" placeholder="Details / Qty" required />' +
-            '<button class="btn" type="submit">Add Record</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Category</th><th>Title</th><th>Details</th><th>Action</th></tr></thead>' +
-          '<tbody>' + lastRows.map(r => '<tr><td>' + r.category + '</td><td>' + r.title + '</td><td>' + r.details + '</td>' +
-          '<td><button class="btn-del" onclick="delRow(\\'operations_records\\', ' + r.id + ', \\'operations\\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-        bindForm('operations_records', 'operations');
-      } else if (key === 'communication') {
-        lastRows = await (await fetch('/api/data/notices')).json();
-        ws.innerHTML = '<div class="panel"><h3>Notices &amp; Announcements</h3>' +
-          '<form class="grid-form" id="modForm">' +
-            '<input name="title" placeholder="Notice Title" required />' +
-            '<select name="audience"><option>All Students &amp; Parents</option><option>Teachers &amp; Staff</option></select>' +
-            '<select name="channel"><option>WhatsApp &amp; SMS</option><option>Email</option><option>Portal Notice</option></select>' +
-            '<input name="message" placeholder="Message" required />' +
-            '<button class="btn" type="submit">Send Notice</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Title</th><th>Audience</th><th>Channel</th><th>Message</th><th>Action</th></tr></thead>' +
-          '<tbody>' + lastRows.map(r => '<tr><td>' + r.title + '</td><td>' + r.audience + '</td><td>' + r.channel + '</td><td>' + r.message + '</td>' +
-          '<td><button class="btn-del" onclick="delRow(\\'notices\\', ' + r.id + ', \\'communication\\')">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-        bindForm('notices', 'communication');
-      } else if (key === 'settings') {
-        const logs = await (await fetch('/api/data/audit_logs')).json();
-        ws.innerHTML = '<div class="panel"><h3>System Audit Logs &amp; Security</h3>' +
-          '<table><thead><tr><th>Actor</th><th>Action</th><th>Module</th><th>Time</th></tr></thead>' +
-          '<tbody>' + logs.map(l => '<tr><td>' + l.actor + '</td><td>' + l.action + '</td><td>' + l.module_key + '</td><td>' + l.created_at + '</td></tr>').join('') + '</tbody></table></div>';
-      }
-    }
-
-    function bindForm(table, reloadKey) {
-      const f = document.getElementById('modForm');
-      if (!f) return;
-      f.addEventListener('submit', async function(e) {
+  function bindEvents(table, reloadKey) {
+    const f = document.getElementById('modForm');
+    if (f) {
+      f.onsubmit = async (e) => {
         e.preventDefault();
         const body = Object.fromEntries(new FormData(f).entries());
         await fetch('/api/data/' + table, {
@@ -333,33 +332,39 @@ app.get('/app.js', (_req, res) => {
           body: JSON.stringify(body)
         });
         selectModule(reloadKey);
-      });
+      };
     }
+    document.querySelectorAll('.btn-del').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm('Delete this record?')) return;
+        await fetch('/api/data/' + table + '/' + btn.dataset.id, { method: 'DELETE', headers: { 'x-user': currentUser } });
+        selectModule(reloadKey);
+      };
+    });
+    document.querySelectorAll('.btn-print').forEach(btn => {
+      btn.onclick = () => printByIdx(btn.dataset.title, Number(btn.dataset.idx));
+    });
+  }
 
-    async function delRow(table, id, reloadKey) {
-      if (!confirm('Delete this record?')) return;
-      await fetch('/api/data/' + table + '/' + id, { method: 'DELETE', headers: { 'x-user': currentUser } });
-      selectModule(reloadKey);
-    }
-
-    function printByIdx(title, idx) {
-      const data = lastRows[idx] || {};
-      const w = window.open('', '_blank', 'width=600,height=650');
-      const rows = Object.entries(data).filter(([k]) => k !== 'id').map(([k, v]) => '<tr><td style="padding:8px;border:1px solid #cbd5e1;text-transform:uppercase"><strong>' + k + '</strong></td><td style="padding:8px;border:1px solid #cbd5e1">' + v + '</td></tr>').join('');
-      w.document.write('<html><body style="font-family:sans-serif;padding:30px">' +
-        '<h2 style="text-align:center;margin-bottom:4px">THE LEARNING ZONE SCHOOL SYSTEM</h2>' +
-        '<p style="text-align:center;color:#475569;margin-top:0">Official ' + title + '</p><hr/>' +
-        '<table style="width:100%;border-collapse:collapse;margin-top:16px">' + rows + '</table>' +
-        '<p style="margin-top:40px;display:flex;justify-content:space-between"><span>Issued By: ' + currentUser + '</span><span>Principal Signature: _____________</span></p>' +
-        '<scr' + 'ipt>window.print();</scr' + 'ipt></body></html>');
-      w.document.close();
-    }
-  `);
-});
+  function printByIdx(title, idx) {
+    const data = lastRows[idx] || {};
+    const w = window.open('', '_blank', 'width=600,height=650');
+    const rows = Object.entries(data).filter(([k]) => k !== 'id').map(([k, v]) => '<tr><td style="padding:8px;border:1px solid #cbd5e1;text-transform:uppercase"><strong>' + k + '</strong></td><td style="padding:8px;border:1px solid #cbd5e1">' + v + '</td></tr>').join('');
+    w.document.write('<html><body style="font-family:sans-serif;padding:30px">' +
+      '<h2 style="text-align:center;margin-bottom:4px">THE LEARNING ZONE SCHOOL SYSTEM</h2>' +
+      '<p style="text-align:center;color:#475569;margin-top:0">Official ' + title + '</p><hr/>' +
+      '<table style="width:100%;border-collapse:collapse;margin-top:16px">' + rows + '</table>' +
+      '<p style="margin-top:40px;display:flex;justify-content:space-between"><span>Issued By: ' + currentUser + '</span><span>Principal Signature: _____________</span></p>' +
+      '</body></html>');
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+`).toString('base64');
 
 app.get('/', (_req, res) => {
   const sidebarButtons = SYSTEM_CATALOG.map((m, idx) =>
-    `<button type="button" class="${idx === 0 ? 'active' : ''}" data-key="${m.key}" onclick="selectModule(this.dataset.key, this)">${m.name}</button>`
+    `<button type="button" class="${idx === 0 ? 'active' : ''}" data-key="${m.key}">${m.name}</button>`
   ).join('');
 
   res.send(`<!DOCTYPE html>
@@ -435,7 +440,7 @@ app.get('/', (_req, res) => {
       <div id="workspace"></div>
     </main>
   </div>
-  <script src="/app.js"></script>
+  <script src="data:text/javascript;base64,${CLIENT_JS}"></script>
 </body>
 </html>`);
 });
