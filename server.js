@@ -12,7 +12,7 @@ const SYSTEM_CATALOG = [
   { id: '01', key: 'dashboard', name: '01. Dashboard & Analytics', subModules: ['School Overview', 'Student Statistics', 'Attendance Overview', 'Academic Performance', 'Financial Overview', 'Staff Overview', 'Reports & Statistics'] },
   { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Class-Wise Filter', 'Bulk Class Promotion', 'Student ID Cards', 'Transfer & Alumni Status', 'Parent & Guardian Records'] },
   { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Academic Years', 'Classes & Sections', 'Subject Management', 'Teacher Assignments', 'Curriculum & Syllabus (JPG)', 'Class Timetable', 'Lesson Planning', 'Homework & Diary (JPG)', 'Learning Management System (LMS)'] },
-  { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Class-Wise Bulk Attendance', 'Daily Absent History', 'WhatsApp Absence Alerts', 'Teacher & Staff Attendance', 'Student Leave Requests', 'Attendance Reports'] },
+  { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Section-Wise Student Attendance', 'Daily & Weekly / 4-Day Absent Tracker', 'Teacher & Staff Attendance', 'Student Leave Requests', 'Staff Leave Requests', 'Daily Class/Section Summary Report', 'Age-Wise Student List', 'Student Strength Report'] },
   { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'A4 Report Cards'] },
   { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses'] },
   { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Bulk Staff CSV Import', 'Departments & Designations', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance'] },
@@ -91,7 +91,7 @@ const DEFAULT_SUBJECTS_PRESET = [
 
 const fallbackStore = {
   students: [], classes: [], subjects_master: [], subject_allocations: [], academic_years: [], syllabus_records: [], class_timetable: [], lesson_plans: [], homework_records: [], lms_materials: [],
-  attendance: [], exam_marks: [], fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [],
+  attendance: [], leave_requests: [], exam_marks: [], fee_challans: [], staff: [], operations_records: [], notices: [], audit_logs: [],
   school_branding: [{ id: 1, school_name: 'THE LEARNING ZONE', school_address: 'Adda 143 Murad, Hasilpur', school_phone: '0300-1234567', school_slogan: 'Soaring To Achieve Excellence Together', school_logo: '' }]
 };
 
@@ -230,6 +230,13 @@ app.use(async (req, res, next) => {
       return res.json({ ok: true, count: records.length });
     }
 
+    if (apiAction === 'leave_status' && req.method === 'POST') {
+      const { id, status } = req.body || {};
+      await dbUpdate('leave_requests', { status }, id);
+      await audit(req.headers['x-user'], `Updated leave request #${id} to ${status}`, 'attendance');
+      return res.json({ ok: true });
+    }
+
     if (apiAction === 'promote' && req.method === 'POST') {
       const { fromClass, toClass } = req.body || {};
       const students = await dbGet('students');
@@ -306,6 +313,7 @@ const CLIENT_JS = Buffer.from(`
   let lastRows = [];
   let studentFilterClass = 'ALL';
   let acadTab = 'homework';
+  let attTab = 'student_att';
   let ttFilterClass = 'ALL';
   let hwCardClass = '';
   let hwCardDate = new Date().toISOString().split('T')[0];
@@ -315,7 +323,8 @@ const CLIENT_JS = Buffer.from(`
   let sylCardTerm = '1st Term';
   let attSelectedClass = '';
   let attSelectedDate = new Date().toISOString().split('T')[0];
-  let absentFilterDate = '';
+  let reportDate = new Date().toISOString().split('T')[0];
+  let ageFilterClass = 'ALL';
   let schoolBranding = {
     school_name: 'THE LEARNING ZONE',
     school_address: 'Adda 143 Murad, Hasilpur',
@@ -427,6 +436,18 @@ const CLIENT_JS = Buffer.from(`
     return p.length === 3 && p[0].length === 4 ? p[2] + '-' + p[1] + '-' + p[0] : dStr;
   }
 
+  function calculateAgeText(dobStr) {
+    if (!dobStr) return 'Not Entered';
+    const b = new Date(dobStr);
+    if (isNaN(b.getTime())) return 'Invalid DOB';
+    const now = new Date();
+    let years = now.getFullYear() - b.getFullYear();
+    let months = now.getMonth() - b.getMonth();
+    if (now.getDate() < b.getDate()) months--;
+    if (months < 0) { years--; months += 12; }
+    return years + ' Yrs, ' + months + ' Mos';
+  }
+
   function getDayAndFancyDate(dStr) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const days = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
@@ -452,7 +473,7 @@ const CLIENT_JS = Buffer.from(`
 
   function downloadSampleCSV(type) {
     const content = type === 'students'
-      ? 'admission_no,full_name,class_name,guardian_name,phone,gender,status\\nADM-101,Muhammad Bilal,Play Group - Butterfly,Tariq Mahmood,0300-1234567,Male,ACTIVE\\nADM-102,Ayesha Noor,Nursery - Rainbow,Muhammad Ashraf,0301-7654321,Female,ACTIVE'
+      ? 'admission_no,full_name,class_name,guardian_name,phone,gender,dob,status\\nADM-101,Muhammad Bilal,Play Group - Butterfly,Tariq Mahmood,0300-1234567,Male,2021-05-14,ACTIVE\\nADM-102,Ayesha Noor,Nursery - Rainbow,Muhammad Ashraf,0301-7654321,Female,2020-08-22,ACTIVE'
       : 'emp_code,full_name,designation,department,basic_salary\\nEMP-01,Ms. Uzma Amin,Principal & STEAM Lead,Administration,65000\\nEMP-02,Sir Kamran Ali,Senior Science Teacher,Academics,42000';
     const blob = new Blob([content], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -473,29 +494,10 @@ const CLIENT_JS = Buffer.from(`
     });
   }
 
-  function openWhatsAppAlert(phone, studentName, className, dateStr, status) {
+  function openWhatsAppAlert(phone, customMsg) {
     let clean = String(phone || '').replace(/[^0-9]/g, '');
     if (clean.startsWith('0')) clean = '92' + clean.slice(1);
-    const msg = 'Assalam-o-Alaikum! Dear Parent, your child ' + studentName + ' (' + className + ') is marked ' + status + ' today (' + formatDateDDMMYYYY(dateStr) + ') at ' + schoolBranding.school_name + '.';
-    window.open('https://wa.me/' + clean + '?text=' + encodeURIComponent(msg), '_blank');
-  }
-
-  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
-    const words = String(text || '').split(' ');
-    let line = '';
-    let curY = y;
-    for (let n = 0; n < words.length; n++) {
-      const testLine = line + words[n] + ' ';
-      if (ctx.measureText(testLine).width > maxWidth && n > 0) {
-        ctx.fillText(line.trim(), x, curY);
-        line = words[n] + ' ';
-        curY += lineHeight;
-      } else {
-        line = testLine;
-      }
-    }
-    ctx.fillText(line.trim(), x, curY);
-    return curY + lineHeight;
+    window.open('https://wa.me/' + clean + '?text=' + encodeURIComponent(customMsg), '_blank');
   }
 
   function drawRoundRect(ctx, x, y, w, h, r) {
@@ -527,11 +529,9 @@ const CLIENT_JS = Buffer.from(`
     canvas.height = canvasH;
     const ctx = canvas.getContext('2d');
 
-    // Outer White Card Background
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvasW, canvasH);
 
-    // Top Colored Header Block
     const topH = 212;
     const grad = ctx.createLinearGradient(0, 0, canvasW, topH);
     grad.addColorStop(0, theme.grad1);
@@ -539,7 +539,6 @@ const CLIENT_JS = Buffer.from(`
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, canvasW, topH);
 
-    // Circular School Logo
     ctx.save();
     ctx.beginPath();
     ctx.arc(62, 62, 38, 0, Math.PI * 2);
@@ -564,7 +563,6 @@ const CLIENT_JS = Buffer.from(`
     }
     ctx.restore();
 
-    // Yellow Badge Pill ("DAILY HOMEWORK DIARY" / "TERM SYLLABUS")
     const badgeLabel = mode === 'DIARY' ? 'DAILY HOMEWORK DIARY' : 'TERM SYLLABUS OVERVIEW';
     ctx.fillStyle = '#fef08a';
     drawRoundRect(ctx, 118, 22, 240, 26, 13);
@@ -574,7 +572,6 @@ const CLIENT_JS = Buffer.from(`
     ctx.textAlign = 'center';
     ctx.fillText(badgeLabel, 238, 39);
 
-    // School Name & Class Subtitle
     ctx.textAlign = 'left';
     ctx.fillStyle = theme.titleColor;
     ctx.font = '900 28px system-ui, sans-serif';
@@ -585,7 +582,6 @@ const CLIENT_JS = Buffer.from(`
     ctx.font = 'bold 14px system-ui, sans-serif';
     ctx.fillText(pureClassTitle + ' - ' + (mode === 'DIARY' ? 'DAILY HOMEWORK SCHEDULE' : 'CURRICULUM & SYLLABUS'), 118, 98);
 
-    // Top-Right Day & Date Pill Box
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     drawRoundRect(ctx, canvasW - 195, 24, 165, 58, 12);
     ctx.fill();
@@ -608,7 +604,6 @@ const CLIENT_JS = Buffer.from(`
       ctx.fillText(dateOrTerm, canvasW - 112, 70);
     }
 
-    // Two Info Boxes: CLASS & SECTION | CLASS TEACHER
     const halfW = (canvasW - 76) / 2;
     ctx.fillStyle = theme.boxBg;
     drawRoundRect(ctx, 28, 122, halfW, 68, 12);
@@ -631,7 +626,6 @@ const CLIENT_JS = Buffer.from(`
     ctx.font = 'bold 19px system-ui, sans-serif';
     ctx.fillText(teacherName || 'Assigned Teacher', 66 + halfW, 173);
 
-    // Table Column Header Bar (SUBJECT | HOMEWORK | DETAIL)
     ctx.fillStyle = theme.tableHead;
     ctx.fillRect(0, topH, canvasW, 38);
     ctx.fillStyle = '#ffffff';
@@ -640,14 +634,13 @@ const CLIENT_JS = Buffer.from(`
     ctx.fillText(mode === 'DIARY' ? 'HOMEWORK' : 'CHAPTERS / SYLLABUS', 205, topH + 24);
     ctx.fillText(mode === 'DIARY' ? 'DETAIL' : 'STATUS', 585, topH + 24);
 
-    // Subject Row Badges & Borders matching Screenshot
     const badgeStyles = [
-      { pill: '#2563eb', border: '#93c5fd', bg: '#eff6ff' }, // Blue (English)
-      { pill: '#d97706', border: '#fcd34d', bg: '#fffbeb' }, // Amber/Orange (Urdu)
-      { pill: '#059669', border: '#6ee7b7', bg: '#ecfdf5' }, // Emerald Green (Math)
-      { pill: '#6366f1', border: '#c7d2fe', bg: '#eef2ff' }, // Indigo/Purple (GK)
-      { pill: '#e11d48', border: '#fecdd3', bg: '#fff1f2' }, // Rose/Red (VArt)
-      { pill: '#0d9488', border: '#99f6e4', bg: '#f0fdfa' }  // Teal (Nazra)
+      { pill: '#2563eb', border: '#93c5fd', bg: '#eff6ff' },
+      { pill: '#d97706', border: '#fcd34d', bg: '#fffbeb' },
+      { pill: '#059669', border: '#6ee7b7', bg: '#ecfdf5' },
+      { pill: '#6366f1', border: '#c7d2fe', bg: '#eef2ff' },
+      { pill: '#e11d48', border: '#fecdd3', bg: '#fff1f2' },
+      { pill: '#0d9488', border: '#99f6e4', bg: '#f0fdfa' }
     ];
 
     let curY = headerH;
@@ -660,7 +653,6 @@ const CLIENT_JS = Buffer.from(`
       ctx.strokeStyle = st.border;
       ctx.stroke();
 
-      // Colored Subject Pill on Left
       ctx.fillStyle = st.pill;
       drawRoundRect(ctx, 42, curY + 12, 132, 30, 8);
       ctx.fill();
@@ -669,13 +661,11 @@ const CLIENT_JS = Buffer.from(`
       ctx.textAlign = 'center';
       ctx.fillText(item.subject.slice(0, 14), 108, curY + 32);
 
-      // Homework / Syllabus Text
       ctx.textAlign = 'left';
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 15px system-ui, sans-serif';
       ctx.fillText(String(item.homework || '').slice(0, 42), 205, curY + 32);
 
-      // Detail / Status Column
       ctx.fillStyle = '#475569';
       ctx.font = '14.5px system-ui, sans-serif';
       ctx.fillText(String(item.detail || '-').slice(0, 28), 585, curY + 32);
@@ -683,7 +673,6 @@ const CLIENT_JS = Buffer.from(`
       curY += rowH;
     });
 
-    // Thought of the Day Box (Diary Mode)
     if (mode === 'DIARY') {
       curY += 8;
       ctx.fillStyle = '#eff6ff';
@@ -702,7 +691,6 @@ const CLIENT_JS = Buffer.from(`
       ctx.fillText(quoteText || DAILY_QUOTES[0], 46, curY + 47);
       curY += 78;
 
-      // Amber Reminder Box
       ctx.fillStyle = '#fffbeb';
       drawRoundRect(ctx, 28, curY, canvasW - 56, 40, 8);
       ctx.fill();
@@ -716,7 +704,6 @@ const CLIENT_JS = Buffer.from(`
       curY += 18;
     }
 
-    // Signature Line & School Center Footer
     ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -736,7 +723,6 @@ const CLIENT_JS = Buffer.from(`
     ctx.font = '900 14px system-ui, sans-serif';
     ctx.fillText(schoolBranding.school_name.toUpperCase(), canvasW / 2, curY + 44);
 
-    // Bottom Tricolor Accent Bar
     const barY = canvasH - 12;
     ctx.fillStyle = theme.grad1;
     ctx.fillRect(0, barY, canvasW / 3, 12);
@@ -797,17 +783,17 @@ const CLIENT_JS = Buffer.from(`
     window.open('https://web.whatsapp.com/', '_blank');
   }
 
-  function printTimetable(className, rows) {
+  function printCustomReport(title, subtitle, headers, rowsHtml) {
     const today = formatDateDDMMYYYY();
-    const w = window.open('', '_blank', 'width=850,height=900');
-    const trs = rows.map(r => '<tr><td style="padding:9px;border:1px solid #cbd5e1">' + r.day_name + '</td><td style="padding:9px;border:1px solid #cbd5e1"><strong>' + r.period_no + '</strong></td><td style="padding:9px;border:1px solid #cbd5e1">' + r.time_slot + '</td><td style="padding:9px;border:1px solid #cbd5e1">' + r.subject_name + '</td><td style="padding:9px;border:1px solid #cbd5e1">' + r.teacher_name + '</td></tr>').join('');
-    w.document.write('<!DOCTYPE html><html><head><title>Class Timetable</title><style>@page{size:A4;margin:16mm}body{font-family:system-ui,sans-serif;color:#0f172a}</style></head><body>' +
+    const w = window.open('', '_blank', 'width=900,height=950');
+    const ths = headers.map(h => '<th style="padding:9px;border:1px solid #cbd5e1;text-align:left">' + h + '</th>').join('');
+    w.document.write('<!DOCTYPE html><html><head><title>' + title + '</title><style>@page{size:A4;margin:15mm}body{font-family:system-ui,sans-serif;color:#0f172a}</style></head><body>' +
       '<div style="border-bottom:3px solid #1e3a8a;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">' +
       '<div><h2 style="margin:0;color:#1e3a8a">' + schoolBranding.school_name + '</h2><p style="margin:2px 0 0;font-size:12.5px;color:#475569">' + schoolBranding.school_address + ' | ' + schoolBranding.school_phone + '</p></div>' +
       '<div style="font-size:12px;text-align:right"><strong>Printed:</strong> ' + today + '</div></div>' +
-      '<h3 style="background:#1e3a8a;color:#fff;padding:7px 14px;border-radius:6px;display:inline-block">WEEKLY CLASS TIMETABLE — ' + className + '</h3>' +
-      '<table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:13px"><thead><tr style="background:#f1f5f9"><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Day</th><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Period</th><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Time</th><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Subject</th><th style="padding:9px;border:1px solid #cbd5e1;text-align:left">Teacher</th></tr></thead><tbody>' + trs + '</tbody></table>' +
-      '<div style="margin-top:50px;display:flex;justify-content:space-between;font-size:12.5px"><span>Academic Coordinator: ______________</span><span>Principal Signature: ______________</span></div>' +
+      '<h3 style="background:#1e3a8a;color:#fff;padding:7px 14px;border-radius:6px;display:inline-block">' + title + ' — ' + subtitle + '</h3>' +
+      '<table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px"><thead><tr style="background:#f1f5f9">' + ths + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+      '<div style="margin-top:50px;display:flex;justify-content:space-between;font-size:12.5px"><span>Academic / Admin Officer: ______________</span><span>Principal Signature: ______________</span></div>' +
       '</body></html>');
     w.document.close();
     w.focus();
@@ -869,6 +855,7 @@ const CLIENT_JS = Buffer.from(`
           '<input name="guardian_name" placeholder="Father / Guardian Name" required />' +
           '<input name="phone" placeholder="WhatsApp / Phone" required />' +
           '<select name="gender"><option>Male</option><option>Female</option></select>' +
+          '<input name="dob" type="date" title="Date of Birth" />' +
           '<input type="hidden" name="status" value="ACTIVE" />' +
           '<button class="btn" type="submit">Admit Student</button>' +
         '</form>' +
@@ -879,8 +866,9 @@ const CLIENT_JS = Buffer.from(`
           '<select id="classFilterSelect"><option value="ALL">All Classes (' + allStudents.length + ')</option>' + classOptions + '</select></div>' +
         '</div>' +
 
-        '<table><thead><tr><th>Adm No</th><th>Name</th><th>Class &amp; Section</th><th>Guardian</th><th>Phone</th><th>Status</th><th>Action</th></tr></thead>' +
+        '<table><thead><tr><th>Adm No</th><th>Name</th><th>Class &amp; Section</th><th>Guardian</th><th>Phone</th><th>Age / DOB</th><th>Status</th><th>Action</th></tr></thead>' +
         '<tbody>' + lastRows.map((r, idx) => '<tr><td><strong>' + r.admission_no + '</strong></td><td>' + r.full_name + '</td><td>' + r.class_name + '</td><td>' + r.guardian_name + '</td><td>' + r.phone + '</td>' +
+        '<td>' + (r.dob ? formatDateDDMMYYYY(r.dob) + '<br><small style="color:#2563eb;font-weight:600">' + calculateAgeText(r.dob) + '</small>' : '-') + '</td>' +
         '<td><select class="st-status" data-id="' + r.id + '" style="padding:4px 6px;font-size:12px">' +
           '<option value="ACTIVE"' + ((r.status || 'ACTIVE') === 'ACTIVE' ? ' selected' : '') + '>ACTIVE</option>' +
           '<option value="TRANSFERRED"' + (r.status === 'TRANSFERRED' ? ' selected' : '') + '>TRANSFERRED</option>' +
@@ -1097,7 +1085,7 @@ const CLIENT_JS = Buffer.from(`
         const defaultTeacher = findTeacherForClass(hwCardClass);
         tabBodyHtml = '<div class="panel">' +
           '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
-            '<div><strong>1. WhatsApp Class Group Daily Diary JPG (Screenshot Template):</strong> Select Class, Date, Teacher &amp; Header Theme.</div>' +
+            '<div><strong>1. WhatsApp Class Group Daily Diary JPG:</strong> Select Class, Date, Teacher &amp; Header Theme.</div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
               '<select id="hwCardClassSel">' + classOptions + '</select>' +
               '<input type="date" id="hwCardDateSel" value="' + hwCardDate + '" />' +
@@ -1214,10 +1202,12 @@ const CLIENT_JS = Buffer.from(`
       }
       const printTtBtn = document.getElementById('printTtBtn');
       if (printTtBtn) {
-        printTtBtn.onclick = () => printTimetable(ttFilterClass === 'ALL' ? 'ALL CLASSES' : ttFilterClass, lastRows);
+        printTtBtn.onclick = () => {
+          const trs = lastRows.map(r => '<tr><td style="padding:9px;border:1px solid #cbd5e1">' + r.day_name + '</td><td style="padding:9px;border:1px solid #cbd5e1"><strong>' + r.period_no + '</strong></td><td style="padding:9px;border:1px solid #cbd5e1">' + r.time_slot + '</td><td style="padding:9px;border:1px solid #cbd5e1">' + r.subject_name + '</td><td style="padding:9px;border:1px solid #cbd5e1">' + r.teacher_name + '</td></tr>').join('');
+          printCustomReport('WEEKLY CLASS TIMETABLE', ttFilterClass === 'ALL' ? 'ALL CLASSES' : ttFilterClass, ['Day', 'Period', 'Time', 'Subject', 'Teacher'], trs);
+        };
       }
 
-      // Homework Diary JPG Card Controls
       const hwClsSel = document.getElementById('hwCardClassSel');
       if (hwClsSel) {
         hwClsSel.value = hwCardClass;
@@ -1228,9 +1218,7 @@ const CLIENT_JS = Buffer.from(`
         };
       }
       const hwDtSel = document.getElementById('hwCardDateSel');
-      if (hwDtSel) {
-        hwDtSel.onchange = () => { hwCardDate = hwDtSel.value; };
-      }
+      if (hwDtSel) hwDtSel.onchange = () => { hwCardDate = hwDtSel.value; };
       const hwThSel = document.getElementById('hwThemeSel');
       if (hwThSel) {
         hwThSel.value = hwThemeChoice;
@@ -1252,15 +1240,8 @@ const CLIENT_JS = Buffer.from(`
         const matched = hwRows.filter(r => r.class_name === selClass && r.hw_date === selDate)
           .map(r => ({ subject: r.subject_name, homework: r.homework_text, detail: r.detail_text || '-' }));
         return {
-          mode: 'DIARY',
-          className: selClass,
-          teacherName: tName,
-          dateOrTerm: selDate,
-          isDate: true,
-          items: matched,
-          quoteText: DAILY_QUOTES[hwQuoteIndex],
-          reminderText: remText,
-          themeChoice: thChoice
+          mode: 'DIARY', className: selClass, teacherName: tName, dateOrTerm: selDate, isDate: true,
+          items: matched, quoteText: DAILY_QUOTES[hwQuoteIndex], reminderText: remText, themeChoice: thChoice
         };
       };
       const dlHwJpgBtn = document.getElementById('dlHwJpgBtn');
@@ -1268,7 +1249,6 @@ const CLIENT_JS = Buffer.from(`
       const shareHwWaBtn = document.getElementById('shareHwWaBtn');
       if (shareHwWaBtn) shareHwWaBtn.onclick = () => exportOrShareCard(getHwOpts(), true);
 
-      // Syllabus JPG Card Controls
       const sylClsSel = document.getElementById('sylCardClassSel');
       if (sylClsSel) {
         sylClsSel.value = sylCardClass;
@@ -1286,13 +1266,8 @@ const CLIENT_JS = Buffer.from(`
         const matched = sylRows.filter(r => r.class_name === selClass && r.term_name === selTerm)
           .map(r => ({ subject: r.subject_name, homework: r.topics, detail: r.status }));
         return {
-          mode: 'SYLLABUS',
-          className: selClass,
-          teacherName: findTeacherForClass(selClass),
-          dateOrTerm: selTerm,
-          isDate: false,
-          items: matched,
-          themeChoice: thChoice
+          mode: 'SYLLABUS', className: selClass, teacherName: findTeacherForClass(selClass),
+          dateOrTerm: selTerm, isDate: false, items: matched, themeChoice: thChoice
         };
       };
       const dlSylJpgBtn = document.getElementById('dlSylJpgBtn');
@@ -1302,89 +1277,321 @@ const CLIENT_JS = Buffer.from(`
 
       bindEvents('classes', 'academics');
     } else if (key === 'attendance') {
-      const [allStudents, dbClasses, allAttendance] = await Promise.all([
+      const [allStudents, dbClasses, allAttendance, allStaff, allLeaves] = await Promise.all([
         (await fetch('/?api=data&table=students')).json(),
         (await fetch('/?api=data&table=classes')).json(),
-        (await fetch('/?api=data&table=attendance')).json()
+        (await fetch('/?api=data&table=attendance')).json(),
+        (await fetch('/?api=data&table=staff')).json(),
+        (await fetch('/?api=data&table=leave_requests')).json()
       ]);
+
       const classList = dbClasses && dbClasses.length ? dbClasses : PRESET_CLASSES;
       if (!attSelectedClass && classList.length) {
         attSelectedClass = classList[0].class_name + ' - ' + classList[0].section_name;
       }
       const classOptions = buildClassOptions(dbClasses);
-      const classStudents = allStudents.filter(s => s.class_name === attSelectedClass && (s.status || 'ACTIVE') === 'ACTIVE');
-      const existingDayMap = {};
-      allAttendance.filter(a => a.person_type === 'Student' && a.class_name === attSelectedClass && a.att_date === attSelectedDate)
-        .forEach(a => { existingDayMap[a.person_name] = a.status; });
+      const staffOptions = allStaff.length
+        ? allStaff.map(s => '<option value="' + s.full_name + '">' + s.full_name + ' (' + s.designation + ')</option>').join('')
+        : '<option value="Ms. Uzma Amin">Ms. Uzma Amin</option><option value="Mr. Muhammad Amin">Mr. Muhammad Amin</option>';
 
-      const absentRecords = allAttendance.filter(a =>
-        a.person_type === 'Student' &&
-        (a.status === 'ABSENT' || a.status === 'LEAVE' || a.status === 'LATE') &&
-        (!absentFilterDate || a.att_date === absentFilterDate)
-      );
+      const attTabs = [
+        { id: 'student_att', label: '1. Section-Wise Student Attendance' },
+        { id: 'absent_tracker', label: '2. Daily & Weekly / 4-Day Absent Tracker' },
+        { id: 'staff_att', label: '3. Teacher & Staff Attendance' },
+        { id: 'student_leave', label: '4. Student Leave Requests' },
+        { id: 'staff_leave', label: '5. Staff Leave Requests' },
+        { id: 'daily_summary', label: '6. Daily Class/Section Summary Report' },
+        { id: 'age_list', label: '7. Age-Wise Student List' },
+        { id: 'strength_report', label: '8. Student Strength Report' }
+      ];
 
-      ws.innerHTML = '<div class="panel">' +
-        '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
-          '<div><strong>1. Class-Wise Bulk Attendance Sheet:</strong> Select class &amp; date to mark whole class at once.</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-            '<select id="attClassSel">' + classOptions + '</select>' +
-            '<input type="date" id="attDateSel" value="' + attSelectedDate + '" />' +
-            '<button type="button" class="btn-outline" id="markAllPresentBtn">Mark All Present</button>' +
-          '</div>' +
-        '</div>' +
-        (classStudents.length
-          ? '<table><thead><tr><th>Adm No</th><th>Student Name</th><th>Guardian</th><th>Phone</th><th>Attendance Status</th></tr></thead>' +
-            '<tbody>' + classStudents.map((st, idx) => {
-              const savedSt = existingDayMap[st.full_name] || 'PRESENT';
-              return '<tr class="att-row" data-adm="' + (st.admission_no || '') + '" data-name="' + st.full_name + '" data-phone="' + (st.phone || '') + '">' +
-                '<td><strong>' + (st.admission_no || '-') + '</strong></td>' +
-                '<td>' + st.full_name + '</td>' +
-                '<td>' + (st.guardian_name || '-') + '</td>' +
-                '<td>' + (st.phone || '-') + '</td>' +
-                '<td>' +
-                  '<label style="margin-right:10px;color:#166534;font-weight:600"><input type="radio" name="att_' + idx + '" value="PRESENT"' + (savedSt === 'PRESENT' ? ' checked' : '') + ' /> Present</label>' +
-                  '<label style="margin-right:10px;color:#dc2626;font-weight:600"><input type="radio" name="att_' + idx + '" value="ABSENT"' + (savedSt === 'ABSENT' ? ' checked' : '') + ' /> Absent</label>' +
-                  '<label style="margin-right:10px;color:#d97706;font-weight:600"><input type="radio" name="att_' + idx + '" value="LEAVE"' + (savedSt === 'LEAVE' ? ' checked' : '') + ' /> Leave</label>' +
-                  '<label style="color:#475569;font-weight:600"><input type="radio" name="att_' + idx + '" value="LATE"' + (savedSt === 'LATE' ? ' checked' : '') + ' /> Late</label>' +
-                '</td></tr>';
-            }).join('') + '</tbody></table>' +
-            '<div style="margin-top:14px;text-align:right"><button type="button" class="btn" style="background:#059669;padding:11px 22px" id="saveBulkAttBtn">Save Class Attendance (' + classStudents.length + ' Students)</button></div>'
-          : '<p style="color:#64748b;padding:12px;background:#f8fafc;border-radius:8px">No active students found in <strong>' + attSelectedClass + '</strong>. Please admit students in Module 02 or select another class.</p>'
-        ) +
-      '</div>' +
-
-      '<div class="panel">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">' +
-          '<h3 style="margin:0;color:#dc2626">2. Daily Student Absent &amp; Leave History (' + absentRecords.length + ')</h3>' +
-          '<div style="display:flex;gap:8px;align-items:center">' +
-            '<label style="font-size:12.5px;font-weight:600">Filter Date:</label>' +
-            '<input type="date" id="absentDateFilter" value="' + absentFilterDate + '" />' +
-            '<button type="button" class="btn-outline" id="clearAbsentFilterBtn">Show All Dates</button>' +
-          '</div>' +
-        '</div>' +
-        '<table><thead><tr><th>Date</th><th>Adm No</th><th>Student Name</th><th>Class &amp; Section</th><th>Status</th><th>Parent WhatsApp</th><th>Action</th></tr></thead>' +
-        '<tbody>' + (absentRecords.length
-          ? absentRecords.map(r => '<tr><td><strong>' + formatDateDDMMYYYY(r.att_date) + '</strong></td>' +
-              '<td>' + (r.admission_no || '-') + '</td>' +
-              '<td>' + r.person_name + '</td>' +
-              '<td>' + (r.class_name || '-') + '</td>' +
-              '<td><span style="background:#fee2e2;color:#991b1b;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700">' + r.status + '</span></td>' +
-              '<td>' + (r.guardian_phone ? '<button type="button" class="btn-print wa-alert-btn" data-phone="' + r.guardian_phone + '" data-name="' + r.person_name + '" data-cls="' + (r.class_name || '') + '" data-dt="' + r.att_date + '" data-st="' + r.status + '">WhatsApp Alert</button>' : '-') + '</td>' +
-              '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('')
-          : '<tr><td colspan="7" style="text-align:center;color:#64748b">No absent records found for selected filter.</td></tr>'
-        ) + '</tbody></table>' +
-      '</div>' +
-
-      '<div class="panel"><h3>3. Teacher / Staff Individual Attendance</h3>' +
-        '<form class="grid-form" id="modForm">' +
-          '<select name="person_type"><option>Teacher</option><option>Staff</option></select>' +
-          '<input name="person_name" placeholder="Teacher / Staff Full Name" required />' +
-          '<input name="att_date" type="date" value="' + attSelectedDate + '" required />' +
-          '<select name="status"><option>PRESENT</option><option>ABSENT</option><option>LATE</option><option>LEAVE</option></select>' +
-          '<input type="hidden" name="class_name" value="Staff" />' +
-          '<button class="btn" type="submit">Save Staff Attendance</button>' +
-        '</form>' +
+      const attTabBar = '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px">' +
+        attTabs.map(t => '<button type="button" class="att-tab-btn" data-tab="' + t.id + '" style="padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;font-weight:600;font-size:12px;background:' + (attTab === t.id ? '#1e3a8a' : '#fff') + ';color:' + (attTab === t.id ? '#fff' : '#1e293b') + '">' + t.label + '</button>').join('') +
       '</div>';
+
+      let attBody = '';
+
+      if (attTab === 'student_att') {
+        const classStudents = allStudents.filter(s => s.class_name === attSelectedClass && (s.status || 'ACTIVE') === 'ACTIVE');
+        const existingDayMap = {};
+        allAttendance.filter(a => a.person_type === 'Student' && a.class_name === attSelectedClass && a.att_date === attSelectedDate)
+          .forEach(a => { existingDayMap[a.person_name] = a.status; });
+
+        attBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
+            '<div><strong>Class &amp; Section-Wise Student Attendance:</strong> Select Class &amp; Section + Date to mark attendance.</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+              '<select id="attClassSel">' + classOptions + '</select>' +
+              '<input type="date" id="attDateSel" value="' + attSelectedDate + '" />' +
+              '<button type="button" class="btn-outline" id="markAllPresentBtn">Mark All Present</button>' +
+            '</div>' +
+          '</div>' +
+          (classStudents.length
+            ? '<table><thead><tr><th>Adm No</th><th>Student Name</th><th>Guardian</th><th>Phone</th><th>Attendance Status</th></tr></thead>' +
+              '<tbody>' + classStudents.map((st, idx) => {
+                const savedSt = existingDayMap[st.full_name] || 'PRESENT';
+                return '<tr class="att-row" data-adm="' + (st.admission_no || '') + '" data-name="' + st.full_name + '" data-phone="' + (st.phone || '') + '">' +
+                  '<td><strong>' + (st.admission_no || '-') + '</strong></td>' +
+                  '<td>' + st.full_name + '</td>' +
+                  '<td>' + (st.guardian_name || '-') + '</td>' +
+                  '<td>' + (st.phone || '-') + '</td>' +
+                  '<td>' +
+                    '<label style="margin-right:10px;color:#166534;font-weight:600"><input type="radio" name="att_' + idx + '" value="PRESENT"' + (savedSt === 'PRESENT' ? ' checked' : '') + ' /> Present</label>' +
+                    '<label style="margin-right:10px;color:#dc2626;font-weight:600"><input type="radio" name="att_' + idx + '" value="ABSENT"' + (savedSt === 'ABSENT' ? ' checked' : '') + ' /> Absent</label>' +
+                    '<label style="margin-right:10px;color:#d97706;font-weight:600"><input type="radio" name="att_' + idx + '" value="LEAVE"' + (savedSt === 'LEAVE' ? ' checked' : '') + ' /> Leave</label>' +
+                    '<label style="color:#475569;font-weight:600"><input type="radio" name="att_' + idx + '" value="LATE"' + (savedSt === 'LATE' ? ' checked' : '') + ' /> Late</label>' +
+                  '</td></tr>';
+              }).join('') + '</tbody></table>' +
+              '<div style="margin-top:14px;text-align:right"><button type="button" class="btn" style="background:#059669;padding:11px 22px" id="saveBulkAttBtn">Save Class Attendance (' + classStudents.length + ' Students)</button></div>'
+            : '<p style="color:#64748b;padding:12px;background:#f8fafc;border-radius:8px">No active students found in <strong>' + attSelectedClass + '</strong>. Please admit students in Module 02 or select another section.</p>'
+          ) +
+        '</div>';
+      } else if (attTab === 'absent_tracker') {
+        // Daily Absent List for selected date
+        const dailyAbsents = allAttendance.filter(a => a.person_type === 'Student' && a.att_date === attSelectedDate && (a.status === 'ABSENT' || a.status === 'LEAVE'));
+
+        // Weekly Compilation (Last 7 Days up to attSelectedDate) + Consecutive 4+ Days Check
+        const refDate = new Date(attSelectedDate);
+        const sevenDaysAgo = new Date(refDate);
+        sevenDaysAgo.setDate(refDate.getDate() - 6);
+        const minStr = sevenDaysAgo.toISOString().split('T')[0];
+
+        const weeklyAbsRecords = allAttendance.filter(a =>
+          a.person_type === 'Student' &&
+          (a.status === 'ABSENT' || a.status === 'LEAVE') &&
+          a.att_date >= minStr && a.att_date <= attSelectedDate
+        );
+
+        const byStudent = {};
+        weeklyAbsRecords.forEach(r => {
+          const key = (r.admission_no || '') + '|' + r.person_name + '|' + (r.class_name || '');
+          if (!byStudent[key]) {
+            byStudent[key] = {
+              admission_no: r.admission_no || '-',
+              name: r.person_name,
+              class_name: r.class_name || '-',
+              phone: r.guardian_phone || '',
+              dates: new Set()
+            };
+          }
+          byStudent[key].dates.add(r.att_date);
+        });
+
+        const weeklyCompiled = Object.values(byStudent).map(st => {
+          const sortedDates = Array.from(st.dates).sort();
+          // Calculate max consecutive days absent
+          let maxConsec = 1, curConsec = 1;
+          for (let i = 1; i < sortedDates.length; i++) {
+            const d1 = new Date(sortedDates[i - 1]);
+            const d2 = new Date(sortedDates[i]);
+            const diffDays = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+            if (diffDays === 1) { curConsec++; maxConsec = Math.max(maxConsec, curConsec); }
+            else { curConsec = 1; }
+          }
+          return {
+            ...st,
+            totalAbsent: sortedDates.length,
+            maxConsec,
+            isFourPlus: sortedDates.length >= 4 || maxConsec >= 4,
+            dateListFormatted: sortedDates.map(d => formatDateDDMMYYYY(d)).join(', ')
+          };
+        }).sort((a, b) => b.totalAbsent - a.totalAbsent);
+
+        attBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#fef2f2;border-color:#fecaca">' +
+            '<div><strong>1. Daily Absent Student List (' + formatDateDDMMYYYY(attSelectedDate) + '):</strong></div>' +
+            '<div style="display:flex;gap:8px;align-items:center">' +
+              '<label style="font-weight:600;font-size:12.5px">Select Date:</label>' +
+              '<input type="date" id="absTrackerDateSel" value="' + attSelectedDate + '" />' +
+            '</div>' +
+          '</div>' +
+          '<table><thead><tr><th>Adm No</th><th>Student Name</th><th>Class &amp; Section</th><th>Status</th><th>Parent WhatsApp</th></tr></thead>' +
+          '<tbody>' + (dailyAbsents.length
+            ? dailyAbsents.map(r => {
+                const msg = 'Assalam-o-Alaikum! Dear Parent, your child ' + r.person_name + ' (' + r.class_name + ') is marked ' + r.status + ' today (' + formatDateDDMMYYYY(r.att_date) + ') at ' + schoolBranding.school_name + '.';
+                return '<tr><td><strong>' + (r.admission_no || '-') + '</strong></td><td>' + r.person_name + '</td><td>' + r.class_name + '</td>' +
+                  '<td><span style="background:#fee2e2;color:#991b1b;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700">' + r.status + '</span></td>' +
+                  '<td>' + (r.guardian_phone ? '<button type="button" class="btn-print wa-custom-btn" data-phone="' + r.guardian_phone + '" data-msg="' + encodeURIComponent(msg) + '">Send WhatsApp Alert</button>' : '-') + '</td></tr>';
+              }).join('')
+            : '<tr><td colspan="5" style="text-align:center;color:#64748b">No absent students on ' + formatDateDDMMYYYY(attSelectedDate) + '.</td></tr>'
+          ) + '</tbody></table>' +
+        '</div>' +
+
+        '<div class="panel">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">' +
+            '<div><h3 style="margin:0;color:#991b1b">2. Weekly Absent Compilation &amp; 4+ Days Consecutive Absent Alert</h3>' +
+            '<small style="color:#475569">Period: ' + formatDateDDMMYYYY(minStr) + ' to ' + formatDateDDMMYYYY(attSelectedDate) + ' (Students absent 4+ days are highlighted in Red)</small></div>' +
+            '<button type="button" class="btn-print" id="printWeeklyAbsBtn">Print Weekly Absent Report</button>' +
+          '</div>' +
+          '<table><thead><tr><th>Adm No</th><th>Student Name</th><th>Class &amp; Section</th><th>Total Absent (Weekly)</th><th>Absent Dates</th><th>Alert Status</th><th>WhatsApp Parent Notice</th></tr></thead>' +
+          '<tbody>' + (weeklyCompiled.length
+            ? weeklyCompiled.map(st => {
+                const waMsg = st.isFourPlus
+                  ? 'URGENT ATTENDANCE NOTICE — ' + schoolBranding.school_name + ': Dear Parent, your child ' + st.name + ' (' + st.class_name + ') has been ABSENT for ' + st.totalAbsent + ' days (' + st.dateListFormatted + '). Please contact the Principal / School Office immediately.'
+                  : 'Attendance Reminder — ' + schoolBranding.school_name + ': Dear Parent, your child ' + st.name + ' (' + st.class_name + ') was absent for ' + st.totalAbsent + ' day(s) this week (' + st.dateListFormatted + ').';
+                return '<tr style="background:' + (st.isFourPlus ? '#fef2f2' : '#fff') + '">' +
+                  '<td><strong>' + st.admission_no + '</strong></td>' +
+                  '<td><strong>' + st.name + '</strong></td>' +
+                  '<td>' + st.class_name + '</td>' +
+                  '<td><strong style="font-size:15px;color:' + (st.isFourPlus ? '#dc2626' : '#0f172a') + '">' + st.totalAbsent + ' Days</strong></td>' +
+                  '<td style="font-size:12px">' + st.dateListFormatted + '</td>' +
+                  '<td>' + (st.isFourPlus
+                    ? '<span style="background:#dc2626;color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700">4+ DAYS ABSENT ALERT</span>'
+                    : '<span class="pill">Regular Follow-up</span>') + '</td>' +
+                  '<td>' + (st.phone ? '<button type="button" class="btn-print wa-custom-btn" style="background:' + (st.isFourPlus ? '#dc2626' : '#059669') + '" data-phone="' + st.phone + '" data-msg="' + encodeURIComponent(waMsg) + '">Share on WhatsApp</button>' : 'No Phone') + '</td>' +
+                '</tr>';
+              }).join('')
+            : '<tr><td colspan="7" style="text-align:center;color:#64748b">No absent records in the last 7 days.</td></tr>'
+          ) + '</tbody></table>' +
+        '</div>';
+      } else if (attTab === 'staff_att') {
+        const staffAttRows = allAttendance.filter(a => a.person_type === 'Teacher' || a.person_type === 'Staff');
+        attBody = '<div class="panel"><h3>Teacher &amp; Staff Daily Attendance</h3>' +
+          '<form class="grid-form att-simple-form" data-table="attendance">' +
+            '<select name="person_type"><option>Teacher</option><option>Staff</option></select>' +
+            '<select name="person_name" required>' + staffOptions + '</select>' +
+            '<input name="att_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<select name="status"><option>PRESENT</option><option>ABSENT</option><option>LATE</option><option>LEAVE</option></select>' +
+            '<input type="hidden" name="class_name" value="Staff" />' +
+            '<button class="btn" type="submit">Mark Staff Attendance</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Date</th><th>Role</th><th>Name</th><th>Status</th><th>Action</th></tr></thead>' +
+          '<tbody>' + staffAttRows.map(r => '<tr><td>' + formatDateDDMMYYYY(r.att_date) + '</td><td>' + r.person_type + '</td><td><strong>' + r.person_name + '</strong></td>' +
+          '<td><span class="pill">' + r.status + '</span></td>' +
+          '<td><button class="btn-del" data-table="attendance" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (attTab === 'student_leave') {
+        const stLeaves = allLeaves.filter(l => l.applicant_type === 'Student');
+        attBody = '<div class="panel"><h3>Student Leave Requests</h3>' +
+          '<form class="grid-form att-simple-form" data-table="leave_requests">' +
+            '<input type="hidden" name="applicant_type" value="Student" />' +
+            '<input name="applicant_name" placeholder="Student Full Name" required />' +
+            '<select name="class_or_dept" required>' + classOptions + '</select>' +
+            '<input name="from_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<input name="to_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<input name="reason" placeholder="Leave Reason (Sick / Urgent Work)" required />' +
+            '<input type="hidden" name="status" value="PENDING" />' +
+            '<button class="btn" type="submit">Submit Leave Request</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Student</th><th>Class</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>' +
+          '<tbody>' + stLeaves.map(r => '<tr><td><strong>' + r.applicant_name + '</strong></td><td>' + r.class_or_dept + '</td><td>' + formatDateDDMMYYYY(r.from_date) + '</td><td>' + formatDateDDMMYYYY(r.to_date) + '</td><td>' + r.reason + '</td>' +
+          '<td><strong>' + r.status + '</strong></td>' +
+          '<td><button type="button" class="btn-print lv-act-btn" data-id="' + r.id + '" data-st="APPROVED">Approve</button>' +
+          '<button type="button" class="btn-del lv-act-btn" data-id="' + r.id + '" data-st="REJECTED">Reject</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (attTab === 'staff_leave') {
+        const sfLeaves = allLeaves.filter(l => l.applicant_type === 'Staff');
+        attBody = '<div class="panel"><h3>Teacher &amp; Staff Leave Requests</h3>' +
+          '<form class="grid-form att-simple-form" data-table="leave_requests">' +
+            '<input type="hidden" name="applicant_type" value="Staff" />' +
+            '<select name="applicant_name" required>' + staffOptions + '</select>' +
+            '<select name="class_or_dept"><option>Casual Leave</option><option>Sick Leave</option><option>Short Leave</option><option>Annual Leave</option></select>' +
+            '<input name="from_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<input name="to_date" type="date" value="' + attSelectedDate + '" required />' +
+            '<input name="reason" placeholder="Leave Reason" required />' +
+            '<input type="hidden" name="status" value="PENDING" />' +
+            '<button class="btn" type="submit">Submit Staff Leave</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Staff Name</th><th>Leave Type</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>' +
+          '<tbody>' + sfLeaves.map(r => '<tr><td><strong>' + r.applicant_name + '</strong></td><td>' + r.class_or_dept + '</td><td>' + formatDateDDMMYYYY(r.from_date) + '</td><td>' + formatDateDDMMYYYY(r.to_date) + '</td><td>' + r.reason + '</td>' +
+          '<td><strong>' + r.status + '</strong></td>' +
+          '<td><button type="button" class="btn-print lv-act-btn" data-id="' + r.id + '" data-st="APPROVED">Approve</button>' +
+          '<button type="button" class="btn-del lv-act-btn" data-id="' + r.id + '" data-st="REJECTED">Reject</button></td></tr>').join('') + '</tbody></table></div>';
+      } else if (attTab === 'daily_summary') {
+        const activeStudents = allStudents.filter(s => (s.status || 'ACTIVE') === 'ACTIVE');
+        const dayRecords = allAttendance.filter(a => a.person_type === 'Student' && a.att_date === reportDate);
+
+        // Build unique class+section list from classes + students
+        const sectionSet = new Set(classList.map(c => c.class_name + ' - ' + c.section_name));
+        activeStudents.forEach(s => { if (s.class_name) sectionSet.add(s.class_name); });
+
+        let grandTotal = 0, grandPresent = 0, grandAbsent = 0, grandLeave = 0;
+        const summaryRows = Array.from(sectionSet).map(secName => {
+          const secStudents = activeStudents.filter(s => s.class_name === secName);
+          const secAtt = dayRecords.filter(a => a.class_name === secName);
+          const totalSt = secStudents.length;
+          const presentCount = secAtt.filter(a => a.status === 'PRESENT' || a.status === 'LATE').length;
+          const absentCount = secAtt.filter(a => a.status === 'ABSENT').length;
+          const leaveCount = secAtt.filter(a => a.status === 'LEAVE').length;
+          const pct = totalSt > 0 ? ((presentCount / totalSt) * 100).toFixed(1) + '%' : '0.0%';
+
+          grandTotal += totalSt;
+          grandPresent += presentCount;
+          grandAbsent += absentCount;
+          grandLeave += leaveCount;
+
+          return { secName, totalSt, presentCount, absentCount, leaveCount, pct };
+        }).filter(r => r.totalSt > 0 || r.presentCount > 0 || r.absentCount > 0);
+
+        const grandPct = grandTotal > 0 ? ((grandPresent / grandTotal) * 100).toFixed(1) + '%' : '0.0%';
+
+        attBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
+            '<div><strong>Daily Class &amp; Section-Wise Attendance Report:</strong> Total Students, Present, Absent &amp; Present Percentage.</div>' +
+            '<div style="display:flex;gap:8px;align-items:center">' +
+              '<label style="font-weight:600;font-size:12.5px">Report Date:</label>' +
+              '<input type="date" id="repDateSel" value="' + reportDate + '" />' +
+              '<button type="button" class="btn-print" id="printDailySumBtn">Print A4 Summary Report</button>' +
+            '</div>' +
+          '</div>' +
+          '<table id="dailySumTable"><thead><tr><th>Class &amp; Section</th><th>Total Students</th><th>Total Present</th><th>Total Absent</th><th>On Leave</th><th>Present Percentage (%)</th></tr></thead>' +
+          '<tbody>' + (summaryRows.length
+            ? summaryRows.map(r => '<tr><td><strong>' + r.secName + '</strong></td><td>' + r.totalSt + '</td><td style="color:#166534;font-weight:700">' + r.presentCount + '</td><td style="color:#dc2626;font-weight:700">' + r.absentCount + '</td><td>' + r.leaveCount + '</td><td><strong>' + r.pct + '</strong></td></tr>').join('') +
+              '<tr style="background:#f1f5f9;font-weight:800"><td>GRAND TOTAL</td><td>' + grandTotal + '</td><td style="color:#166534">' + grandPresent + '</td><td style="color:#dc2626">' + grandAbsent + '</td><td>' + grandLeave + '</td><td>' + grandPct + '</td></tr>'
+            : '<tr><td colspan="6" style="text-align:center;color:#64748b">No students or attendance records found for ' + formatDateDDMMYYYY(reportDate) + '.</td></tr>'
+          ) + '</tbody></table>' +
+        '</div>';
+      } else if (attTab === 'age_list') {
+        const activeStudents = allStudents.filter(s => (s.status || 'ACTIVE') === 'ACTIVE');
+        const filteredAge = ageFilterClass === 'ALL' ? activeStudents : activeStudents.filter(s => s.class_name === ageFilterClass);
+
+        attBody = '<div class="panel">' +
+          '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
+            '<div><strong>Age-Wise Student List (' + filteredAge.length + ' Students):</strong> Automatic age calculation from Date of Birth.</div>' +
+            '<div style="display:flex;gap:8px;align-items:center">' +
+              '<select id="ageClassFilter"><option value="ALL">All Classes &amp; Sections</option>' + classOptions + '</select>' +
+              '<button type="button" class="btn-print" id="printAgeListBtn">Print A4 Age List</button>' +
+            '</div>' +
+          '</div>' +
+          '<table id="ageListTable"><thead><tr><th>Adm No</th><th>Student Name</th><th>Father Name</th><th>Class &amp; Section</th><th>Date of Birth</th><th>Exact Age</th></tr></thead>' +
+          '<tbody>' + filteredAge.map(s => '<tr><td><strong>' + (s.admission_no || '-') + '</strong></td><td>' + s.full_name + '</td><td>' + (s.guardian_name || '-') + '</td><td>' + s.class_name + '</td>' +
+          '<td>' + (s.dob ? formatDateDDMMYYYY(s.dob) : '<span style="color:#dc2626">Not Set</span>') + '</td>' +
+          '<td><strong>' + calculateAgeText(s.dob) + '</strong></td></tr>').join('') + '</tbody></table>' +
+        '</div>';
+      } else if (attTab === 'strength_report') {
+        const activeStudents = allStudents.filter(s => (s.status || 'ACTIVE') === 'ACTIVE');
+        const sectionSet = new Set(classList.map(c => c.class_name + ' - ' + c.section_name));
+        activeStudents.forEach(s => { if (s.class_name) sectionSet.add(s.class_name); });
+
+        let totalBoys = 0, totalGirls = 0, totalAll = 0;
+        const strengthRows = Array.from(sectionSet).map(secName => {
+          const list = activeStudents.filter(s => s.class_name === secName);
+          const boys = list.filter(s => String(s.gender || '').toLowerCase() === 'male').length;
+          const girls = list.filter(s => String(s.gender || '').toLowerCase() === 'female').length;
+          const tot = list.length;
+          totalBoys += boys;
+          totalGirls += girls;
+          totalAll += tot;
+          return { secName, boys, girls, tot };
+        }).filter(r => r.tot > 0);
+
+        attBody = '<div class="panel">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">' +
+            '<div><h3 style="margin:0">Class &amp; Section-Wise Student Strength Report</h3><small style="color:#475569">Total Active Enrollment: ' + totalAll + ' Students (Boys: ' + totalBoys + ' | Girls: ' + totalGirls + ')</small></div>' +
+            '<button type="button" class="btn-print" id="printStrengthBtn">Print A4 Strength Report</button>' +
+          '</div>' +
+          '<table id="strengthTable"><thead><tr><th>Class &amp; Section</th><th>Boys (Male)</th><th>Girls (Female)</th><th>Total Strength</th></tr></thead>' +
+          '<tbody>' + (strengthRows.length
+            ? strengthRows.map(r => '<tr><td><strong>' + r.secName + '</strong></td><td>' + r.boys + '</td><td>' + r.girls + '</td><td><strong>' + r.tot + '</strong></td></tr>').join('') +
+              '<tr style="background:#f1f5f9;font-weight:800"><td>TOTAL SCHOOL STRENGTH</td><td>' + totalBoys + '</td><td>' + totalGirls + '</td><td>' + totalAll + '</td></tr>'
+            : '<tr><td colspan="4" style="text-align:center;color:#64748b">No active students enrolled yet.</td></tr>'
+          ) + '</tbody></table>' +
+        '</div>';
+      }
+
+      ws.innerHTML = attTabBar + attBody;
+
+      document.querySelectorAll('.att-tab-btn').forEach(b => {
+        b.onclick = () => { attTab = b.dataset.tab; selectModule('attendance'); };
+      });
 
       const clsSel = document.getElementById('attClassSel');
       if (clsSel) {
@@ -1392,14 +1599,13 @@ const CLIENT_JS = Buffer.from(`
         clsSel.onchange = () => { attSelectedClass = clsSel.value; selectModule('attendance'); };
       }
       const dtSel = document.getElementById('attDateSel');
-      if (dtSel) {
-        dtSel.onchange = () => { attSelectedDate = dtSel.value; selectModule('attendance'); };
-      }
+      if (dtSel) dtSel.onchange = () => { attSelectedDate = dtSel.value; selectModule('attendance'); };
+      const absTrackDt = document.getElementById('absTrackerDateSel');
+      if (absTrackDt) absTrackDt.onchange = () => { attSelectedDate = absTrackDt.value; selectModule('attendance'); };
+
       const markAllBtn = document.getElementById('markAllPresentBtn');
       if (markAllBtn) {
-        markAllBtn.onclick = () => {
-          document.querySelectorAll('input[type="radio"][value="PRESENT"]').forEach(r => { r.checked = true; });
-        };
+        markAllBtn.onclick = () => document.querySelectorAll('input[type="radio"][value="PRESENT"]').forEach(r => { r.checked = true; });
       }
       const saveBulkBtn = document.getElementById('saveBulkAttBtn');
       if (saveBulkBtn) {
@@ -1428,17 +1634,66 @@ const CLIENT_JS = Buffer.from(`
           selectModule('attendance');
         };
       }
-      const absFilter = document.getElementById('absentDateFilter');
-      if (absFilter) {
-        absFilter.onchange = () => { absentFilterDate = absFilter.value; selectModule('attendance'); };
-      }
-      const clrBtn = document.getElementById('clearAbsentFilterBtn');
-      if (clrBtn) {
-        clrBtn.onclick = () => { absentFilterDate = ''; selectModule('attendance'); };
-      }
-      document.querySelectorAll('.wa-alert-btn').forEach(b => {
-        b.onclick = () => openWhatsAppAlert(b.dataset.phone, b.dataset.name, b.dataset.cls, b.dataset.dt, b.dataset.st);
+
+      document.querySelectorAll('.wa-custom-btn').forEach(b => {
+        b.onclick = () => openWhatsAppAlert(b.dataset.phone, decodeURIComponent(b.dataset.msg));
       });
+
+      document.querySelectorAll('.att-simple-form').forEach(sf => {
+        sf.onsubmit = async (e) => {
+          e.preventDefault();
+          const body = Object.fromEntries(new FormData(sf).entries());
+          await fetch('/?api=data&table=' + sf.dataset.table, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify(body)
+          });
+          selectModule('attendance');
+        };
+      });
+
+      document.querySelectorAll('.lv-act-btn').forEach(b => {
+        b.onclick = async () => {
+          await fetch('/?api=leave_status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ id: b.dataset.id, status: b.dataset.st })
+          });
+          selectModule('attendance');
+        };
+      });
+
+      const repDateEl = document.getElementById('repDateSel');
+      if (repDateEl) repDateEl.onchange = () => { reportDate = repDateEl.value; selectModule('attendance'); };
+
+      const printDailySumBtn = document.getElementById('printDailySumBtn');
+      if (printDailySumBtn) {
+        printDailySumBtn.onclick = () => {
+          const tbodyHtml = document.querySelector('#dailySumTable tbody').innerHTML;
+          printCustomReport('DAILY CLASS & SECTION ATTENDANCE REPORT', formatDateDDMMYYYY(reportDate), ['Class & Section', 'Total Students', 'Present', 'Absent', 'Leave', 'Present %'], tbodyHtml);
+        };
+      }
+
+      const ageClsEl = document.getElementById('ageClassFilter');
+      if (ageClsEl) {
+        ageClsEl.value = ageFilterClass;
+        ageClsEl.onchange = () => { ageFilterClass = ageClsEl.value; selectModule('attendance'); };
+      }
+      const printAgeListBtn = document.getElementById('printAgeListBtn');
+      if (printAgeListBtn) {
+        printAgeListBtn.onclick = () => {
+          const tbodyHtml = document.querySelector('#ageListTable tbody').innerHTML;
+          printCustomReport('AGE-WISE STUDENT LIST', ageFilterClass, ['Adm No', 'Student Name', 'Father Name', 'Class & Section', 'Date of Birth', 'Age'], tbodyHtml);
+        };
+      }
+
+      const printStrengthBtn = document.getElementById('printStrengthBtn');
+      if (printStrengthBtn) {
+        printStrengthBtn.onclick = () => {
+          const tbodyHtml = document.querySelector('#strengthTable tbody').innerHTML;
+          printCustomReport('STUDENT STRENGTH REPORT', 'SESSION 2026-2027', ['Class & Section', 'Boys (Male)', 'Girls (Female)', 'Total Strength'], tbodyHtml);
+        };
+      }
 
       bindEvents('attendance', 'attendance');
     } else if (key === 'examinations') {
