@@ -12,7 +12,7 @@ const SYSTEM_CATALOG = [
   { id: '01', key: 'dashboard', name: '01. Dashboard & Analytics', subModules: ['School Overview', 'Student Statistics', 'Attendance Overview', 'Academic Performance', 'Financial Overview', 'Staff Overview', 'Reports & Statistics'] },
   { id: '02', key: 'students', name: '02. Student & Admission Management', subModules: ['Admission & Registration', 'Bulk CSV Import', 'Class-Wise Filter', 'Bulk Class Promotion', 'Student ID Cards', 'Transfer & Alumni Status', 'Parent & Guardian Records'] },
   { id: '03', key: 'academics', name: '03. Academic Management', subModules: ['Classes & Sections', 'School Structure Preset', 'Subject & Teacher Allocation', 'Academic Years', 'Curriculum & Syllabus', 'Class Timetable', 'Lesson Planning'] },
-  { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Student Attendance', 'Teacher Attendance', 'Staff Attendance', 'Student Leave Requests', 'Staff Leave Requests', 'Attendance Reports'] },
+  { id: '04', key: 'attendance', name: '04. Attendance & Leave Management', subModules: ['Class-Wise Bulk Attendance', 'Daily Absent History', 'WhatsApp Absence Alerts', 'Teacher & Staff Attendance', 'Student Leave Requests', 'Attendance Reports'] },
   { id: '05', key: 'examinations', name: '05. Examination & Result Management', subModules: ['Exam Types & Terms', 'Exam Scheduling', 'Marks Entry', 'Assessment Management', 'Grading Criteria', 'Result Compilation', 'Class & Section Positions', 'Result Publication', 'A4 Report Cards'] },
   { id: '06', key: 'finance', name: '06. Fee & Financial Management', subModules: ['Fee Structure', 'Fee Allocation', 'A4 Fee Challans', 'Fee Collection', 'Payment Receipts', 'Outstanding Fees', 'Scholarships & Concessions', 'Accounts Management', 'Income & Expenses'] },
   { id: '07', key: 'hr', name: '07. HR, Staff & Payroll Management', subModules: ['Teacher Management', 'Staff Management', 'Bulk Staff CSV Import', 'Departments & Designations', 'Employee ID Cards', 'Salary Structure', 'Payroll Management', 'Staff Performance'] },
@@ -22,8 +22,12 @@ const SYSTEM_CATALOG = [
 ];
 
 const SCHOOL_CLASSES_PRESET = [
-  { class_name: 'Play Group', section_name: 'General', class_teacher: 'Assigned Teacher' },
-  { class_name: 'Nursery', section_name: 'General', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Play Group', section_name: 'Butterfly', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Play Group', section_name: 'Rainbow', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Play Group', section_name: 'Dolphin', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Nursery', section_name: 'Butterfly', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Nursery', section_name: 'Rainbow', class_teacher: 'Assigned Teacher' },
+  { class_name: 'Nursery', section_name: 'Dolphin', class_teacher: 'Assigned Teacher' },
   { class_name: 'Kindergarten', section_name: 'Butterfly', class_teacher: 'Assigned Teacher' },
   { class_name: 'Kindergarten', section_name: 'Rainbow', class_teacher: 'Assigned Teacher' },
   { class_name: 'Kindergarten', section_name: 'Dolphin', class_teacher: 'Assigned Teacher' },
@@ -156,6 +160,20 @@ app.use(async (req, res, next) => {
       return res.json({ ok: true, added: toAdd.length });
     }
 
+    if (apiAction === 'save_class_attendance' && req.method === 'POST') {
+      const { className, attDate, records } = req.body || {};
+      const existing = await dbGet('attendance');
+      const oldRecords = existing.filter(a => a.person_type === 'Student' && a.class_name === className && a.att_date === attDate);
+      for (const old of oldRecords) {
+        await dbDelete('attendance', old.id);
+      }
+      if (Array.isArray(records) && records.length) {
+        await dbInsert('attendance', records);
+      }
+      await audit(req.headers['x-user'], `Saved attendance for ${className} on ${attDate} (${records.length} students)`, 'attendance');
+      return res.json({ ok: true, count: records.length });
+    }
+
     if (apiAction === 'promote' && req.method === 'POST') {
       const { fromClass, toClass } = req.body || {};
       const students = await dbGet('students');
@@ -230,6 +248,9 @@ const CLIENT_JS = Buffer.from(`
   let currentRole = localStorage.getItem('tlz_role');
   let lastRows = [];
   let studentFilterClass = 'ALL';
+  let attSelectedClass = '';
+  let attSelectedDate = new Date().toISOString().split('T')[0];
+  let absentFilterDate = '';
   let schoolBranding = {
     school_name: 'THE LEARNING ZONE SYSTEM OF EDUCATION',
     school_address: 'Adda 143 Murad, Hasilpur',
@@ -318,7 +339,7 @@ const CLIENT_JS = Buffer.from(`
 
   function downloadSampleCSV(type) {
     const content = type === 'students'
-      ? 'admission_no,full_name,class_name,guardian_name,phone,gender,status\\nADM-101,Muhammad Bilal,Class 5 - Limelight,Tariq Mahmood,0300-1234567,Male,ACTIVE\\nADM-102,Ayesha Noor,Class 6 - Sapphire,Muhammad Ashraf,0301-7654321,Female,ACTIVE'
+      ? 'admission_no,full_name,class_name,guardian_name,phone,gender,status\\nADM-101,Muhammad Bilal,Play Group - Butterfly,Tariq Mahmood,0300-1234567,Male,ACTIVE\\nADM-102,Ayesha Noor,Nursery - Rainbow,Muhammad Ashraf,0301-7654321,Female,ACTIVE'
       : 'emp_code,full_name,designation,department,basic_salary\\nEMP-01,Ms. Uzma Amin,Principal & STEAM Lead,Administration,65000\\nEMP-02,Sir Kamran Ali,Senior Science Teacher,Academics,42000';
     const blob = new Blob([content], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -337,6 +358,13 @@ const CLIENT_JS = Buffer.from(`
       headers.forEach((h, i) => { obj[h] = cols[i] || ''; });
       return obj;
     });
+  }
+
+  function openWhatsAppAlert(phone, studentName, className, dateStr, status) {
+    let clean = String(phone || '').replace(/[^0-9]/g, '');
+    if (clean.startsWith('0')) clean = '92' + clean.slice(1);
+    const msg = 'Assalam-o-Alaikum! Dear Parent, your child ' + studentName + ' (' + className + ') is marked ' + status + ' today (' + formatDateDDMMYYYY(dateStr) + ') at ' + schoolBranding.school_name + '.';
+    window.open('https://wa.me/' + clean + '?text=' + encodeURIComponent(msg), '_blank');
   }
 
   async function selectModule(key, btn) {
@@ -463,12 +491,12 @@ const CLIENT_JS = Buffer.from(`
         : '<option value="Ms. Uzma Amin">Ms. Uzma Amin</option><option value="Mr. Muhammad Amin">Mr. Muhammad Amin</option>';
 
       ws.innerHTML = '<div class="panel">' +
-        '<div class="bulk-bar"><div><strong>The Learning Zone Structure:</strong> Load all 31 official Classes &amp; Sections (Play Group to Class 10th Bio/Comp) in one click.</div>' +
+        '<div class="bulk-bar"><div><strong>The Learning Zone Structure:</strong> Load all 35 official Classes &amp; Sections (Play Group, Nursery &amp; KG Butterfly/Rainbow/Dolphin up to Class 10th) in one click.</div>' +
         '<button type="button" class="btn" style="background:#059669" id="loadPresetBtn">Load All School Classes</button></div>' +
         '<h3>Classes &amp; Sections (' + classesRows.length + ')</h3>' +
         '<form class="grid-form" id="modForm">' +
-          '<input name="class_name" placeholder="Class (e.g. Class 9th)" required />' +
-          '<input name="section_name" placeholder="Section (e.g. Biology Group)" required />' +
+          '<input name="class_name" placeholder="Class (e.g. Play Group)" required />' +
+          '<input name="section_name" placeholder="Section (e.g. Butterfly)" required />' +
           '<input name="class_teacher" placeholder="Class Incharge / Teacher" required />' +
           '<button class="btn" type="submit">Add Class</button>' +
         '</form>' +
@@ -514,18 +542,144 @@ const CLIENT_JS = Buffer.from(`
 
       bindEvents('classes', 'academics');
     } else if (key === 'attendance') {
-      lastRows = await (await fetch('/?api=data&table=attendance')).json();
-      ws.innerHTML = '<div class="panel"><h3>Daily Attendance</h3>' +
+      const [allStudents, dbClasses, allAttendance] = await Promise.all([
+        (await fetch('/?api=data&table=students')).json(),
+        (await fetch('/?api=data&table=classes')).json(),
+        (await fetch('/?api=data&table=attendance')).json()
+      ]);
+      const classList = dbClasses && dbClasses.length ? dbClasses : PRESET_CLASSES;
+      if (!attSelectedClass && classList.length) {
+        attSelectedClass = classList[0].class_name + ' - ' + classList[0].section_name;
+      }
+      const classOptions = buildClassOptions(dbClasses);
+      const classStudents = allStudents.filter(s => s.class_name === attSelectedClass && (s.status || 'ACTIVE') === 'ACTIVE');
+      const existingDayMap = {};
+      allAttendance.filter(a => a.person_type === 'Student' && a.class_name === attSelectedClass && a.att_date === attSelectedDate)
+        .forEach(a => { existingDayMap[a.person_name] = a.status; });
+
+      const absentRecords = allAttendance.filter(a =>
+        a.person_type === 'Student' &&
+        (a.status === 'ABSENT' || a.status === 'LEAVE' || a.status === 'LATE') &&
+        (!absentFilterDate || a.att_date === absentFilterDate)
+      );
+
+      ws.innerHTML = '<div class="panel">' +
+        '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
+          '<div><strong>1. Class-Wise Bulk Attendance Sheet:</strong> Select class &amp; date to mark whole class at once.</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+            '<select id="attClassSel">' + classOptions + '</select>' +
+            '<input type="date" id="attDateSel" value="' + attSelectedDate + '" />' +
+            '<button type="button" class="btn-outline" id="markAllPresentBtn">Mark All Present</button>' +
+          '</div>' +
+        '</div>' +
+        (classStudents.length
+          ? '<table><thead><tr><th>Adm No</th><th>Student Name</th><th>Guardian</th><th>Phone</th><th>Attendance Status</th></tr></thead>' +
+            '<tbody>' + classStudents.map((st, idx) => {
+              const savedSt = existingDayMap[st.full_name] || 'PRESENT';
+              return '<tr class="att-row" data-adm="' + (st.admission_no || '') + '" data-name="' + st.full_name + '" data-phone="' + (st.phone || '') + '">' +
+                '<td><strong>' + (st.admission_no || '-') + '</strong></td>' +
+                '<td>' + st.full_name + '</td>' +
+                '<td>' + (st.guardian_name || '-') + '</td>' +
+                '<td>' + (st.phone || '-') + '</td>' +
+                '<td>' +
+                  '<label style="margin-right:10px;color:#166534;font-weight:600"><input type="radio" name="att_' + idx + '" value="PRESENT"' + (savedSt === 'PRESENT' ? ' checked' : '') + ' /> Present</label>' +
+                  '<label style="margin-right:10px;color:#dc2626;font-weight:600"><input type="radio" name="att_' + idx + '" value="ABSENT"' + (savedSt === 'ABSENT' ? ' checked' : '') + ' /> Absent</label>' +
+                  '<label style="margin-right:10px;color:#d97706;font-weight:600"><input type="radio" name="att_' + idx + '" value="LEAVE"' + (savedSt === 'LEAVE' ? ' checked' : '') + ' /> Leave</label>' +
+                  '<label style="color:#475569;font-weight:600"><input type="radio" name="att_' + idx + '" value="LATE"' + (savedSt === 'LATE' ? ' checked' : '') + ' /> Late</label>' +
+                '</td></tr>';
+            }).join('') + '</tbody></table>' +
+            '<div style="margin-top:14px;text-align:right"><button type="button" class="btn" style="background:#059669;padding:11px 22px" id="saveBulkAttBtn">Save Class Attendance (' + classStudents.length + ' Students)</button></div>'
+          : '<p style="color:#64748b;padding:12px;background:#f8fafc;border-radius:8px">No active students found in <strong>' + attSelectedClass + '</strong>. Please admit students in Module 02 or select another class.</p>'
+        ) +
+      '</div>' +
+
+      '<div class="panel">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">' +
+          '<h3 style="margin:0;color:#dc2626">2. Daily Student Absent &amp; Leave History (' + absentRecords.length + ')</h3>' +
+          '<div style="display:flex;gap:8px;align-items:center">' +
+            '<label style="font-size:12.5px;font-weight:600">Filter Date:</label>' +
+            '<input type="date" id="absentDateFilter" value="' + absentFilterDate + '" />' +
+            '<button type="button" class="btn-outline" id="clearAbsentFilterBtn">Show All Dates</button>' +
+          '</div>' +
+        '</div>' +
+        '<table><thead><tr><th>Date</th><th>Adm No</th><th>Student Name</th><th>Class &amp; Section</th><th>Status</th><th>Parent WhatsApp</th><th>Action</th></tr></thead>' +
+        '<tbody>' + (absentRecords.length
+          ? absentRecords.map(r => '<tr><td><strong>' + formatDateDDMMYYYY(r.att_date) + '</strong></td>' +
+              '<td>' + (r.admission_no || '-') + '</td>' +
+              '<td>' + r.person_name + '</td>' +
+              '<td>' + (r.class_name || '-') + '</td>' +
+              '<td><span style="background:#fee2e2;color:#991b1b;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700">' + r.status + '</span></td>' +
+              '<td>' + (r.guardian_phone ? '<button type="button" class="btn-print wa-alert-btn" data-phone="' + r.guardian_phone + '" data-name="' + r.person_name + '" data-cls="' + (r.class_name || '') + '" data-dt="' + r.att_date + '" data-st="' + r.status + '">WhatsApp Alert</button>' : '-') + '</td>' +
+              '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('')
+          : '<tr><td colspan="7" style="text-align:center;color:#64748b">No absent records found for selected filter.</td></tr>'
+        ) + '</tbody></table>' +
+      '</div>' +
+
+      '<div class="panel"><h3>3. Teacher / Staff Individual Attendance</h3>' +
         '<form class="grid-form" id="modForm">' +
-          '<select name="person_type"><option>Student</option><option>Teacher</option><option>Staff</option></select>' +
-          '<input name="person_name" placeholder="Full Name" required />' +
-          '<input name="att_date" type="date" required />' +
+          '<select name="person_type"><option>Teacher</option><option>Staff</option></select>' +
+          '<input name="person_name" placeholder="Teacher / Staff Full Name" required />' +
+          '<input name="att_date" type="date" value="' + attSelectedDate + '" required />' +
           '<select name="status"><option>PRESENT</option><option>ABSENT</option><option>LATE</option><option>LEAVE</option></select>' +
-          '<button class="btn" type="submit">Save Attendance</button>' +
+          '<input type="hidden" name="class_name" value="Staff" />' +
+          '<button class="btn" type="submit">Save Staff Attendance</button>' +
         '</form>' +
-        '<table><thead><tr><th>Type</th><th>Name</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>' +
-        '<tbody>' + lastRows.map(r => '<tr><td>' + r.person_type + '</td><td>' + r.person_name + '</td><td>' + formatDateDDMMYYYY(r.att_date) + '</td><td><strong>' + r.status + '</strong></td>' +
-        '<td><button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
+      '</div>';
+
+      const clsSel = document.getElementById('attClassSel');
+      if (clsSel) {
+        clsSel.value = attSelectedClass;
+        clsSel.onchange = () => { attSelectedClass = clsSel.value; selectModule('attendance'); };
+      }
+      const dtSel = document.getElementById('attDateSel');
+      if (dtSel) {
+        dtSel.onchange = () => { attSelectedDate = dtSel.value; selectModule('attendance'); };
+      }
+      const markAllBtn = document.getElementById('markAllPresentBtn');
+      if (markAllBtn) {
+        markAllBtn.onclick = () => {
+          document.querySelectorAll('input[type="radio"][value="PRESENT"]').forEach(r => { r.checked = true; });
+        };
+      }
+      const saveBulkBtn = document.getElementById('saveBulkAttBtn');
+      if (saveBulkBtn) {
+        saveBulkBtn.onclick = async () => {
+          saveBulkBtn.innerText = 'Saving...';
+          const records = [];
+          document.querySelectorAll('.att-row').forEach((row, idx) => {
+            const checked = row.querySelector('input[name="att_' + idx + '"]:checked');
+            records.push({
+              person_type: 'Student',
+              admission_no: row.dataset.adm,
+              person_name: row.dataset.name,
+              class_name: attSelectedClass,
+              guardian_phone: row.dataset.phone,
+              att_date: attSelectedDate,
+              status: checked ? checked.value : 'PRESENT'
+            });
+          });
+          const res = await fetch('/?api=save_class_attendance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ className: attSelectedClass, attDate: attSelectedDate, records })
+          });
+          const out = await res.json();
+          alert(out.ok ? 'Saved attendance for ' + out.count + ' students!' : 'Save failed');
+          selectModule('attendance');
+        };
+      }
+      const absFilter = document.getElementById('absentDateFilter');
+      if (absFilter) {
+        absFilter.onchange = () => { absentFilterDate = absFilter.value; selectModule('attendance'); };
+      }
+      const clrBtn = document.getElementById('clearAbsentFilterBtn');
+      if (clrBtn) {
+        clrBtn.onclick = () => { absentFilterDate = ''; selectModule('attendance'); };
+      }
+      document.querySelectorAll('.wa-alert-btn').forEach(b => {
+        b.onclick = () => openWhatsAppAlert(b.dataset.phone, b.dataset.name, b.dataset.cls, b.dataset.dt, b.dataset.st);
+      });
+
       bindEvents('attendance', 'attendance');
     } else if (key === 'examinations') {
       lastRows = await (await fetch('/?api=data&table=exam_marks')).json();
