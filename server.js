@@ -1832,7 +1832,8 @@ document.querySelectorAll('.stu-edit-dd').forEach(dd => {
           } else if (action === 'CERTIFICATE') {
             window.stuTab = 'certificates';
             window.preselectCertStudentId = sid;
-            selectModule('students');} else if (action === 'ADM_FORM') {
+           selectModule('students');
+          } else if (action === 'ADM_FORM') {
             printAdmissionForm(st, null);
           } else if (action === 'EDIT_INFO') {
             const m = document.getElementById('stuEditInfoModal');
