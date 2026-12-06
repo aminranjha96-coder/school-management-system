@@ -418,8 +418,7 @@ app.use(async (req, res, next) => {
       const body = req.body || {};
       const { id, ...fields } = body;
       const patch = {};
-      ['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status', 'monthly_fee_plan', 'fee_discount'].forEach(k => {
-        if (fields[k] !== undefined) patch[k] = fields[k];
+['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status', 'monthly_fee_plan', 'fee_discount', 'photo_url'].forEach(k => {        if (fields[k] !== undefined) patch[k] = fields[k];
       });
       const st = memoryDB.students.find(s => String(s.id) === String(id));
       if (st) Object.assign(st, patch);
@@ -430,8 +429,7 @@ app.use(async (req, res, next) => {
           // Fallback if optional columns are not yet in Supabase
           const corePatch = {};
           ['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status'].forEach(k => {
-            if (patch[k] !== undefined) corePatch[k] = patch[k];
-          });
+['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status', 'photo_url'].forEach(k => {          });
           try { await sbFetch(`students?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(corePatch) }); } catch (__) {}
         }
       }
