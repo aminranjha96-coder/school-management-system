@@ -428,8 +428,7 @@ app.use(async (req, res, next) => {
         } catch (_) {
           // Fallback if optional columns are not yet in Supabase
           const corePatch = {};
-          ['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status'].forEach(k => {
-['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status', 'photo_url'].forEach(k => {          });
+['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status', 'photo_url'].forEach(k => {        
           try { await sbFetch(`students?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(corePatch) }); } catch (__) {}
         }
       }
@@ -1273,7 +1272,7 @@ const CLIENT_JS = Buffer.from(`
       const stuTabBar = '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">' +
         stuTabs.map(t => '<button type="button" class="stu-tab-btn" data-tab="' + t.id + '" style="padding:8px 13px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;font-weight:700;font-size:12.5px;background:' + (window.stuTab === t.id ? '#1e3a8a' : '#fff') + ';color:' + (window.stuTab === t.id ? '#fff' : '#1e293b') + '">' + t.label + '</button>').join('') +
       '</div>';
-
+printAdmissionForm
       const printAdmissionVoucher = (st, feeObj, challanNo) => {
         const w = window.open('', '_blank', 'width=860,height=880');
         const logoHtml = schoolBranding.school_logo
@@ -1367,6 +1366,7 @@ const renderEditDropdown = (stId) =>
           '<option value="EDIT_INFO">&#9998; Edit Information</option>' +
           '<option value="FEE_PLAN">&#128176; Fee Plan</option>' +
           '<option value="CERTIFICATE">&#128220; Certificate</option>' +
+          '<option value="ADM_FORM">&#128196; Print Admission Form</option>' +
           '<option value="LEFT">&#128683; Left</option>' +
           '<option value="RE_ENROLLED">&#9989; Re-enrolled</option>' +
         '</select>';
@@ -1647,9 +1647,11 @@ const renderEditDropdown = (stId) =>
           });
           const out = await res.json();
           if (out.ok) {
-            alert('Student Admitted! Assigned Family ID: ' + out.family_no);
-            if (genFee && out.challan) {
-              printAdmissionVoucher(out.student, feeCalc, out.challan.challan_no);
+           alert('Student Admitted! Assigned Family ID: ' + out.family_no);
+printAdmissionForm(out.student, genFee ? feeCalc : null);
+if (genFee && out.challan) {
+  setTimeout(() => printAdmissionVoucher(out.student, feeCalc, out.challan.challan_no), 600);
+}
             }
             selectModule('students');
           } else {
@@ -1753,7 +1755,8 @@ document.querySelectorAll('.stu-edit-dd').forEach(dd => {
           } else if (action === 'CERTIFICATE') {
             window.stuTab = 'certificates';
             window.preselectCertStudentId = sid;
-            selectModule('students');
+            selectModule('students');} else if (action === 'ADM_FORM') {
+            printAdmissionForm(st, null);
           } else if (action === 'EDIT_INFO') {
             const m = document.getElementById('stuEditInfoModal');
             m.style.display = 'block';
