@@ -428,8 +428,10 @@ app.use(async (req, res, next) => {
         } catch (_) {
           // Fallback if optional columns are not yet in Supabase
           const corePatch = {};
-['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status', 'photo_url'].forEach(k => {        
-          try { await sbFetch(`students?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(corePatch) }); } catch (__) {}
+['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status', 'photo_url'].forEach(k => {
+            if (patch[k] !== undefined) corePatch[k] = patch[k];
+          });
+          try { await sbFetch(`students?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(corePatch) }); } catch (_) {}
         }
       }
       await logAudit(req.headers['x-user'], `Updated student #${id} (${JSON.stringify(patch)})`, 'students');
