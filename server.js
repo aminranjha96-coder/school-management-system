@@ -321,6 +321,111 @@ app.use(async (req, res, next) => {
       }
       await logAudit(req.headers['x-user'], `Updated personality traits for ${payload.student_name}`, 'examinations');
       return res.json({ ok: true });
+    }if (api === 'admit_student' && req.method === 'POST') {
+      const { student, fee } = req.body || {};
+      if (!student || !student.full_name) return res.status(400).json({ error: 'Student details required' });
+
+      const cleanPhone = String(student.phone || '').replace(/[^0-9]/g, '');
+      let existingStudents = memoryDB.students;
+      if (sbConfigured()) {
+        try { existingStudents = await sbFetch('students?select=id,family_no,phone'); } catch (_) {}
+      }
+
+      let assignedFamilyNo = String(student.family_no || '').trim();
+      if (!assignedFamilyNo && cleanPhone) {
+        const siblingMatch = (existingStudents || []).find(s => String(s.phone || '').replace(/[^0-9]/g, '') === cleanPhone && s.family_no);
+        if (siblingMatch) {
+          assignedFamilyNo = siblingMatch.family_no;
+        }
+      }
+      if (!assignedFamilyNo) {
+        const usedNums = (existingStudents || [])
+          .map(s => Number(String(s.family_no || '').replace(/[^0-9]/g, '')))
+          .filter(n => n >= 100);
+        const nextNum = usedNums.length ? Math.max(...usedNums) + 1 : 101;
+        assignedFamilyNo = 'FAM-' + nextNum;
+      }
+
+      const studentPayload = {
+        ...student,
+        family_no: assignedFamilyNo,
+        status: student.status || 'ACTIVE'
+      };
+
+      let savedStudent = { id: Date.now() + Math.random(), ...studentPayload };
+      if (sbConfigured()) {
+        try {
+          const ins = await sbFetch('students', { method: 'POST', body: JSON.stringify(studentPayload) });
+          if (ins && ins[0]) savedStudent = ins[0];
+        } catch (err) {
+          console.error('Supabase admit fallback:', err.message);
+          memoryDB.students.unshift(savedStudent);
+        }
+      } else {
+        memoryDB.students.unshift(savedStudent);
+      }
+
+      let savedChallan = null;
+      if (fee && Number(fee.net_total || 0) > 0) {
+        const due = Number(fee.net_total || 0);
+        const paid = Number(fee.amount_paid || 0);
+        const challanPayload = {
+          challan_no: 'ADM-' + Math.floor(100000 + Math.random() * 900000),
+          student_name: savedStudent.full_name + ' (' + (savedStudent.admission_no || '') + ' | ' + assignedFamilyNo + ')',
+          month: fee.fee_month || 'Admission Voucher',
+          amount_due: due,
+          amount_paid: paid,
+          status: paid >= due && due > 0 ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID'
+        };
+        savedChallan = { id: Date.now() + Math.random(), ...challanPayload };
+        if (sbConfigured()) {
+          try {
+            const cIns = await sbFetch('fee_challans', { method: 'POST', body: JSON.stringify(challanPayload) });
+            if (cIns && cIns[0]) savedChallan = cIns[0];
+          } catch (_) {
+            memoryDB.fee_challans.unshift(savedChallan);
+          }
+        } else {
+          memoryDB.fee_challans.unshift(savedChallan);
+        }
+      }
+
+      await logAudit(req.headers['x-user'], `Admitted ${savedStudent.full_name} (${assignedFamilyNo})`, 'students');
+      return res.json({ ok: true, student: savedStudent, challan: savedChallan, family_no: assignedFamilyNo });
+    }
+
+    if (api === 'promote_students' && req.method === 'POST') {
+      const { studentIds, targetClass } = req.body || {};
+      if (!Array.isArray(studentIds) || !studentIds.length || !targetClass) {
+        return res.status(400).json({ error: 'Select students and target class' });
+      }
+      const idSet = new Set(studentIds.map(String));
+      memoryDB.students.forEach(s => {
+        if (idSet.has(String(s.id))) s.class_name = targetClass;
+      });
+      if (sbConfigured()) {
+        try {
+          for (const sid of studentIds) {
+            await sbFetch(`students?id=eq.${sid}`, { method: 'PATCH', body: JSON.stringify({ class_name: targetClass }) });
+          }
+        } catch (_) {}
+      }
+      await logAudit(req.headers['x-user'], `Promoted ${studentIds.length} students to ${targetClass}`, 'students');
+      return res.json({ ok: true, count: studentIds.length });
+    }
+
+    if (api === 'update_student_status' && req.method === 'POST') {
+      const { id, status, class_name } = req.body || {};
+      const patch = {};
+      if (status) patch.status = status;
+      if (class_name) patch.class_name = class_name;
+      const st = memoryDB.students.find(s => String(s.id) === String(id));
+      if (st) Object.assign(st, patch);
+      if (sbConfigured()) {
+        try { await sbFetch(`students?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(patch) }); } catch (_) {}
+      }
+      await logAudit(req.headers['x-user'], `Updated student #${id} (${JSON.stringify(patch)})`, 'students');
+      return res.json({ ok: true });
     }
     if (api === 'preset_grading' && req.method === 'POST') {
       const defaults = [
@@ -1143,32 +1248,433 @@ const CLIENT_JS = Buffer.from(`
       lastRows = rows;
       const classOptions = buildClassOptions(dbClasses);
 
-      ws.innerHTML = '<div class="panel">' +
-        '<div class="bulk-bar"><div><strong>Bulk Student CSV Import:</strong> Download sample CSV, add students in Excel, and upload here.</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-outline" id="dlSampleBtn">Download Sample CSV</button>' +
-        '<input type="file" id="csvFile" accept=".csv" style="padding:5px;background:#fff" />' +
-        '<button type="button" class="btn" id="uploadCsvBtn">Import CSV</button></div></div>' +
-        '<h3>Admit New Student (' + rows.length + ')</h3>' +
-        '<form class="grid-form" id="modForm">' +
-          '<input name="admission_no" placeholder="Adm No (ADM-101)" required />' +
-          '<input name="full_name" placeholder="Student Full Name" required />' +
-          '<input name="guardian_name" placeholder="Father / Guardian Name" required />' +
-          '<select name="class_name" required>' + classOptions + '</select>' +
-          '<input name="phone" placeholder="WhatsApp Number (0300...)" required />' +
-          '<div><label style="font-size:11px;font-weight:700;display:block">Date of Birth</label><input name="dob" type="date" required /></div>' +
-          '<select name="gender"><option value="Male">Male (Boy)</option><option value="Female">Female (Girl)</option></select>' +
-          '<input type="hidden" name="status" value="ACTIVE" />' +
-          '<button class="btn" type="submit">Admit Student</button>' +
-        '</form>' +
-        '<table><thead><tr><th>Adm No</th><th>Name</th><th>Guardian</th><th>Class &amp; Section</th><th>DOB / Age</th><th>Gender</th><th>WhatsApp</th><th>Action</th></tr></thead>' +
-        '<tbody>' + rows.map((r, idx) => '<tr><td><strong>' + r.admission_no + '</strong></td><td>' + r.full_name + '</td><td>' + r.guardian_name + '</td><td>' + r.class_name + '</td>' +
-        '<td>' + formatDateDDMMYYYY(r.dob) + '<br><small style="color:#475569">' + calculateAgeText(r.dob) + '</small></td>' +
-        '<td>' + (r.gender || 'Male') + '</td><td>' + r.phone + '</td>' +
-        '<td><button class="btn-id" data-type="STUDENT" data-idx="' + idx + '">ID Card</button>' +
-        '<button class="btn-print" data-title="SCHOOL LEAVING / CHARACTER CERTIFICATE" data-idx="' + idx + '">Certificate</button>' +
-        '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table></div>';
-      bindEvents('students', 'students');
-    } else if (key === 'academics') {
+      if (!window.stuTab) window.stuTab = 'admission';
+      if (!window.stuSearch) window.stuSearch = '';
+      if (!window.stuClassFilter) window.stuClassFilter = 'ALL';
+
+      const stuTabs = [
+        { id: 'admission', label: '1. Admission & Initial Fee' },
+        { id: 'bulk', label: '2. Bulk CSV Import' },
+        { id: 'profiles', label: '3. Profiles, Section & ID Cards' },
+        { id: 'promotion', label: '4. Promotion & Transfer' },
+        { id: 'certificates', label: '5. Official Certificates' },
+        { id: 'siblings', label: '6. Family & Sibling Management' }
+      ];
+
+      const stuTabBar = '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">' +
+        stuTabs.map(t => '<button type="button" class="stu-tab-btn" data-tab="' + t.id + '" style="padding:8px 13px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;font-weight:700;font-size:12.5px;background:' + (window.stuTab === t.id ? '#1e3a8a' : '#fff') + ';color:' + (window.stuTab === t.id ? '#fff' : '#1e293b') + '">' + t.label + '</button>').join('') +
+      '</div>';
+
+      const printAdmissionVoucher = (st, feeObj, challanNo) => {
+        const w = window.open('', '_blank', 'width=860,height=880');
+        const logoHtml = schoolBranding.school_logo
+          ? '<img src="' + schoolBranding.school_logo + '" style="height:60px;width:60px;object-fit:contain;border-radius:8px" />'
+          : '<div style="width:60px;height:60px;background:#1e3a8a;color:#fbbf24;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px">TLZ</div>';
+        const copyBlock = (copyTitle) =>
+          '<div style="border:2px solid #1e3a8a;border-radius:10px;padding:12px;margin-bottom:14px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e3a8a;padding-bottom:8px;margin-bottom:8px">' +
+              '<div style="display:flex;align-items:center;gap:10px">' + logoHtml +
+                '<div><h2 style="margin:0;color:#1e3a8a;font-size:16px">' + schoolBranding.school_name + '</h2>' +
+                '<div style="font-size:11px;color:#475569">' + schoolBranding.school_address + ' | ' + schoolBranding.school_phone + '</div></div>' +
+              '</div>' +
+              '<div style="text-align:right"><span style="background:#1e3a8a;color:#fff;padding:3px 9px;border-radius:4px;font-size:11px;font-weight:700">' + copyTitle + '</span><br>' +
+              '<small>Challan #: <strong>' + challanNo + '</strong> | Date: ' + formatDateDDMMYYYY() + '</small></div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:12px;background:#f8fafc;padding:8px;border-radius:6px;margin-bottom:8px">' +
+              '<div><strong>Family No:</strong> <span style="color:#1e3a8a;font-weight:800">' + st.family_no + '</span></div>' +
+              '<div><strong>Adm No:</strong> ' + st.admission_no + '</div>' +
+              '<div><strong>Class:</strong> ' + st.class_name + '</div>' +
+              '<div><strong>Student:</strong> ' + st.full_name + '</div>' +
+              '<div><strong>Father:</strong> ' + st.guardian_name + '</div>' +
+              '<div><strong>Mobile:</strong> ' + st.phone + '</div>' +
+            '</div>' +
+            '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+              '<thead><tr><th style="border:1px solid #cbd5e1;padding:5px;background:#eff6ff;text-align:left">Fee Head / Description</th><th style="border:1px solid #cbd5e1;padding:5px;background:#eff6ff;text-align:right;width:130px">Amount (PKR)</th></tr></thead>' +
+              '<tbody>' +
+                '<tr><td style="border:1px solid #cbd5e1;padding:5px">Admission Fee</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right">' + Number(feeObj.admission_fee || 0).toLocaleString() + '</td></tr>' +
+                '<tr><td style="border:1px solid #cbd5e1;padding:5px">Monthly Tuition Fee (' + (feeObj.fee_month || '1st Month') + ')</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right">' + Number(feeObj.monthly_fee || 0).toLocaleString() + '</td></tr>' +
+                '<tr><td style="border:1px solid #cbd5e1;padding:5px">Stationery &amp; Syllabus Charges</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right">' + Number(feeObj.stationary_charges || 0).toLocaleString() + '</td></tr>' +
+                '<tr><td style="border:1px solid #cbd5e1;padding:5px">Annual / Exam / Lab Charges</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right">' + Number(feeObj.annual_charges || 0).toLocaleString() + '</td></tr>' +
+                '<tr><td style="border:1px solid #cbd5e1;padding:5px">Miscellaneous Charges</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right">' + Number(feeObj.misc_charges || 0).toLocaleString() + '</td></tr>' +
+                '<tr><td style="border:1px solid #cbd5e1;padding:5px;color:#dc2626">Concession / Discount (' + feeObj.discount_label + ')</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right;color:#dc2626">- ' + Number(feeObj.discount_amount || 0).toLocaleString() + '</td></tr>' +
+                '<tr style="background:#fef3c7;font-weight:800"><td style="border:1px solid #cbd5e1;padding:6px">NET PAYABLE ADMISSION DUES</td><td style="border:1px solid #cbd5e1;padding:6px;text-align:right">PKR ' + Number(feeObj.net_total || 0).toLocaleString() + '</td></tr>' +
+                '<tr><td style="border:1px solid #cbd5e1;padding:5px">Amount Received Now</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right;color:#166534;font-weight:700">PKR ' + Number(feeObj.amount_paid || 0).toLocaleString() + '</td></tr>' +
+                '<tr><td style="border:1px solid #cbd5e1;padding:5px">Remaining Balance</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:700">PKR ' + Math.max(0, Number(feeObj.net_total || 0) - Number(feeObj.amount_paid || 0)).toLocaleString() + '</td></tr>' +
+              '</tbody>' +
+            '</table>' +
+            '<div style="display:flex;justify-content:space-between;margin-top:24px;font-size:11px;font-weight:700"><span>Parent Signature</span><span>Accounts / Cashier Stamp</span><span>Principal Signature</span></div>' +
+          '</div>';
+        w.document.write('<!DOCTYPE html><html><head><title>Admission Fee Voucher - ' + st.full_name + '</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,sans-serif;margin:0}</style></head><body>' +
+          copyBlock('SCHOOL / OFFICE COPY') + copyBlock('PARENT / STUDENT COPY') + '</body></html>');
+        w.document.close();
+        w.focus();
+        w.print();
+      };
+
+      const printOfficialCertificate = (st, certType, extraRemarks) => {
+        const w = window.open('', '_blank', 'width=860,height=920');
+        const logoHtml = schoolBranding.school_logo
+          ? '<img src="' + schoolBranding.school_logo + '" style="height:74px;width:74px;object-fit:contain;border-radius:10px" />'
+          : '<div style="width:74px;height:74px;background:#1e3a8a;color:#fbbf24;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px;border:2px solid #fbbf24">TLZ</div>';
+        const bodyText = certType === 'BONAFIDE'
+          ? 'This is to certify that <strong>' + st.full_name + '</strong>, son/daughter of <strong>' + (st.guardian_name || 'N/A') + '</strong>, bearing Admission No. <strong>' + (st.admission_no || '-') + '</strong> and Family No. <strong>' + (st.family_no || '-') + '</strong>, is a regular and bonafide student of <strong>' + st.class_name + '</strong> at <strong>' + schoolBranding.school_name + '</strong> during Academic Session 2026-2027.'
+          : certType === 'CHARACTER'
+          ? 'This is to certify that <strong>' + st.full_name + '</strong>, son/daughter of <strong>' + (st.guardian_name || 'N/A') + '</strong> (Admission No. <strong>' + (st.admission_no || '-') + '</strong>, Class <strong>' + st.class_name + '</strong>), has remained a disciplined and obedient student of this institution. During his/her stay, his/her moral character and conduct remained <strong>EXCELLENT</strong>.'
+          : 'This is to certify that <strong>' + st.full_name + '</strong>, son/daughter of <strong>' + (st.guardian_name || 'N/A') + '</strong>, bearing Admission No. <strong>' + (st.admission_no || '-') + '</strong> and Family No. <strong>' + (st.family_no || '-') + '</strong>, studied in Class <strong>' + st.class_name + '</strong> at this institution. All school dues have been cleared up to date, and this <strong>School Leaving Certificate</strong> is issued upon guardian request.';
+
+        w.document.write('<!DOCTYPE html><html><head><title>' + certType + ' CERTIFICATE</title>' +
+          '<style>@page{size:A4;margin:16mm}body{font-family:Georgia,serif;color:#0f172a;margin:0}' +
+          '.cert-border{border:4px double #1e3a8a;padding:28px;border-radius:12px;min-height:880px;position:relative}' +
+          '.hdr{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #1e3a8a;padding-bottom:14px;margin-bottom:24px}' +
+          '.badge{background:#1e3a8a;color:#fbbf24;text-align:center;font-family:system-ui,sans-serif;font-weight:900;font-size:18px;padding:10px;border-radius:8px;letter-spacing:1px;margin:20px 0 28px}' +
+          '.para{font-size:16px;line-height:2;text-align:justify;margin-bottom:24px}' +
+          'table{width:100%;border-collapse:collapse;font-family:system-ui,sans-serif;font-size:13.5px;margin-bottom:34px} td{padding:9px 12px;border:1px solid #cbd5e1}' +
+          '.signs{display:flex;justify-content:space-between;margin-top:90px;font-family:system-ui,sans-serif;font-size:13px;font-weight:700;text-align:center}' +
+          '</style></head><body><div class="cert-border">' +
+          '<div class="hdr"><div style="display:flex;align-items:center;gap:14px">' + logoHtml +
+          '<div><h1 style="margin:0;color:#1e3a8a;font-size:21px;font-family:system-ui,sans-serif">' + schoolBranding.school_name + '</h1>' +
+          '<p style="margin:4px 0 0;color:#475569;font-size:13px;font-family:system-ui,sans-serif">' + schoolBranding.school_address + ' | Ph: ' + schoolBranding.school_phone + '</p></div></div>' +
+          '<div style="text-align:right;font-family:system-ui,sans-serif;font-size:12.5px"><strong>Ref #:</strong> TLZ-' + (st.admission_no || 'CERT') + '<br><strong>Date:</strong> ' + formatDateDDMMYYYY() + '</div></div>' +
+          '<div class="badge">' + certType + ' CERTIFICATE</div>' +
+          '<div class="para">' + bodyText + '</div>' +
+          '<table>' +
+            '<tr><td style="background:#f8fafc;width:35%"><strong>Student Full Name</strong></td><td>' + st.full_name + '</td></tr>' +
+            '<tr><td style="background:#f8fafc"><strong>Father / Guardian Name</strong></td><td>' + (st.guardian_name || '-') + '</td></tr>' +
+            '<tr><td style="background:#f8fafc"><strong>Admission No. / Family ID</strong></td><td>' + (st.admission_no || '-') + ' / ' + (st.family_no || '-') + '</td></tr>' +
+            '<tr><td style="background:#f8fafc"><strong>Date of Birth (In Figures &amp; Age)</strong></td><td>' + formatDateDDMMYYYY(st.dob) + ' (' + calculateAgeText(st.dob) + ')</td></tr>' +
+            '<tr><td style="background:#f8fafc"><strong>Class &amp; Section</strong></td><td>' + st.class_name + '</td></tr>' +
+            '<tr><td style="background:#f8fafc"><strong>Conduct / Remarks</strong></td><td>' + (extraRemarks || 'Good / Satisfactory') + '</td></tr>' +
+          '</table>' +
+          '<div class="signs"><div>_______________________<br>Prepared By (Clerk)</div><div>_______________________<br>Controller / Incharge</div><div>_______________________<br>Principal Signature &amp; Stamp</div></div>' +
+          '<div style="position:absolute;bottom:16px;left:0;right:0;text-align:center;font-family:system-ui,sans-serif;font-size:11.5px;color:#64748b"><strong>"' + schoolBranding.school_slogan + '"</strong></div>' +
+          '</div></body></html>');
+        w.document.close();
+        w.focus();
+        w.print();
+      };
+
+      let stuBody = '';
+
+      if (window.stuTab === 'admission') {
+        const nextAdmNum = rows.length + 101;
+        stuBody = '<div class="panel">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">' +
+            '<div><h3 style="margin:0;color:#1e3a8a">New Student Admission &amp; Family Linking</h3>' +
+            '<small style="color:#475569">Enter Guardian Mobile Number to auto-detect existing siblings and link under the same <strong>Unique Family Number</strong>.</small></div>' +
+            '<div id="familyLinkBanner" style="background:#eff6ff;border:1.5px solid #2563eb;color:#1e3a8a;padding:7px 14px;border-radius:8px;font-weight:700;font-size:12.5px">Family ID: Auto-Assigned on Save</div>' +
+          '</div>' +
+
+          '<form id="admitFullForm">' +
+            '<div class="grid-form">' +
+              '<div><label style="font-size:11px;font-weight:700">Admission No *</label><input name="admission_no" value="ADM-' + nextAdmNum + '" required /></div>' +
+              '<div><label style="font-size:11px;font-weight:700">Student Full Name *</label><input name="full_name" placeholder="Student Full Name" required /></div>' +
+              '<div><label style="font-size:11px;font-weight:700">Father / Guardian Name *</label><input id="admGuardianInp" name="guardian_name" placeholder="Father / Guardian Name" required /></div>' +
+              '<div><label style="font-size:11px;font-weight:700">Guardian Mobile (Family Link Key) *</label><input id="admPhoneInp" name="phone" placeholder="03001234567" required /></div>' +
+              '<div><label style="font-size:11px;font-weight:700">Unique Family Number</label><input id="admFamilyInp" name="family_no" placeholder="Auto (e.g. FAM-101)" /></div>' +
+              '<div><label style="font-size:11px;font-weight:700">Class &amp; Section *</label><select name="class_name" required>' + classOptions + '</select></div>' +
+              '<div><label style="font-size:11px;font-weight:700">Date of Birth *</label><input name="dob" type="date" required /></div>' +
+              '<div><label style="font-size:11px;font-weight:700">Gender</label><select name="gender"><option value="Male">Male (Boy)</option><option value="Female">Female (Girl)</option></select></div>' +
+            '</div>' +
+
+            '<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:16px;margin:14px 0">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">' +
+                '<strong style="color:#166534;font-size:14.5px">Initial Admission Fee &amp; Charges Toolbar (Auto-Generates Challan &amp; Voucher)</strong>' +
+                '<label style="font-size:12.5px;font-weight:700;color:#166534"><input type="checkbox" id="genFeeVoucherChk" checked /> Generate Initial Fee Voucher at Admission</label>' +
+              '</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px">' +
+                '<div><label style="font-size:11px;font-weight:700">Admission Fee (PKR)</label><input type="number" class="adm-fee-calc" id="feeAdmInp" value="2000" min="0" /></div>' +
+                '<div><label style="font-size:11px;font-weight:700">Monthly Fee (PKR)</label><input type="number" class="adm-fee-calc" id="feeMonInp" value="1500" min="0" /></div>' +
+                '<div><label style="font-size:11px;font-weight:700">Stationery Charges (PKR)</label><input type="number" class="adm-fee-calc" id="feeStatInp" value="0" min="0" /></div>' +
+                '<div><label style="font-size:11px;font-weight:700">Annual Charges (PKR)</label><input type="number" class="adm-fee-calc" id="feeAnnInp" value="0" min="0" /></div>' +
+                '<div><label style="font-size:11px;font-weight:700">Misc. Charges (PKR)</label><input type="number" class="adm-fee-calc" id="feeMiscInp" value="0" min="0" /></div>' +
+                '<div><label style="font-size:11px;font-weight:700">Discount Type</label><select class="adm-fee-calc" id="feeDiscType"><option value="AMOUNT">Fixed Amount (PKR)</option><option value="PERCENT">Percentage (%)</option></select></div>' +
+                '<div><label style="font-size:11px;font-weight:700">Discount Value</label><input type="number" class="adm-fee-calc" id="feeDiscVal" value="0" min="0" /></div>' +
+                '<div><label style="font-size:11px;font-weight:700">Fee Month / Title</label><input id="feeMonthInp" value="Admission + 1st Month" /></div>' +
+                '<div><label style="font-size:11px;font-weight:700;color:#166534">Paid Now (PKR)</label><input type="number" class="adm-fee-calc" id="feePaidNowInp" value="0" min="0" style="border-color:#16a34a;font-weight:700" /></div>' +
+              '</div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px;padding-top:10px;border-top:1px dashed #86efac;font-size:13.5px">' +
+                '<div>Gross Total: <strong id="lblGrossTot">PKR 3,500</strong> | Discount: <strong id="lblDiscTot" style="color:#dc2626">- PKR 0</strong></div>' +
+                '<div style="font-size:16px;color:#1e3a8a">Net Admission Payable: <strong id="lblNetTot">PKR 3,500</strong> | Balance: <strong id="lblBalTot" style="color:#dc2626">PKR 3,500</strong></div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">' +
+              '<button type="submit" class="btn" style="width:auto;padding:12px 26px;background:#1e3a8a;font-size:14px">&#10004; Admit Student &amp; Generate Fee Voucher</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>' +
+
+        '<div class="panel"><h3>Recent Admissions (' + rows.length + ')</h3>' +
+          '<table><thead><tr><th>Family No</th><th>Adm No</th><th>Student Name</th><th>Father Name</th><th>Class &amp; Section</th><th>Mobile</th><th>Actions</th></tr></thead>' +
+          '<tbody>' + rows.slice(0, 15).map((r, idx) =>
+            '<tr><td><span style="background:#dbeafe;color:#1e40af;padding:3px 8px;border-radius:999px;font-weight:800;font-size:11.5px">' + (r.family_no || 'UNLINKED') + '</span></td>' +
+            '<td><strong>' + r.admission_no + '</strong></td><td>' + r.full_name + '</td><td>' + r.guardian_name + '</td><td>' + r.class_name + '</td><td>' + r.phone + '</td>' +
+            '<td><button class="btn-id" data-type="STUDENT" data-idx="' + idx + '">ID Card</button>' +
+            '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>'
+          ).join('') + '</tbody></table>' +
+        '</div>';
+      } else if (window.stuTab === 'bulk') {
+        stuBody = '<div class="panel">' +
+          '<div class="bulk-bar"><div><strong>Bulk Student CSV Import:</strong> Download sample CSV, add students in Excel (same mobile numbers auto-link to same Family ID), and upload here.</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-outline" id="dlSampleBtn">Download Sample CSV</button>' +
+          '<input type="file" id="csvFile" accept=".csv" style="padding:5px;background:#fff" />' +
+          '<button type="button" class="btn" id="uploadCsvBtn">Import CSV</button></div></div>' +
+        '</div>';
+      } else if (window.stuTab === 'profiles') {
+        const filteredRows = rows.filter(r => {
+          const q = window.stuSearch.toLowerCase();
+          const matchQ = !q || String(r.full_name || '').toLowerCase().includes(q) || String(r.admission_no || '').toLowerCase().includes(q) || String(r.family_no || '').toLowerCase().includes(q) || String(r.phone || '').includes(q);
+          const matchC = window.stuClassFilter === 'ALL' || r.class_name === window.stuClassFilter;
+          return matchQ && matchC;
+        });
+        stuBody = '<div class="panel">' +
+          '<div class="bulk-bar">' +
+            '<div><strong>Student Directory, Section Transfer &amp; ID Cards (' + filteredRows.length + '):</strong></div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              '<input id="stuSearchInp" value="' + window.stuSearch + '" placeholder="Search Name / Adm / Family / Mobile..." style="width:230px" />' +
+              '<select id="stuClassFilterSel"><option value="ALL">All Classes &amp; Sections</option>' + classOptions + '</select>' +
+            '</div>' +
+          '</div>' +
+          '<table><thead><tr><th>Family ID</th><th>Adm No</th><th>Name</th><th>Guardian</th><th>Class / Section</th><th>DOB / Age</th><th>Mobile</th><th>Actions</th></tr></thead>' +
+          '<tbody>' + filteredRows.map((r) => {
+            const origIdx = rows.findIndex(x => x.id === r.id);
+            return '<tr>' +
+              '<td><span style="background:#dbeafe;color:#1e40af;padding:3px 8px;border-radius:999px;font-weight:800;font-size:11.5px">' + (r.family_no || '-') + '</span></td>' +
+              '<td><strong>' + r.admission_no + '</strong></td>' +
+              '<td><strong>' + r.full_name + '</strong><br><small style="color:#166534">' + (r.status || 'ACTIVE') + '</small></td>' +
+              '<td>' + r.guardian_name + '</td>' +
+              '<td><select class="quick-sec-sel" data-id="' + r.id + '" style="padding:4px 6px;font-size:12px">' +
+                classOptions.replace('value="' + r.class_name + '"', 'value="' + r.class_name + '" selected') +
+              '</select></td>' +
+              '<td>' + formatDateDDMMYYYY(r.dob) + '<br><small style="color:#475569">' + calculateAgeText(r.dob) + '</small></td>' +
+              '<td>' + r.phone + '</td>' +
+              '<td style="white-space:nowrap"><button class="btn-id" data-type="STUDENT" data-idx="' + origIdx + '">ID Card</button>' +
+              '<button class="btn-del" data-id="' + r.id + '">Delete</button></td>' +
+            '</tr>';
+          }).join('') + '</tbody></table>' +
+        '</div>';
+      } else if (window.stuTab === 'promotion') {
+        const promoFrom = window.promoFromClass || (dbClasses && dbClasses.length ? dbClasses[0].class_name + ' - ' + dbClasses[0].section_name : 'Play Group - All Section');
+        const promoStudents = rows.filter(r => r.class_name === promoFrom && (r.status || 'ACTIVE') === 'ACTIVE');
+        stuBody = '<div class="panel">' +
+          '<h3>Bulk Class Promotion &amp; Session Transfer</h3>' +
+          '<div class="bulk-bar" style="background:#fefce8;border-color:#fde047">' +
+            '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+              '<div><label style="font-size:11px;font-weight:700;display:block">Promote From Class:</label><select id="promoFromSel">' + classOptions + '</select></div>' +
+              '<div><label style="font-size:11px;font-weight:700;display:block">Promote To Next Class:</label><select id="promoToSel">' + classOptions + '</select></div>' +
+            '</div>' +
+            '<button type="button" class="btn" id="execPromoBtn" style="width:auto;background:#059669;padding:10px 20px">&#10004; Promote Selected Students</button>' +
+          '</div>' +
+          '<table><thead><tr><th><input type="checkbox" id="promoAllChk" checked /></th><th>Family ID</th><th>Adm No</th><th>Student Name</th><th>Father Name</th><th>Current Class</th></tr></thead>' +
+          '<tbody>' + (promoStudents.length
+            ? promoStudents.map(s => '<tr><td><input type="checkbox" class="promo-st-chk" value="' + s.id + '" checked /></td><td>' + (s.family_no || '-') + '</td><td><strong>' + s.admission_no + '</strong></td><td>' + s.full_name + '</td><td>' + s.guardian_name + '</td><td>' + s.class_name + '</td></tr>').join('')
+            : '<tr><td colspan="6" style="text-align:center;color:#64748b">No active students in ' + promoFrom + '.</td></tr>'
+          ) + '</tbody></table>' +
+        '</div>';
+      } else if (window.stuTab === 'certificates') {
+        const stOpts = rows.map(s => '<option value="' + s.id + '">' + s.admission_no + ' — ' + s.full_name + ' (' + s.class_name + ')</option>').join('');
+        stuBody = '<div class="panel">' +
+          '<h3>Official Printable Certificates (SLC, Character &amp; Bonafide)</h3>' +
+          '<div class="grid-form" style="margin-top:12px">' +
+            '<div><label style="font-size:11px;font-weight:700">Select Student</label><select id="certStudentSel">' + stOpts + '</select></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Certificate Type</label><select id="certTypeSel"><option value="SCHOOL LEAVING">School Leaving Certificate (SLC)</option><option value="CHARACTER">Character &amp; Conduct Certificate</option><option value="BONAFIDE">Bonafide / Enrollment Certificate</option></select></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Conduct / Remarks</label><input id="certRemarksInp" value="Good / Satisfactory — All Dues Cleared" /></div>' +
+            '<div style="display:flex;gap:8px">' +
+              '<button type="button" class="btn" id="printCertBtn" style="background:#1e3a8a">Print A4 Certificate</button>' +
+              '<button type="button" class="btn" id="markLeftBtn" style="background:#dc2626">Mark Student Left</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      } else if (window.stuTab === 'siblings') {
+        const famGroups = {};
+        rows.forEach(s => {
+          const cleanPh = String(s.phone || '').replace(/[^0-9]/g, '');
+          const key = s.family_no || (cleanPh ? 'PHONE-' + cleanPh : 'UNLINKED-' + s.id);
+          if (!famGroups[key]) {
+            famGroups[key] = {
+              familyNo: s.family_no || 'Not Assigned',
+              phone: s.phone || '-',
+              guardian: s.guardian_name || '-',
+              children: []
+            };
+          }
+          famGroups[key].children.push(s);
+        });
+        const famList = Object.values(famGroups);
+        stuBody = '<div class="panel">' +
+          '<h3>Family &amp; Sibling Grouping (Linked by Mobile Number &amp; Unique Family ID)</h3>' +
+          '<p style="color:#475569;font-size:13px">Total Registered Families: <strong>' + famList.length + '</strong> | Total Students: <strong>' + rows.length + '</strong></p>' +
+          '<table><thead><tr><th>Unique Family No</th><th>Guardian / Father Name</th><th>Linked Mobile Number</th><th>Children Count</th><th>Enrolled Siblings (Name &amp; Class)</th></tr></thead>' +
+          '<tbody>' + famList.map(f =>
+            '<tr>' +
+              '<td><span style="background:#dbeafe;color:#1e40af;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12px">' + f.familyNo + '</span></td>' +
+              '<td><strong>' + f.guardian + '</strong></td>' +
+              '<td><strong>' + f.phone + '</strong></td>' +
+              '<td><strong style="color:' + (f.children.length > 1 ? '#059669' : '#0f172a') + '">' + f.children.length + (f.children.length > 1 ? ' Siblings' : ' Child') + '</strong></td>' +
+              '<td>' + f.children.map(c => '<span class="pill" style="margin-right:4px"><strong>' + c.full_name + '</strong> (' + c.class_name + ')</span>').join('') + '</td>' +
+            '</tr>'
+          ).join('') + '</tbody></table>' +
+        '</div>';
+      }
+
+      ws.innerHTML = stuTabBar + stuBody;
+
+      document.querySelectorAll('.stu-tab-btn').forEach(b => {
+        b.onclick = () => { window.stuTab = b.dataset.tab; selectModule('students'); };
+      });
+
+      const phoneInp = document.getElementById('admPhoneInp');
+      const famInp = document.getElementById('admFamilyInp');
+      const guardInp = document.getElementById('admGuardianInp');
+      const famBanner = document.getElementById('familyLinkBanner');
+      if (phoneInp && famInp) {
+        phoneInp.oninput = () => {
+          const clean = phoneInp.value.replace(/[^0-9]/g, '');
+          if (clean.length >= 7) {
+            const match = rows.find(s => String(s.phone || '').replace(/[^0-9]/g, '') === clean);
+            if (match) {
+              famInp.value = match.family_no || '';
+              if (guardInp && !guardInp.value) guardInp.value = match.guardian_name || '';
+              if (famBanner) {
+                famBanner.style.background = '#dcfce7';
+                famBanner.style.borderColor = '#16a34a';
+                famBanner.style.color = '#166534';
+                famBanner.innerText = 'Sibling Detected! Linked to ' + (match.family_no || 'Existing Family') + ' (' + match.full_name + ')';
+              }
+              return;
+            }
+          }
+          if (famBanner) {
+            famBanner.style.background = '#eff6ff';
+            famBanner.style.borderColor = '#2563eb';
+            famBanner.style.color = '#1e3a8a';
+            famBanner.innerText = 'New Family ID will be auto-generated';
+          }
+        };
+      }
+
+      const recalcAdmFee = () => {
+        const adm = Number((document.getElementById('feeAdmInp') || {}).value || 0);
+        const mon = Number((document.getElementById('feeMonInp') || {}).value || 0);
+        const stat = Number((document.getElementById('feeStatInp') || {}).value || 0);
+        const ann = Number((document.getElementById('feeAnnInp') || {}).value || 0);
+        const misc = Number((document.getElementById('feeMiscInp') || {}).value || 0);
+        const dType = (document.getElementById('feeDiscType') || {}).value || 'AMOUNT';
+        const dVal = Number((document.getElementById('feeDiscVal') || {}).value || 0);
+        const paid = Number((document.getElementById('feePaidNowInp') || {}).value || 0);
+
+        const gross = adm + mon + stat + ann + misc;
+        const discAmt = dType === 'PERCENT' ? Math.round((gross * dVal) / 100) : dVal;
+        const net = Math.max(0, gross - discAmt);
+        const bal = Math.max(0, net - paid);
+
+        if (document.getElementById('lblGrossTot')) document.getElementById('lblGrossTot').innerText = 'PKR ' + gross.toLocaleString();
+        if (document.getElementById('lblDiscTot')) document.getElementById('lblDiscTot').innerText = '- PKR ' + discAmt.toLocaleString();
+        if (document.getElementById('lblNetTot')) document.getElementById('lblNetTot').innerText = 'PKR ' + net.toLocaleString();
+        if (document.getElementById('lblBalTot')) document.getElementById('lblBalTot').innerText = 'PKR ' + bal.toLocaleString();
+        return { admission_fee: adm, monthly_fee: mon, stationary_charges: stat, annual_charges: ann, misc_charges: misc, discount_type: dType, discount_val: dVal, discount_amount: discAmt, discount_label: dType === 'PERCENT' ? dVal + '%' : 'PKR ' + dVal, net_total: net, amount_paid: paid };
+      };
+      document.querySelectorAll('.adm-fee-calc').forEach(el => { el.oninput = recalcAdmFee; el.onchange = recalcAdmFee; });
+
+      const admitForm = document.getElementById('admitFullForm');
+      if (admitForm) {
+        admitForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const btn = admitForm.querySelector('button[type="submit"]');
+          btn.innerText = 'Saving Admission...';
+          const studentData = Object.fromEntries(new FormData(admitForm).entries());
+          const genFee = document.getElementById('genFeeVoucherChk').checked;
+          const feeCalc = recalcAdmFee();
+          feeCalc.fee_month = document.getElementById('feeMonthInp').value;
+
+          const res = await fetch('/?api=admit_student', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ student: studentData, fee: genFee ? feeCalc : null })
+          });
+          const out = await res.json();
+          if (out.ok) {
+            alert('Student Admitted! Assigned Family ID: ' + out.family_no);
+            if (genFee && out.challan) {
+              printAdmissionVoucher(out.student, feeCalc, out.challan.challan_no);
+            }
+            selectModule('students');
+          } else {
+            alert(out.error || 'Admission failed');
+            btn.innerText = 'Admit Student & Generate Fee Voucher';
+          }
+        };
+      }
+
+      const sInp = document.getElementById('stuSearchInp');
+      if (sInp) {
+        sInp.oninput = () => { window.stuSearch = sInp.value; };
+        sInp.onkeydown = (e) => { if (e.key === 'Enter') selectModule('students'); };
+      }
+      const cSel = document.getElementById('stuClassFilterSel');
+      if (cSel) {
+        cSel.value = window.stuClassFilter;
+        cSel.onchange = () => { window.stuClassFilter = cSel.value; selectModule('students'); };
+      }
+      document.querySelectorAll('.quick-sec-sel').forEach(sel => {
+        sel.onchange = async () => {
+          await fetch('/?api=update_student_status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ id: sel.dataset.id, class_name: sel.value })
+          });
+          alert('Student moved to ' + sel.value);
+          selectModule('students');
+        };
+      });
+
+      const pFrom = document.getElementById('promoFromSel');
+      if (pFrom) {
+        if (window.promoFromClass) pFrom.value = window.promoFromClass;
+        pFrom.onchange = () => { window.promoFromClass = pFrom.value; selectModule('students'); };
+      }
+      const pAll = document.getElementById('promoAllChk');
+      if (pAll) pAll.onchange = () => document.querySelectorAll('.promo-st-chk').forEach(c => { c.checked = pAll.checked; });
+      const execPromo = document.getElementById('execPromoBtn');
+      if (execPromo) {
+        execPromo.onclick = async () => {
+          const ids = Array.from(document.querySelectorAll('.promo-st-chk:checked')).map(c => c.value);
+          const toClass = document.getElementById('promoToSel').value;
+          if (!ids.length) return alert('Select at least 1 student to promote!');
+          await fetch('/?api=promote_students', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ studentIds: ids, targetClass: toClass })
+          });
+          alert('Promoted ' + ids.length + ' students to ' + toClass + '!');
+          selectModule('students');
+        };
+      }
+
+      const printCertBtn = document.getElementById('printCertBtn');
+      if (printCertBtn) {
+        printCertBtn.onclick = () => {
+          const st = rows.find(s => String(s.id) === String(document.getElementById('certStudentSel').value));
+          if (!st) return alert('Select a student first!');
+          printOfficialCertificate(st, document.getElementById('certTypeSel').value, document.getElementById('certRemarksInp').value);
+        };
+      }
+      const markLeftBtn = document.getElementById('markLeftBtn');
+      if (markLeftBtn) {
+        markLeftBtn.onclick = async () => {
+          const sid = document.getElementById('certStudentSel').value;
+          if (!sid || !confirm('Mark this student as LEFT / STRUCK OFF?')) return;
+          await fetch('/?api=update_student_status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ id: sid, status: 'LEFT' })
+          });
+          alert('Student status updated to LEFT.');
+          selectModule('students');
+        };
+      }
+
+      bindEvents('students', 'students');    } else if (key === 'academics') {
       const [years, dbClasses, dbSubjects, allocRows, sylRows, ttRows, lpRows, hwRows, lmsRows, staffRows] = await Promise.all([
         (await fetch('/?api=data&table=academic_years')).json(),
         (await fetch('/?api=data&table=classes')).json(),
