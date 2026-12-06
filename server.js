@@ -498,9 +498,9 @@ const CLIENT_JS = Buffer.from(`
   };
 
   function formatDateDDMMYYYY(val) {
-    if (!val) return new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
+  if (!val) return new Date().toLocaleDateString('en-GB').split('/').join('-');
     const str = String(val).trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+  if (str.length >= 10 && str[4] === '-' && str[7] === '-') {
       const p = str.slice(0, 10).split('-');
       return p[2] + '-' + p[1] + '-' + p[0];
     }
