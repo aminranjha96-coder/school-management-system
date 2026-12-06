@@ -1220,7 +1220,7 @@ const CLIENT_JS = Buffer.from(`
     document.querySelectorAll('aside button[data-key]').forEach(b => b.classList.toggle('active', b.dataset.key === key));
     const mod = MODULES.find(m => m.key === key);
     document.getElementById('modTitle').innerText = mod.name;
-    document.getElementById('subPills').innerHTML = mod.subModules.map(s => '<span class="pill">' + s + '</span>').join('');
+    document.getElementById('subPills').style.display = 'none';
     const ws = document.getElementById('workspace');
     ws.innerHTML = '<div class="panel">Loading ' + mod.name + '...</div>';
 
