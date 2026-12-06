@@ -1377,7 +1377,7 @@ const renderEditDropdown = (stId) =>
         '<div id="stuEditInfoModal" style="display:none;background:#eff6ff;border:2px solid #2563eb;border-radius:12px;padding:18px;margin-bottom:18px">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
             '<h3 style="margin:0;color:#1e3a8a">Edit Student Information — <span id="edStuTitle"></span></h3>' +
-            '<button type="button" class="btn-del" onclick="document.getElementById(\'stuEditInfoModal\').style.display=\'none\'">Close</button>' +
+            '<button type="button" class="btn-del" id="closeEditInfoBtn">Close</button>' +
           '</div>' +
           '<form id="stuEditInfoForm" class="grid-form">' +
             '<input type="hidden" id="edStuId" />' +
@@ -1397,7 +1397,7 @@ const renderEditDropdown = (stId) =>
         '<div id="stuFeePlanModal" style="display:none;background:#f0fdf4;border:2px solid #16a34a;border-radius:12px;padding:18px;margin-bottom:18px">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
             '<h3 style="margin:0;color:#166534">Student Monthly Fee Plan &amp; Challan — <span id="fpStuTitle"></span></h3>' +
-            '<button type="button" class="btn-del" onclick="document.getElementById(\'stuFeePlanModal\').style.display=\'none\'">Close</button>' +
+          '<button type="button" class="btn-del" id="closeFeePlanBtn">Close</button>' +
           '</div>' +
           '<form id="stuFeePlanForm" class="grid-form">' +
             '<input type="hidden" id="fpStuId" />' +
@@ -1787,7 +1787,8 @@ document.querySelectorAll('.stu-edit-dd').forEach(dd => {
         document.getElementById('certStudentSel').value = window.preselectCertStudentId;
         window.preselectCertStudentId = null;
       }
-
+if (document.getElementById('closeEditInfoBtn')) document.getElementById('closeEditInfoBtn').onclick = () => { document.getElementById('stuEditInfoModal').style.display = 'none'; };
+   if (document.getElementById('closeFeePlanBtn')) document.getElementById('closeFeePlanBtn').onclick = () => { document.getElementById('stuFeePlanModal').style.display = 'none'; };
       const edForm = document.getElementById('stuEditInfoForm');
       if (edForm) {
         edForm.onsubmit = async (e) => {
