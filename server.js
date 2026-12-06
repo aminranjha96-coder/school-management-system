@@ -415,14 +415,25 @@ app.use(async (req, res, next) => {
     }
 
     if (api === 'update_student_status' && req.method === 'POST') {
-      const { id, status, class_name } = req.body || {};
+      const body = req.body || {};
+      const { id, ...fields } = body;
       const patch = {};
-      if (status) patch.status = status;
-      if (class_name) patch.class_name = class_name;
+      ['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status', 'monthly_fee_plan', 'fee_discount'].forEach(k => {
+        if (fields[k] !== undefined) patch[k] = fields[k];
+      });
       const st = memoryDB.students.find(s => String(s.id) === String(id));
       if (st) Object.assign(st, patch);
       if (sbConfigured()) {
-        try { await sbFetch(`students?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(patch) }); } catch (_) {}
+        try {
+          await sbFetch(`students?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+        } catch (_) {
+          // Fallback if optional columns are not yet in Supabase
+          const corePatch = {};
+          ['admission_no', 'family_no', 'full_name', 'guardian_name', 'phone', 'class_name', 'dob', 'gender', 'status'].forEach(k => {
+            if (patch[k] !== undefined) corePatch[k] = patch[k];
+          });
+          try { await sbFetch(`students?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(corePatch) }); } catch (__) {}
+        }
       }
       await logAudit(req.headers['x-user'], `Updated student #${id} (${JSON.stringify(patch)})`, 'students');
       return res.json({ ok: true });
@@ -1352,7 +1363,51 @@ const CLIENT_JS = Buffer.from(`
         w.focus();
         w.print();
       };
+const renderEditDropdown = (stId) =>
+        '<select class="stu-edit-dd" data-id="' + stId + '" style="background:#f59e0b;color:#0f172a;font-weight:700;border:none;padding:5px 8px;border-radius:6px;font-size:12px;cursor:pointer;margin-right:6px">' +
+          '<option value="">Edit &#9662;</option>' +
+          '<option value="EDIT_INFO">&#9998; Edit Information</option>' +
+          '<option value="FEE_PLAN">&#128176; Fee Plan</option>' +
+          '<option value="CERTIFICATE">&#128220; Certificate</option>' +
+          '<option value="LEFT">&#128683; Left</option>' +
+          '<option value="RE_ENROLLED">&#9989; Re-enrolled</option>' +
+        '</select>';
 
+      const editModalsHtml =
+        '<div id="stuEditInfoModal" style="display:none;background:#eff6ff;border:2px solid #2563eb;border-radius:12px;padding:18px;margin-bottom:18px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
+            '<h3 style="margin:0;color:#1e3a8a">Edit Student Information — <span id="edStuTitle"></span></h3>' +
+            '<button type="button" class="btn-del" onclick="document.getElementById(\'stuEditInfoModal\').style.display=\'none\'">Close</button>' +
+          '</div>' +
+          '<form id="stuEditInfoForm" class="grid-form">' +
+            '<input type="hidden" id="edStuId" />' +
+            '<div><label style="font-size:11px;font-weight:700">Family ID</label><input id="edStuFam" required /></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Admission No</label><input id="edStuAdm" required /></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Student Full Name</label><input id="edStuName" required /></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Father / Guardian Name</label><input id="edStuGuard" required /></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Mobile Number</label><input id="edStuPhone" required /></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Class &amp; Section</label><select id="edStuClass">' + classOptions + '</select></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Date of Birth</label><input id="edStuDob" type="date" /></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Gender</label><select id="edStuGender"><option value="Male">Male</option><option value="Female">Female</option></select></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Status</label><select id="edStuStatus"><option value="ACTIVE">ACTIVE</option><option value="LEFT">LEFT</option></select></div>' +
+            '<button type="submit" class="btn" style="background:#059669">Save Changes</button>' +
+          '</form>' +
+        '</div>' +
+
+        '<div id="stuFeePlanModal" style="display:none;background:#f0fdf4;border:2px solid #16a34a;border-radius:12px;padding:18px;margin-bottom:18px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
+            '<h3 style="margin:0;color:#166534">Student Monthly Fee Plan &amp; Challan — <span id="fpStuTitle"></span></h3>' +
+            '<button type="button" class="btn-del" onclick="document.getElementById(\'stuFeePlanModal\').style.display=\'none\'">Close</button>' +
+          '</div>' +
+          '<form id="stuFeePlanForm" class="grid-form">' +
+            '<input type="hidden" id="fpStuId" />' +
+            '<div><label style="font-size:11px;font-weight:700">Regular Monthly Tuition Fee (PKR)</label><input id="fpMonthlyInp" type="number" value="1500" required /></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Monthly Sibling/Merit Discount (PKR)</label><input id="fpDiscInp" type="number" value="0" /></div>' +
+            '<div><label style="font-size:11px;font-weight:700">Generate Challan for Month</label><input id="fpMonthInp" value="Dec 2026" /></div>' +
+            '<div style="display:flex;align-items:center;padding-top:16px"><label style="font-size:12px;font-weight:700;color:#166534"><input type="checkbox" id="fpCreateChallanChk" checked /> Also Generate Fee Challan Now</label></div>' +
+            '<button type="submit" class="btn" style="background:#16a34a">Save Fee Plan</button>' +
+          '</form>' +
+        '</div>';
       let stuBody = '';
 
       if (window.stuTab === 'admission') {
@@ -1409,7 +1464,7 @@ const CLIENT_JS = Buffer.from(`
           '<tbody>' + rows.slice(0, 15).map((r, idx) =>
             '<tr><td><span style="background:#dbeafe;color:#1e40af;padding:3px 8px;border-radius:999px;font-weight:800;font-size:11.5px">' + (r.family_no || 'UNLINKED') + '</span></td>' +
             '<td><strong>' + r.admission_no + '</strong></td><td>' + r.full_name + '</td><td>' + r.guardian_name + '</td><td>' + r.class_name + '</td><td>' + r.phone + '</td>' +
-            '<td><button class="btn-id" data-type="STUDENT" data-idx="' + idx + '">ID Card</button>' +
+           '<td><button class="btn-id" data-type="STUDENT" data-idx="' + idx + '">ID Card</button>' + renderEditDropdown(r.id) +
             '<button class="btn-del" data-id="' + r.id + '">Delete</button></td></tr>'
           ).join('') + '</tbody></table>' +
         '</div>';
@@ -1448,7 +1503,7 @@ const CLIENT_JS = Buffer.from(`
               '</select></td>' +
               '<td>' + formatDateDDMMYYYY(r.dob) + '<br><small style="color:#475569">' + calculateAgeText(r.dob) + '</small></td>' +
               '<td>' + r.phone + '</td>' +
-              '<td style="white-space:nowrap"><button class="btn-id" data-type="STUDENT" data-idx="' + origIdx + '">ID Card</button>' +
+             '<td style="white-space:nowrap"><button class="btn-id" data-type="STUDENT" data-idx="' + origIdx + '">ID Card</button>' + renderEditDropdown(r.id) +
               '<button class="btn-del" data-id="' + r.id + '">Delete</button></td>' +
             '</tr>';
           }).join('') + '</tbody></table>' +
@@ -1517,7 +1572,7 @@ const CLIENT_JS = Buffer.from(`
         '</div>';
       }
 
-      ws.innerHTML = stuTabBar + stuBody;
+    ws.innerHTML = stuTabBar + editModalsHtml + stuBody;
 
       document.querySelectorAll('.stu-tab-btn').forEach(b => {
         b.onclick = () => { window.stuTab = b.dataset.tab; selectModule('students'); };
@@ -1673,7 +1728,124 @@ const CLIENT_JS = Buffer.from(`
           selectModule('students');
         };
       }
+document.querySelectorAll('.stu-edit-dd').forEach(dd => {
+        dd.onchange = async () => {
+          const action = dd.value;
+          const sid = dd.dataset.id;
+          dd.value = '';
+          const st = rows.find(x => String(x.id) === String(sid));
+          if (!st || !action) return;
 
+          if (action === 'LEFT') {
+            if (!confirm('Mark ' + st.full_name + ' as LEFT?')) return;
+            await fetch('/?api=update_student_status', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+              body: JSON.stringify({ id: sid, status: 'LEFT' })
+            });
+            selectModule('students');
+          } else if (action === 'RE_ENROLLED') {
+            await fetch('/?api=update_student_status', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+              body: JSON.stringify({ id: sid, status: 'ACTIVE' })
+            });
+            alert(st.full_name + ' has been Re-enrolled (ACTIVE)!');
+            selectModule('students');
+          } else if (action === 'CERTIFICATE') {
+            window.stuTab = 'certificates';
+            window.preselectCertStudentId = sid;
+            selectModule('students');
+          } else if (action === 'EDIT_INFO') {
+            const m = document.getElementById('stuEditInfoModal');
+            m.style.display = 'block';
+            document.getElementById('edStuTitle').innerText = st.full_name;
+            document.getElementById('edStuId').value = st.id;
+            document.getElementById('edStuFam').value = st.family_no || '';
+            document.getElementById('edStuAdm').value = st.admission_no || '';
+            document.getElementById('edStuName').value = st.full_name || '';
+            document.getElementById('edStuGuard').value = st.guardian_name || '';
+            document.getElementById('edStuPhone').value = st.phone || '';
+            document.getElementById('edStuClass').value = st.class_name || '';
+            document.getElementById('edStuDob').value = st.dob || '';
+            document.getElementById('edStuGender').value = st.gender || 'Male';
+            document.getElementById('edStuStatus').value = st.status || 'ACTIVE';
+            m.scrollIntoView({ behavior: 'smooth' });
+          } else if (action === 'FEE_PLAN') {
+            const fm = document.getElementById('stuFeePlanModal');
+            fm.style.display = 'block';
+            document.getElementById('fpStuTitle').innerText = st.full_name + ' (' + st.class_name + ')';
+            document.getElementById('fpStuId').value = st.id;
+            document.getElementById('fpMonthlyInp').value = st.monthly_fee_plan || 1500;
+            document.getElementById('fpDiscInp').value = st.fee_discount || 0;
+            fm.scrollIntoView({ behavior: 'smooth' });
+          }
+        };
+      });
+
+      if (window.preselectCertStudentId && document.getElementById('certStudentSel')) {
+        document.getElementById('certStudentSel').value = window.preselectCertStudentId;
+        window.preselectCertStudentId = null;
+      }
+
+      const edForm = document.getElementById('stuEditInfoForm');
+      if (edForm) {
+        edForm.onsubmit = async (e) => {
+          e.preventDefault();
+          await fetch('/?api=update_student_status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({
+              id: document.getElementById('edStuId').value,
+              family_no: document.getElementById('edStuFam').value,
+              admission_no: document.getElementById('edStuAdm').value,
+              full_name: document.getElementById('edStuName').value,
+              guardian_name: document.getElementById('edStuGuard').value,
+              phone: document.getElementById('edStuPhone').value,
+              class_name: document.getElementById('edStuClass').value,
+              dob: document.getElementById('edStuDob').value,
+              gender: document.getElementById('edStuGender').value,
+              status: document.getElementById('edStuStatus').value
+            })
+          });
+          alert('Student information updated!');
+          selectModule('students');
+        };
+      }
+
+      const fpForm = document.getElementById('stuFeePlanForm');
+      if (fpForm) {
+        fpForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const sid = document.getElementById('fpStuId').value;
+          const st = rows.find(x => String(x.id) === String(sid));
+          const mFee = Number(document.getElementById('fpMonthlyInp').value || 0);
+          const disc = Number(document.getElementById('fpDiscInp').value || 0);
+          const netFee = Math.max(0, mFee - disc);
+
+          await fetch('/?api=update_student_status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+            body: JSON.stringify({ id: sid, monthly_fee_plan: mFee, fee_discount: disc })
+          });
+
+          if (document.getElementById('fpCreateChallanChk').checked && st) {
+            await fetch('/?api=data&table=fee_challans', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+              body: JSON.stringify({
+                challan_no: 'CH-' + Math.floor(100000 + Math.random() * 900000),
+                student_name: st.full_name + ' (' + (st.admission_no || '') + ' | ' + (st.family_no || '') + ')',
+                month: document.getElementById('fpMonthInp').value || 'Monthly Fee',
+                amount_due: netFee,
+                amount_paid: 0
+              })
+            });
+          }
+          alert('Fee Plan saved (Net Monthly Fee: PKR ' + netFee.toLocaleString() + ')!');
+          selectModule('students');
+        };
+      }
       bindEvents('students', 'students');    } else if (key === 'academics') {
       const [years, dbClasses, dbSubjects, allocRows, sylRows, ttRows, lpRows, hwRows, lmsRows, staffRows] = await Promise.all([
         (await fetch('/?api=data&table=academic_years')).json(),
