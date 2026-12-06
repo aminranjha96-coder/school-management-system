@@ -1266,7 +1266,6 @@ const CLIENT_JS = Buffer.from(`
           '<tbody>' + allocRows.map(r => '<tr><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.teacher_name + '</td>' +
           '<td><button class="btn-del" data-table="subject_allocations" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table>' +
         '</div>';
-      }
       } else if (acadTab === 'syllabus') {
         tabBodyHtml = '<div class="panel">' +
           '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
