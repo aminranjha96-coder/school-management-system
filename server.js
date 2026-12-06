@@ -492,22 +492,14 @@ const CLIENT_JS = Buffer.from(`
     return { items, overallGrade, overallRemark };
   }
 
-  function initERP() {
-    const lBtn = document.getElementById('loginBtn');
-    const outBtn = document.getElementById('logoutBtn');
-    if (lBtn) lBtn.onclick = doLogin;
-    if (outBtn) outBtn.onclick = logout;
+  window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('loginBtn').onclick = doLogin;
+    document.getElementById('logoutBtn').onclick = logout;
     document.querySelectorAll('aside button[data-key]').forEach(btn => {
       btn.onclick = () => selectModule(btn.dataset.key, btn);
     });
     if (currentUser) fetchBrandingAndApp();
-  }
-
-  if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', initERP);
-  } else {
-    initERP();
-  }
+  });
 
   async function fetchBrandingAndApp() {
     try {
@@ -612,8 +604,8 @@ const CLIENT_JS = Buffer.from(`
 
   function downloadSampleCSV(type) {
     const content = type === 'students'
-      ? 'admission_no,full_name,class_name,guardian_name,phone,gender,dob,status\\nADM-101,Muhammad Bilal,Play Group - Butterfly,Tariq Mahmood,0300-1234567,Male,2021-05-14,ACTIVE\\nADM-102,Ayesha Noor,Nursery - Rainbow,Muhammad Ashraf,0301-7654321,Female,2020-08-22,ACTIVE'
-      : 'emp_code,full_name,designation,department,basic_salary\\nEMP-01,Ms. Uzma Amin,Principal & STEAM Lead,Administration,65000\\nEMP-02,Sir Kamran Ali,Senior Science Teacher,Academics,42000';
+      ? 'admission_no,full_name,class_name,guardian_name,phone,gender,dob,status\nADM-101,Muhammad Bilal,Play Group - Butterfly,Tariq Mahmood,0300-1234567,Male,2021-05-14,ACTIVE\nADM-102,Ayesha Noor,Nursery - Rainbow,Muhammad Ashraf,0301-7654321,Female,2020-08-22,ACTIVE'
+      : 'emp_code,full_name,designation,department,basic_salary\nEMP-01,Ms. Uzma Amin,Principal & STEAM Lead,Administration,65000\nEMP-02,Sir Kamran Ali,Senior Science Teacher,Academics,42000';
     const blob = new Blob([content], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -622,7 +614,7 @@ const CLIENT_JS = Buffer.from(`
   }
 
   function parseCSV(text) {
-    const lines = text.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (lines.length < 2) return [];
     const headers = lines[0].split(',').map(h => h.trim());
     return lines.slice(1).map(line => {
@@ -837,7 +829,7 @@ const CLIENT_JS = Buffer.from(`
       ctx.stroke();
       ctx.fillStyle = '#92400e';
       ctx.font = 'bold 13.5px system-ui, sans-serif';
-      ctx.fillText('📌 ' + (reminderText || "Please check & sign your child's homework diary daily."), 46, curY + 25);
+      ctx.fillText('📌 ' + (reminderText || 'Please check and sign the homework diary daily.'), 46, curY + 25);
       curY += 56;
     } else {
       curY += 18;
@@ -855,8 +847,8 @@ const CLIENT_JS = Buffer.from(`
     ctx.fillStyle = '#334155';
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText("Teacher's Signature", 128, curY + 46);
-    ctx.fillText("Principal's Signature", canvasW - 128, curY + 46);
+    ctx.fillText('Teacher Signature', 128, curY + 46);
+    ctx.fillText('Principal Signature', canvasW - 128, curY + 46);
 
     ctx.fillStyle = theme.footerText;
     ctx.font = '900 13px system-ui, sans-serif';
@@ -892,7 +884,7 @@ const CLIENT_JS = Buffer.from(`
 
     const jpgBlob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.95));
     const jpgFile = new File([jpgBlob], fileName, { type: 'image/jpeg' });
-    const caption = '*' + schoolBranding.school_name + '*\\n' + (opts.mode === 'DIARY' ? 'Daily Homework Diary' : 'Term Syllabus') + ' — *' + opts.className + '* (' + opts.dateOrTerm + ')';
+    const caption = '*' + schoolBranding.school_name + '*\n' + (opts.mode === 'DIARY' ? 'Daily Homework Diary' : 'Term Syllabus') + ' — *' + opts.className + '* (' + opts.dateOrTerm + ')';
 
     if (navigator.canShare && navigator.canShare({ files: [jpgFile] })) {
       try {
@@ -1806,143 +1798,3 @@ const CLIENT_JS = Buffer.from(`
             '<select name="class_or_dept" required>' + classOptions + '</select>' +
             '<input name="from_date" type="date" value="' + attSelectedDate + '" required />' +
             '<input name="to_date" type="date" value="' + attSelectedDate + '" required />' +
-            '<input name="reason" placeholder="Leave Reason (Sick / Urgent Work)" required />' +
-            '<input type="hidden" name="status" value="PENDING" />' +
-            '<button class="btn" type="submit">Submit Leave Request</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Student</th><th>Class</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>' +
-          '<tbody>' + stLeaves.map(r => '<tr><td><strong>' + r.applicant_name + '</strong></td><td>' + r.class_or_dept + '</td><td>' + formatDateDDMMYYYY(r.from_date) + '</td><td>' + formatDateDDMMYYYY(r.to_date) + '</td><td>' + r.reason + '</td>' +
-          '<td><strong>' + r.status + '</strong></td>' +
-          '<td><button type="button" class="btn-print lv-act-btn" data-id="' + r.id + '" data-st="APPROVED">Approve</button>' +
-          '<button type="button" class="btn-del lv-act-btn" data-id="' + r.id + '" data-st="REJECTED">Reject</button></td></tr>').join('') + '</tbody></table></div>';
-      } else if (attTab === 'staff_leave') {
-        const sfLeaves = allLeaves.filter(l => l.applicant_type === 'Staff');
-        attBody = '<div class="panel"><h3>Teacher &amp; Staff Leave Requests</h3>' +
-          '<form class="grid-form att-simple-form" data-table="leave_requests">' +
-            '<input type="hidden" name="applicant_type" value="Staff" />' +
-            '<select name="applicant_name" required>' + staffOptions + '</select>' +
-            '<select name="class_or_dept"><option>Casual Leave</option><option>Sick Leave</option><option>Short Leave</option><option>Annual Leave</option></select>' +
-            '<input name="from_date" type="date" value="' + attSelectedDate + '" required />' +
-            '<input name="to_date" type="date" value="' + attSelectedDate + '" required />' +
-            '<input name="reason" placeholder="Leave Reason" required />' +
-            '<input type="hidden" name="status" value="PENDING" />' +
-            '<button class="btn" type="submit">Submit Staff Leave</button>' +
-          '</form>' +
-          '<table><thead><tr><th>Staff Name</th><th>Leave Type</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>' +
-          '<tbody>' + sfLeaves.map(r => '<tr><td><strong>' + r.applicant_name + '</strong></td><td>' + r.class_or_dept + '</td><td>' + formatDateDDMMYYYY(r.from_date) + '</td><td>' + formatDateDDMMYYYY(r.to_date) + '</td><td>' + r.reason + '</td>' +
-          '<td><strong>' + r.status + '</strong></td>' +
-          '<td><button type="button" class="btn-print lv-act-btn" data-id="' + r.id + '" data-st="APPROVED">Approve</button>' +
-          '<button type="button" class="btn-del lv-act-btn" data-id="' + r.id + '" data-st="REJECTED">Reject</button></td></tr>').join('') + '</tbody></table></div>';
-      } else if (attTab === 'daily_summary') {
-        const activeStudents = allStudents.filter(s => (s.status || 'ACTIVE') === 'ACTIVE');
-        const dayRecords = allAttendance.filter(a => a.person_type === 'Student' && a.att_date === reportDate);
-        const sectionSet = new Set(classList.map(c => c.class_name + ' - ' + c.section_name));
-        activeStudents.forEach(s => { if (s.class_name) sectionSet.add(s.class_name); });
-
-        let grandTotal = 0, grandPresent = 0, grandAbsent = 0, grandLeave = 0;
-        const summaryRows = Array.from(sectionSet).map(secName => {
-          const secStudents = activeStudents.filter(s => s.class_name === secName);
-          const secAtt = dayRecords.filter(a => a.class_name === secName);
-          const totalSt = secStudents.length;
-          const presentCount = secAtt.filter(a => a.status === 'PRESENT' || a.status === 'LATE').length;
-          const absentCount = secAtt.filter(a => a.status === 'ABSENT').length;
-          const leaveCount = secAtt.filter(a => a.status === 'LEAVE').length;
-          const pct = totalSt > 0 ? ((presentCount / totalSt) * 100).toFixed(1) + '%' : '0.0%';
-
-          grandTotal += totalSt;
-          grandPresent += presentCount;
-          grandAbsent += absentCount;
-          grandLeave += leaveCount;
-
-          return { secName, totalSt, presentCount, absentCount, leaveCount, pct };
-        }).filter(r => r.totalSt > 0 || r.presentCount > 0 || r.absentCount > 0);
-
-        const grandPct = grandTotal > 0 ? ((grandPresent / grandTotal) * 100).toFixed(1) + '%' : '0.0%';
-
-        attBody = '<div class="panel">' +
-          '<div class="bulk-bar" style="background:#eff6ff;border-color:#bfdbfe">' +
-            '<div><strong>Daily Class &amp; Section-Wise Attendance Report:</strong> Total Students, Present, Absent &amp; Present Percentage.</div>' +
-            '<div style="display:flex;gap:8px;align-items:center">' +
-              '<label style="font-weight:600;font-size:12.5px">Report Date:</label>' +
-              '<input type="date" id="repDateSel" value="' + reportDate + '" />' +
-              '<button type="button" class="btn-print" id="printDailySumBtn">Print A4 Summary Report</button>' +
-            '</div>' +
-          '</div>' +
-          '<table id="dailySumTable"><thead><tr><th>Class &amp; Section</th><th>Total Students</th><th>Total Present</th><th>Total Absent</th><th>On Leave</th><th>Present Percentage (%)</th></tr></thead>' +
-          '<tbody>' + (summaryRows.length
-            ? summaryRows.map(r => '<tr><td><strong>' + r.secName + '</strong></td><td>' + r.totalSt + '</td><td style="color:#166534;font-weight:700">' + r.presentCount + '</td><td style="color:#dc2626;font-weight:700">' + r.absentCount + '</td><td>' + r.leaveCount + '</td><td><strong>' + r.pct + '</strong></td></tr>').join('') +
-              '<tr style="background:#f1f5f9;font-weight:800"><td>GRAND TOTAL</td><td>' + grandTotal + '</td><td style="color:#166534">' + grandPresent + '</td><td style="color:#dc2626">' + grandAbsent + '</td><td>' + grandLeave + '</td><td>' + grandPct + '</td></tr>'
-            : '<tr><td colspan="6" style="text-align:center;color:#64748b">No students or attendance records found for ' + formatDateDDMMYYYY(reportDate) + '.</td></tr>'
-          ) + '</tbody></table>' +
-        '</div>';
-      } else if (attTab === 'age_list') {
-        const activeStudents = allStudents.filter(s => (s.status || 'ACTIVE') === 'ACTIVE');
-        const filteredAge = ageFilterClass === 'ALL' ? activeStudents : activeStudents.filter(s => s.class_name === ageFilterClass);
-
-        attBody = '<div class="panel">' +
-          '<div class="bulk-bar" style="background:#f0fdf4;border-color:#bbf7d0">' +
-            '<div><strong>Age-Wise Student List (' + filteredAge.length + ' Students):</strong> Automatic age calculation from Date of Birth.</div>' +
-            '<div style="display:flex;gap:8px;align-items:center">' +
-              '<select id="ageClassFilter"><option value="ALL">All Classes &amp; Sections</option>' + classOptions + '</select>' +
-              '<button type="button" class="btn-print" id="printAgeListBtn">Print A4 Age List</button>' +
-            '</div>' +
-          '</div>' +
-          '<table id="ageListTable"><thead><tr><th>Adm No</th><th>Student Name</th><th>Father Name</th><th>Class &amp; Section</th><th>Date of Birth</th><th>Exact Age</th></tr></thead>' +
-          '<tbody>' + filteredAge.map(s => '<tr><td><strong>' + (s.admission_no || '-') + '</strong></td><td>' + s.full_name + '</td><td>' + (s.guardian_name || '-') + '</td><td>' + s.class_name + '</td>' +
-          '<td>' + (s.dob ? formatDateDDMMYYYY(s.dob) : '<span style="color:#dc2626">Not Set</span>') + '</td>' +
-          '<td><strong>' + calculateAgeText(s.dob) + '</strong></td></tr>').join('') + '</tbody></table>' +
-        '</div>';
-      } else if (attTab === 'strength_report') {
-        const activeStudents = allStudents.filter(s => (s.status || 'ACTIVE') === 'ACTIVE');
-        const sectionSet = new Set(classList.map(c => c.class_name + ' - ' + c.section_name));
-        activeStudents.forEach(s => { if (s.class_name) sectionSet.add(s.class_name); });
-
-        let totalBoys = 0, totalGirls = 0, totalAll = 0;
-        const strengthRows = Array.from(sectionSet).map(secName => {
-          const list = activeStudents.filter(s => s.class_name === secName);
-          const boys = list.filter(s => String(s.gender || '').toLowerCase() === 'male').length;
-          const girls = list.filter(s => String(s.gender || '').toLowerCase() === 'female').length;
-          const tot = list.length;
-          totalBoys += boys;
-          totalGirls += girls;
-          totalAll += tot;
-          return { secName, boys, girls, tot };
-        }).filter(r => r.tot > 0);
-
-        attBody = '<div class="panel">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">' +
-            '<div><h3 style="margin:0">Class &amp; Section-Wise Student Strength Report</h3><small style="color:#475569">Total Active Enrollment: ' + totalAll + ' Students (Boys: ' + totalBoys + ' | Girls: ' + totalGirls + ')</small></div>' +
-            '<button type="button" class="btn-print" id="printStrengthBtn">Print A4 Strength Report</button>' +
-          '</div>' +
-          '<table id="strengthTable"><thead><tr><th>Class &amp; Section</th><th>Boys (Male)</th><th>Girls (Female)</th><th>Total Strength</th></tr></thead>' +
-          '<tbody>' + (strengthRows.length
-            ? strengthRows.map(r => '<tr><td><strong>' + r.secName + '</strong></td><td>' + r.boys + '</td><td>' + r.girls + '</td><td><strong>' + r.tot + '</strong></td></tr>').join('') +
-              '<tr style="background:#f1f5f9;font-weight:800"><td>TOTAL SCHOOL STRENGTH</td><td>' + totalBoys + '</td><td>' + totalGirls + '</td><td>' + totalAll + '</td></tr>'
-            : '<tr><td colspan="4" style="text-align:center;color:#64748b">No active students enrolled yet.</td></tr>'
-          ) + '</tbody></table>' +
-        '</div>';
-      }
-
-      ws.innerHTML = attTabBar + attBody;
-
-      document.querySelectorAll('.att-tab-btn').forEach(b => {
-        b.onclick = () => { attTab = b.dataset.tab; selectModule('attendance'); };
-      });
-
-      const clsSel = document.getElementById('attClassSel');
-      if (clsSel) {
-        clsSel.value = attSelectedClass;
-        clsSel.onchange = () => { attSelectedClass = clsSel.value; selectModule('attendance'); };
-      }
-      const dtSel = document.getElementById('attDateSel');
-      if (dtSel) dtSel.onchange = () => { attSelectedDate = dtSel.value; selectModule('attendance'); };
-      const absTrackDt = document.getElementById('absTrackerDateSel');
-      if (absTrackDt) absTrackDt.onchange = () => { attSelectedDate = absTrackDt.value; selectModule('attendance'); };
-
-      const markAllBtn = document.getElementById('markAllPresentBtn');
-      if (markAllBtn) {
-        markAllBtn.onclick = () => document.querySelectorAll('input[type="radio"][value="PRESENT"]').forEach(r => { r.checked = true; });
-      }
-      const saveBulkBtn = document.getElementById('saveBulkAttBtn');
-      if (saveBulkBtn) {
-        saveBulk
