@@ -3190,7 +3190,7 @@ app.get('/app.js', (req, res) => {
   res.send(Buffer.from(CLIENT_JS, 'base64').toString('utf8'));
 });
 
-app.get('*', (req, res) => {
+app.use((req, res) => {
   const navItems = SYSTEM_CATALOG.map((m, idx) =>
     `<button data-key="${m.key}" class="${idx === 0 ? 'active' : ''}">${m.name}</button>`
   ).join('');
