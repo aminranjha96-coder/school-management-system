@@ -2037,6 +2037,73 @@ if (document.getElementById('closeEditInfoBtn')) document.getElementById('closeE
             '<button class="btn" type="submit">Assign Subject &amp; Teacher</button>' +
           '</form>' +
           '<table><thead><tr><th>Class &amp; Section</th><th>Subject</th><th>Assigned Teacher</th><th>Action</th></tr></thead>' +
+          const btnAutoGenTT = document.getElementById('btnAutoGenerateTT');
+if (btnAutoGenTT) {
+  btnAutoGenTT.onclick = async () => {
+    const form = btnAutoGenTT.closest('form');
+    const className = form ? form.querySelector('[name="class_name"]')?.value : '';
+    const subjectName = form ? form.querySelector('[name="subject_name"]')?.value || 'General' : 'General';
+    const teacherName = form ? form.querySelector('[name="teacher_name"]')?.value || 'Assigned Teacher' : 'Assigned Teacher';
+    const openVal = document.getElementById('ttOpenTime')?.value || '08:15';
+    const offVal = document.getElementById('ttOffTime')?.value || '13:30';
+    const profile = document.getElementById('ttDayProfile')?.value || 'MON_THU';
+
+    if (!className) return alert('Please select a Class first.');
+
+    const breakMins = profile === 'FRI' ? 15 : 20;
+    const days = profile === 'FRI' ? ['Friday'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+
+    const toMins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const to12h = (mins) => {
+      const h24 = Math.floor(mins / 60);
+      const m = mins % 60;
+      const ap = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ap}`;
+    };
+
+    const startM = toMins(openVal);
+    const endM = toMins(offVal);
+    const periodCount = 9; // 0th Period through 8th Period
+    const perLen = Math.floor(Math.max(45, (endM - startM) - breakMins) / periodCount);
+
+    const slots = [];
+    let cur = startM;
+    for (let p = 0; p < periodCount; p++) {
+      const label = p === 0 ? '0th Period' : `${p}${p === 1 ? 'st' : p === 2 ? 'nd' : p === 3 ? 'rd' : 'th'} Period`;
+      const s = cur;
+      const e = (p === periodCount - 1) ? endM : (cur + perLen);
+      slots.push({ period_no: label, time_slot: `${to12h(s)} - ${to12h(e)}`, subject_name: subjectName });
+      cur = e;
+
+      if (p === 4) {
+        const bs = cur;
+        const be = Math.min(endM, cur + breakMins);
+        slots.push({ period_no: `Break (${breakMins} min)`, time_slot: `${to12h(bs)} - ${to12h(be)}`, subject_name: 'Break' });
+        cur = be;
+      }
+    }
+
+    const rowsToInsert = [];
+    for (const day_name of days) {
+      for (const sl of slots) {
+        rowsToInsert.push({
+          class_name: className,
+          day_name,
+          period_no: sl.period_no,
+          time_slot: sl.time_slot,
+          subject_name: sl.subject_name,
+          teacher_name: sl.subject_name === 'Break' ? '-' : teacherName
+        });
+      }
+    }
+
+    const { error } = await sb.from('class_timetable').insert(rowsToInsert);
+    if (error) return alert('Error generating timetable: ' + error.message);
+    alert(`Generated ${rowsToInsert.length} timetable rows (${profile === 'FRI' ? 'Friday 15m break' : 'Mon–Thu 20m break'}).`);
+    if (typeof loadAcademicTab === 'function') loadAcademicTab('timetable');
+  };
+}
           '<tbody>' + allocRows.map(r => '<tr><td>' + r.class_name + '</td><td><strong>' + r.subject_name + '</strong></td><td>' + r.teacher_name + '</td>' +
           '<td><button class="btn-del" data-table="subject_allocations" data-id="' + r.id + '">Delete</button></td></tr>').join('') + '</tbody></table>' +
         '</div>';
@@ -2084,6 +2151,16 @@ if (document.getElementById('closeEditInfoBtn')) document.getElementById('closeE
             '<select name="subject_name" required>' + subjectOptions + '</select>' +
             '<select name="teacher_name" required>' + teacherOptions + '</select>' +
             '<button class="btn" type="submit">Add Period</button>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px">' +
+          '<strong style="font-size:12px;color:#0369a1">Auto Timetable (0th–8th):</strong>' +
+          '<label style="font-size:11.5px">Open <input type="time" id="ttOpenTime" value="08:15" /></label>' +
+          '<label style="font-size:11.5px">Off <input type="time" id="ttOffTime" value="13:30" /></label>' +
+          '<select id="ttDayProfile" onchange="document.getElementById(\'ttOffTime\').value = this.value === \'FRI\' ? \'12:30\' : \'13:30\'">' +
+            '<option value="MON_THU">Mon–Thu (20m Break)</option>' +
+            '<option value="FRI">Friday (15m Break)</option>' +
+          '</select>' +
+          '<button type="button" id="btnAutoGenerateTT" style="background:#0f766e;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:700">Auto Generate (0–8)</button>' +
+        '</div>' +
           '</form>' +
           '<table><thead><tr><th>Class</th><th>Day</th><th>Period</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Action</th></tr></thead>' +
           '<tbody>' + filteredTT.map(r => '<tr><td><strong>' + r.class_name + '</strong></td><td>' + r.day_name + '</td><td>' + r.period_no + '</td><td>' + r.time_slot + '</td><td>' + r.subject_name + '</td><td>' + r.teacher_name + '</td>' +
