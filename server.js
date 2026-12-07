@@ -1276,7 +1276,11 @@ const CLIENT_JS = Buffer.from(`
       '</div>';
 const printAdmissionForm = (st, feeObj) => {
         const isBlank = !st;
-        const w = window.open('', '_blank', 'width=880,height=960');
+        const w = window.open('', '_blank', 'width=880,height=980');
+        if (!w) {
+          alert('Please allow popups to print the Admission Form (Student record is saved).');
+          return;
+        }
         const logoHtml = schoolBranding.school_logo
           ? '<img src="' + schoolBranding.school_logo + '" style="height:68px;width:68px;object-fit:contain;border-radius:10px" />'
           : '<div style="width:68px;height:68px;background:#1e3a8a;color:#fbbf24;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px">TLZ</div>';
@@ -1286,29 +1290,30 @@ const printAdmissionForm = (st, feeObj) => {
 
         const val = (v) => isBlank ? '&nbsp;' : (v || '-');
         const feeSection = (!isBlank && feeObj)
-          ? '<h4 style="margin:14px 0 6px;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:3px">INITIAL ADMISSION FEE SUMMARY</h4>' +
-            '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
-              '<tr><td style="border:1px solid #cbd5e1;padding:5px"><strong>Admission Fee:</strong> PKR ' + Number(feeObj.admission_fee || 0).toLocaleString() + '</td>' +
-              '<td style="border:1px solid #cbd5e1;padding:5px"><strong>Monthly Fee:</strong> PKR ' + Number(feeObj.monthly_fee || 0).toLocaleString() + '</td>' +
-              '<td style="border:1px solid #cbd5e1;padding:5px"><strong>Stationery / Annual / Misc:</strong> PKR ' + Number((feeObj.stationary_charges || 0) + (feeObj.annual_charges || 0) + (feeObj.misc_charges || 0)).toLocaleString() + '</td></tr>' +
-              '<tr style="background:#eff6ff"><td style="border:1px solid #cbd5e1;padding:5px"><strong>Discount:</strong> PKR ' + Number(feeObj.discount_amount || 0).toLocaleString() + '</td>' +
-              '<td style="border:1px solid #cbd5e1;padding:5px"><strong>Net Payable:</strong> PKR ' + Number(feeObj.net_total || 0).toLocaleString() + '</td>' +
-              '<td style="border:1px solid #cbd5e1;padding:5px"><strong>Paid / Balance:</strong> PKR ' + Number(feeObj.amount_paid || 0).toLocaleString() + ' / PKR ' + Math.max(0, Number(feeObj.net_total || 0) - Number(feeObj.amount_paid || 0)).toLocaleString() + '</td></tr>' +
+          ? '<h4 style="margin:12px 0 4px;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:3px">4. INITIAL ADMISSION FEE SUMMARY</h4>' +
+            '<table class="frm">' +
+              '<tr><td><strong>Admission Fee:</strong> PKR ' + Number(feeObj.admission_fee || 0).toLocaleString() + '</td>' +
+              '<td><strong>Monthly Fee:</strong> PKR ' + Number(feeObj.monthly_fee || 0).toLocaleString() + '</td>' +
+              '<td><strong>Stationery / Annual / Misc:</strong> PKR ' + Number((feeObj.stationary_charges || 0) + (feeObj.annual_charges || 0) + (feeObj.misc_charges || 0)).toLocaleString() + '</td></tr>' +
+              '<tr style="background:#eff6ff"><td><strong>Discount:</strong> PKR ' + Number(feeObj.discount_amount || 0).toLocaleString() + '</td>' +
+              '<td><strong>Net Payable:</strong> PKR ' + Number(feeObj.net_total || 0).toLocaleString() + '</td>' +
+              '<td><strong>Paid / Balance:</strong> PKR ' + Number(feeObj.amount_paid || 0).toLocaleString() + ' / PKR ' + Math.max(0, Number(feeObj.net_total || 0) - Number(feeObj.amount_paid || 0)).toLocaleString() + '</td></tr>' +
             '</table>'
           : '';
 
         w.document.write('<!DOCTYPE html><html><head><title>' + (isBlank ? 'Blank Admission Form' : 'Admission Form - ' + st.full_name) + '</title>' +
-          '<style>@page{size:A4;margin:12mm}body{font-family:system-ui,sans-serif;color:#0f172a;margin:0}' +
-          '.box{border:3px double #1e3a8a;border-radius:10px;padding:18px;min-height:940px;position:relative}' +
-          'table.frm{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}' +
-          'table.frm td{border:1px solid #94a3b8;padding:8px 10px}' +
-          'td.lbl{background:#f1f5f9;font-weight:700;width:24%}' +
+          '<style>@page{size:A4;margin:10mm}body{font-family:system-ui,sans-serif;color:#0f172a;margin:0}' +
+          '.box{border:3px double #1e3a8a;border-radius:10px;padding:15px;min-height:950px;position:relative}' +
+          'table.frm{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}' +
+          'table.frm td{border:1px solid #94a3b8;padding:6px 9px}' +
+          'td.lbl{background:#f1f5f9;font-weight:700;width:23%}' +
+          '.chk-row{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;padding:6px 2px}' +
           '</style></head><body><div class="box">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1e3a8a;padding-bottom:10px;margin-bottom:12px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1e3a8a;padding-bottom:8px;margin-bottom:10px">' +
             '<div style="display:flex;align-items:center;gap:12px">' + logoHtml +
-              '<div><h1 style="margin:0;color:#1e3a8a;font-size:19px">' + schoolBranding.school_name + '</h1>' +
-              '<div style="font-size:12px;color:#475569">' + schoolBranding.school_address + ' | Ph: ' + schoolBranding.school_phone + '</div>' +
-              '<div style="margin-top:6px;display:inline-block;background:#1e3a8a;color:#fbbf24;padding:3px 12px;border-radius:5px;font-weight:800;font-size:13px">STUDENT ADMISSION FORM (SESSION 2026-2027)</div></div>' +
+              '<div><h1 style="margin:0;color:#1e3a8a;font-size:18px">' + schoolBranding.school_name + '</h1>' +
+              '<div style="font-size:11.5px;color:#475569">' + schoolBranding.school_address + ' | Ph: ' + schoolBranding.school_phone + '</div>' +
+              '<div style="margin-top:5px;display:inline-block;background:#1e3a8a;color:#fbbf24;padding:3px 12px;border-radius:5px;font-weight:800;font-size:12.5px">STUDENT ADMISSION FORM (SESSION 2026-2027)</div></div>' +
             '</div>' +
             photoBox +
           '</div>' +
@@ -1319,33 +1324,42 @@ const printAdmissionForm = (st, feeObj) => {
             '<tr><td class="lbl">Admission Date</td><td>' + (isBlank ? '____ - ____ - 2026' : formatDateDDMMYYYY()) + '</td><td class="lbl">Class &amp; Section</td><td><strong>' + val(st && st.class_name) + '</strong></td></tr>' +
           '</table>' +
 
-          '<h4 style="margin:14px 0 4px;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:3px">2. STUDENT PARTICULARS</h4>' +
+          '<h4 style="margin:12px 0 4px;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:3px">2. STUDENT PARTICULARS</h4>' +
           '<table class="frm">' +
             '<tr><td class="lbl">Student Full Name</td><td colspan="3"><strong>' + val(st && st.full_name) + '</strong></td></tr>' +
             '<tr><td class="lbl">Date of Birth</td><td>' + (isBlank ? '____ - ____ - ______' : formatDateDDMMYYYY(st.dob) + ' (' + calculateAgeText(st.dob) + ')') + '</td><td class="lbl">Gender</td><td>' + val(st && st.gender) + '</td></tr>' +
             '<tr><td class="lbl">B-Form / NADRA No.</td><td>&nbsp;</td><td class="lbl">Religion / Nationality</td><td>Islam / Pakistani</td></tr>' +
-            '<tr><td class="lbl">Previous School</td><td colspan="3">&nbsp;</td></tr>' +
+            '<tr><td class="lbl">Blood Group / Medical</td><td>&nbsp;</td><td class="lbl">Previous School</td><td>&nbsp;</td></tr>' +
           '</table>' +
 
-          '<h4 style="margin:14px 0 4px;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:3px">3. FATHER / GUARDIAN &amp; CONTACT DETAILS</h4>' +
+          '<h4 style="margin:12px 0 4px;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:3px">3. PARENTS / GUARDIAN &amp; CONTACT DETAILS</h4>' +
           '<table class="frm">' +
             '<tr><td class="lbl">Father / Guardian Name</td><td><strong>' + val(st && st.guardian_name) + '</strong></td><td class="lbl">Father CNIC No.</td><td>&nbsp;</td></tr>' +
-            '<tr><td class="lbl">Mobile / WhatsApp No.</td><td><strong>' + val(st && st.phone) + '</strong></td><td class="lbl">Occupation</td><td>&nbsp;</td></tr>' +
+            '<tr><td class="lbl">Mother Name</td><td>&nbsp;</td><td class="lbl">Occupation</td><td>&nbsp;</td></tr>' +
+            '<tr><td class="lbl">Mobile / WhatsApp No.</td><td><strong>' + val(st && st.phone) + '</strong></td><td class="lbl">Emergency Contact</td><td>&nbsp;</td></tr>' +
             '<tr><td class="lbl">Residential Address</td><td colspan="3">&nbsp;</td></tr>' +
           '</table>' +
 
           feeSection +
 
-          '<div style="margin-top:16px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;line-height:1.5">' +
+          '<h4 style="margin:12px 0 4px;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:3px">DOCUMENTS ATTACHED</h4>' +
+          '<div class="chk-row">' +
+            '<span>&#9744; B-Form / Birth Cert.</span>' +
+            '<span>&#9744; Father CNIC Copy</span>' +
+            '<span>&#9744; Leaving / Result Cert.</span>' +
+            '<span>&#9744; Passport Photos</span>' +
+          '</div>' +
+
+          '<div style="margin-top:10px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;line-height:1.45">' +
             '<strong>UNDERTAKING BY PARENT / GUARDIAN:</strong> I hereby declare that the particulars given above are true and correct. I undertake to abide by all rules, discipline, uniform, and fee policies of <strong>' + schoolBranding.school_name + '</strong>.' +
           '</div>' +
 
-          '<div style="display:flex;justify-content:space-between;margin-top:55px;font-size:12px;font-weight:700;text-align:center">' +
+          '<div style="display:flex;justify-content:space-between;margin-top:46px;font-size:11.5px;font-weight:700;text-align:center">' +
             '<div>_________________________<br>Parent / Guardian Signature</div>' +
             '<div>_________________________<br>Admission Incharge</div>' +
             '<div>_________________________<br>Principal Signature &amp; Stamp</div>' +
           '</div>' +
-          '<div style="position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:11px;color:#64748b">"' + schoolBranding.school_slogan + '"</div>' +
+          '<div style="position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:10.5px;color:#64748b">"' + schoolBranding.school_slogan + '"</div>' +
           '</div></body></html>');
         w.document.close();
         w.focus();
