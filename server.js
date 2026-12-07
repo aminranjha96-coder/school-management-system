@@ -552,8 +552,7 @@ app.use(async (req, res, next) => {
 const CLIENT_JS = Buffer.from(`
   const MODULES = ${JSON.stringify(SYSTEM_CATALOG)};
   const PRESET_CLASSES = ${JSON.stringify(PRESET_CLASSES)};
-  const DEFAULT_SUBJECTS = ${JSON.stringify(DEFAULT_SUBJECTS)};
-  let schoolBranding = {
+const DEFAULT_SUBJECTS = JSON.parse(${JSON.stringify(JSON.stringify(DEFAULT_SUBJECTS))});  let schoolBranding = {
     school_name: 'THE LEARNING ZONE SYSTEM OF EDUCATION',
     school_address: 'Adda 143 Murad, Hasilpur',
     school_phone: '0300-0000000',
