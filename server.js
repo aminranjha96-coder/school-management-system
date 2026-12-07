@@ -1519,6 +1519,8 @@ const renderEditDropdown = (stId) =>
               '<div><label style="font-size:11px;font-weight:700">Class &amp; Section *</label><select name="class_name" required>' + classOptions + '</select></div>' +
               '<div><label style="font-size:11px;font-weight:700">Date of Birth *</label><input name="dob" type="date" required /></div>' +
               '<div><label style="font-size:11px;font-weight:700">Gender</label><select name="gender"><option value="Male">Male (Boy)</option><option value="Female">Female (Girl)</option></select></div>' +
+          '<div><label style="font-size:11px;font-weight:700">Form-B / NADRA No.</label><input name="b_form_no" placeholder="e.g. 31202-1234567-1" /></div>' +
+        '<div style="grid-column:span 2"><label style="font-size:11px;font-weight:700">Residential Address</label><input name="address" placeholder="House / Street / Mohalla / Chak, Hasilpur" /></div>' +
             '</div>' +
 
             '<div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:16px;margin:14px 0">' +
