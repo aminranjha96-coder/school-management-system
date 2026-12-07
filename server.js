@@ -2305,7 +2305,74 @@ if (btnAutoGenTT) {
           printCustomReport('WEEKLY CLASS TIMETABLE', ttFilterClass === 'ALL' ? 'ALL CLASSES' : ttFilterClass, ['Day', 'Period', 'Time', 'Subject', 'Teacher'], trs);
         };
       }
+const btnAutoGenTT = document.getElementById('btnAutoGenerateTT');
+if (btnAutoGenTT) {
+  btnAutoGenTT.onclick = async () => {
+    const form = btnAutoGenTT.closest('form');
+    const className = form ? form.querySelector('[name="class_name"]')?.value : '';
+    const subjectName = form ? form.querySelector('[name="subject_name"]')?.value || 'General' : 'General';
+    const teacherName = form ? form.querySelector('[name="teacher_name"]')?.value || 'Assigned Teacher' : 'Assigned Teacher';
+    const openVal = document.getElementById('ttOpenTime')?.value || '08:15';
+    const offVal = document.getElementById('ttOffTime')?.value || '13:30';
+    const profile = document.getElementById('ttDayProfile')?.value || 'MON_THU';
 
+    if (!className) return alert('Please select a Class first.');
+
+    const breakMins = profile === 'FRI' ? 15 : 20;
+    const days = profile === 'FRI' ? ['Friday'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+
+    const toMins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const to12h = (mins) => {
+      const h24 = Math.floor(mins / 60);
+      const m = mins % 60;
+      const ap = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ap}`;
+    };
+
+    const startM = toMins(openVal);
+    const endM = toMins(offVal);
+    const periodCount = 9; // 0th Period through 8th Period
+    const perLen = Math.floor(Math.max(45, (endM - startM) - breakMins) / periodCount);
+
+    const slots = [];
+    let cur = startM;
+    for (let p = 0; p < periodCount; p++) {
+      const label = p === 0 ? '0th Period' : `${p}${p === 1 ? 'st' : p === 2 ? 'nd' : p === 3 ? 'rd' : 'th'} Period`;
+      const s = cur;
+      const e = (p === periodCount - 1) ? endM : (cur + perLen);
+      slots.push({ period_no: label, time_slot: `${to12h(s)} - ${to12h(e)}`, subject_name: subjectName });
+      cur = e;
+
+      if (p === 4) {
+        const bs = cur;
+        const be = Math.min(endM, cur + breakMins);
+        slots.push({ period_no: `Break (${breakMins} min)`, time_slot: `${to12h(bs)} - ${to12h(be)}`, subject_name: 'Break' });
+        cur = be;
+      }
+    }
+
+    for (const day_name of days) {
+      for (const sl of slots) {
+        await fetch('/?api=data&table=class_timetable', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-user': currentUser },
+          body: JSON.stringify({
+            class_name: className,
+            day_name,
+            period_no: sl.period_no,
+            time_slot: sl.time_slot,
+            subject_name: sl.subject_name,
+            teacher_name: sl.subject_name === 'Break' ? '-' : teacherName
+          })
+        });
+      }
+    }
+
+    alert(`Generated timetable for ${days.join(', ')} (${profile === 'FRI' ? '15m break' : '20m break'}).`);
+    selectModule('academics');
+  };
+}
       const hwClsSel = document.getElementById('hwCardClassSel');
       if (hwClsSel) {
         hwClsSel.value = hwCardClass;
