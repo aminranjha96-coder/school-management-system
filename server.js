@@ -1352,6 +1352,7 @@ const printAdmissionForm = (st, feeObj) => {
         w.print();
       };      const printAdmissionVoucher = (st, feeObj, challanNo) => {
         const w = window.open('', '_blank', 'width=860,height=880');
+        if (!w) return alert('Allow popups to print Admission Fee Voucher (Student is saved).');
         const logoHtml = schoolBranding.school_logo
           ? '<img src="' + schoolBranding.school_logo + '" style="height:60px;width:60px;object-fit:contain;border-radius:8px" />'
           : '<div style="width:60px;height:60px;background:#1e3a8a;color:#fbbf24;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px">TLZ</div>';
