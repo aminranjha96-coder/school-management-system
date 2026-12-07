@@ -1723,12 +1723,11 @@ const renderEditDropdown = (stId) =>
             body: JSON.stringify({ student: studentData, fee: genFee ? feeCalc : null })
           });
           const out = await res.json();
-          if (out.ok) {
-           alert('Student Admitted! Assigned Family ID: ' + out.family_no);
-printAdmissionForm(out.student, genFee ? feeCalc : null);
-if (genFee && out.challan) {
-  setTimeout(() => printAdmissionVoucher(out.student, feeCalc, out.challan.challan_no), 600);
-}
+         if (out.ok) {
+            alert('Student Admitted! Assigned Family ID: ' + out.family_no);
+            printAdmissionForm(out.student, genFee ? feeCalc : null);
+            if (genFee && out.challan) {
+              setTimeout(() => printAdmissionVoucher(out.student, feeCalc, out.challan.challan_no), 600);
             }
             selectModule('students');
           } else {
