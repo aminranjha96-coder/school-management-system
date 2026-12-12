@@ -60,6 +60,19 @@ async function fetchTableRows(table) {
   return { data: data || [], error: null };
 }
 
+const DEFAULT_SETTINGS = {
+  school_name: 'The Learning Zone',
+  system_label: 'Enterprise School OS',
+  campus_location: '',
+  phone: '',
+  email: '',
+  session_year: '',
+  logo_url: '',
+  date_format: 'DD-MM-YYYY',
+  theme_color: '#0f172a',
+  accent_color: '#1d4ed8'
+};
+
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
@@ -71,18 +84,7 @@ app.get('/api/health', (req, res) => {
 app.get('/api/settings', async (req, res) => {
   try {
     if (!supabase) {
-      return res.json({
-        settings: {
-          school_name: 'The Learning Zone',
-          system_label: 'Enterprise School OS',
-          campus_location: '',
-          phone: '',
-          email: '',
-          session_year: '',
-          logo_url: '',
-          date_format: 'DD-MM-YYYY'
-        }
-      });
+      return res.json({ settings: { ...DEFAULT_SETTINGS } });
     }
 
     const { data, error } = await supabase
@@ -93,31 +95,13 @@ app.get('/api/settings', async (req, res) => {
 
     if (error) {
       return res.json({
-        settings: {
-          school_name: 'The Learning Zone',
-          system_label: 'Enterprise School OS',
-          campus_location: '',
-          phone: '',
-          email: '',
-          session_year: '',
-          logo_url: '',
-          date_format: 'DD-MM-YYYY'
-        },
+        settings: { ...DEFAULT_SETTINGS },
         warning: error.message
       });
     }
 
     return res.json({
-      settings: data || {
-        school_name: 'The Learning Zone',
-        system_label: 'Enterprise School OS',
-        campus_location: '',
-        phone: '',
-        email: '',
-        session_year: '',
-        logo_url: '',
-        date_format: 'DD-MM-YYYY'
-      }
+      settings: { ...DEFAULT_SETTINGS, ...(data || {}) }
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -140,6 +124,8 @@ app.post('/api/settings', async (req, res) => {
       session_year: String(req.body.session_year || '').trim(),
       logo_url: String(req.body.logo_url || '').trim(),
       date_format: String(req.body.date_format || 'DD-MM-YYYY').trim(),
+      theme_color: String(req.body.theme_color || '#0f172a').trim(),
+      accent_color: String(req.body.accent_color || '#1d4ed8').trim(),
       updated_at: new Date().toISOString()
     };
 
@@ -153,7 +139,7 @@ app.post('/api/settings', async (req, res) => {
       return res.status(400).json({ error: error.message });
     }
 
-    return res.json({ ok: true, settings: data });
+    return res.json({ ok: true, settings: { ...DEFAULT_SETTINGS, ...data } });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -234,7 +220,7 @@ app.use(async (req, res, next) => {
 
 const CLIENT_JS = `
 const state = {
-  activeKey: 'attendance',
+  activeKey: 'dashboard',
   attSelectedClass: '',
   attSelectedDate: new Date().toISOString().slice(0, 10)
 };
@@ -247,6 +233,42 @@ function todayDDMMYYYY() {
   return dd + '-' + mm + '-' + yyyy;
 }
 
+window.applySchoolBranding = function applySchoolBranding(s) {
+  if (!s) return;
+  const schoolName = (s.school_name || 'The Learning Zone').trim();
+  const systemLabel = (s.system_label || 'Enterprise School OS').trim();
+  const fullTitle = schoolName + ' — ' + systemLabel;
+  const themeColor = (s.theme_color || '#0f172a').trim();
+  const accentColor = (s.accent_color || '#1d4ed8').trim();
+  const logoUrl = (s.logo_url || '').trim();
+
+  document.documentElement.style.setProperty('--topbar-bg', themeColor);
+  document.documentElement.style.setProperty('--accent-color', accentColor);
+
+  const topbar = document.querySelector('.topbar');
+  if (topbar) {
+    topbar.style.background = themeColor;
+  }
+
+  const headerTitle = document.querySelector('#brandText, header .brand, .topbar .brand');
+  if (headerTitle) {
+    headerTitle.textContent = fullTitle;
+  }
+
+  const logoImg = document.getElementById('headerLogoImg');
+  if (logoImg) {
+    if (logoUrl) {
+      logoImg.src = logoUrl;
+      logoImg.style.display = 'inline-block';
+    } else {
+      logoImg.removeAttribute('src');
+      logoImg.style.display = 'none';
+    }
+  }
+
+  document.title = fullTitle;
+};
+
 async function fetchJsonRows(table) {
   const res = await fetch('/?api=data&table=' + encodeURIComponent(table));
   const json = await res.json();
@@ -257,7 +279,7 @@ async function fetchJsonRows(table) {
 }
 
 async function renderActiveModule(key) {
-  state.activeKey = key || 'attendance';
+  state.activeKey = key || 'dashboard';
   const container = document.getElementById('moduleContainer');
   const metaEl = document.getElementById('headerMeta');
   if (metaEl) {
@@ -286,18 +308,9 @@ async function renderActiveModule(key) {
     const res = await fetch('/api/settings');
     if (!res.ok) return;
     const json = await res.json();
-    const s = json && json.settings;
-    if (!s) return;
-
-    const schoolName = (s.school_name || 'The Learning Zone').trim();
-    const systemLabel = (s.system_label || 'Enterprise School OS').trim();
-    const fullTitle = schoolName + ' — ' + systemLabel;
-
-    const headerTitle = document.querySelector('header h1, header .brand, .topbar h1, nav h1');
-    if (headerTitle) {
-      headerTitle.textContent = fullTitle;
+    if (json && json.settings) {
+      window.applySchoolBranding(json.settings);
     }
-    document.title = fullTitle;
   } catch (_) {}
 })();
 
@@ -358,14 +371,17 @@ app.get('/', (req, res) => {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>The Learning Zone — Enterprise School OS</title>
   <style>
+    :root { --topbar-bg: #0f172a; --accent-color: #1d4ed8; }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #f1f5f9; color: #0f172a; }
-    .topbar { background: #0f172a; color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .topbar { background: var(--topbar-bg); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; transition: background 0.2s ease; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; background: #fff; padding: 2px; display: none; }
     .brand { font-size: 18px; font-weight: 700; }
-    .meta { font-size: 13px; color: #cbd5e1; }
+    .meta { font-size: 13px; color: rgba(255,255,255,0.85); }
     .nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-    .nav button { padding: 8px 14px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    .nav button.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    .nav button { padding: 8px 14px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.15s ease; }
+    .nav button.active { background: var(--accent-color); color: #fff; border-color: var(--accent-color); }
     .wrap { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
     .error-box { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
@@ -376,7 +392,10 @@ app.get('/', (req, res) => {
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">The Learning Zone — Enterprise School OS</div>
+    <div class="brand-wrap">
+      <img id="headerLogoImg" class="brand-logo" alt="School Logo" />
+      <div id="brandText" class="brand">The Learning Zone — Enterprise School OS</div>
+    </div>
     <div id="headerMeta" class="meta">Loading...</div>
   </header>
   <nav id="navButtons" class="nav">${navHtml}</nav>
@@ -434,6 +453,39 @@ function buildClassOptions(dbClasses) {
       return '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>';
     })
     .join('');
+}
+
+function resizeLogoFileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 220;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w > h) {
+            h = Math.round((h * maxSide) / w);
+            w = maxSide;
+          } else {
+            w = Math.round((w * maxSide) / h);
+            h = maxSide;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = () => reject(new Error('Invalid image file'));
+      img.src = ev.target.result;
+    };
+    reader.onerror = () => reject(new Error('Unable to read file'));
+    reader.readAsDataURL(file);
+  });
 }
 
 window.renderSchoolModule = async function renderSchoolModule(key, container, appState) {
@@ -554,20 +606,20 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
   if (key === 'dashboard') {
     const [studentsRes, classesRes, attendanceRes, staffRes, feesRes, leavesRes] = await Promise.all([
-      fetch('/?api=data&table=students').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/?api=data&table=classes').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/?api=data&table=attendance').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/?api=data&table=staff').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/?api=data&table=fees').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/?api=data&table=leave_requests').then((r) => r.json()).catch(() => ({ data: [] }))
+      fetch('/?api=data&table=students').then((r) => r.json()).catch(() => ({ rows: [] })),
+      fetch('/?api=data&table=classes').then((r) => r.json()).catch(() => ({ rows: [] })),
+      fetch('/?api=data&table=attendance').then((r) => r.json()).catch(() => ({ rows: [] })),
+      fetch('/?api=data&table=staff').then((r) => r.json()).catch(() => ({ rows: [] })),
+      fetch('/?api=data&table=fee_ledger').then((r) => r.json()).catch(() => ({ rows: [] })),
+      fetch('/?api=data&table=leave_requests').then((r) => r.json()).catch(() => ({ rows: [] }))
     ]);
 
-    const students = Array.isArray(studentsRes.data) ? studentsRes.data : [];
-    const classes = Array.isArray(classesRes.data) ? classesRes.data : [];
-    const attendance = Array.isArray(attendanceRes.data) ? attendanceRes.data : [];
-    const staff = Array.isArray(staffRes.data) ? staffRes.data : [];
-    const fees = Array.isArray(feesRes.data) ? feesRes.data : [];
-    const leaves = Array.isArray(leavesRes.data) ? leavesRes.data : [];
+    const students = Array.isArray(studentsRes.rows) ? studentsRes.rows : [];
+    const classes = Array.isArray(classesRes.rows) ? classesRes.rows : [];
+    const attendance = Array.isArray(attendanceRes.rows) ? attendanceRes.rows : [];
+    const staff = Array.isArray(staffRes.rows) ? staffRes.rows : [];
+    const fees = Array.isArray(feesRes.rows) ? feesRes.rows : [];
+    const leaves = Array.isArray(leavesRes.rows) ? leavesRes.rows : [];
 
     const totalStudents = students.length;
     const boysCount = students.filter((s) => String(s.gender || '').toLowerCase() === 'male' || String(s.gender || '').toLowerCase() === 'boy').length;
@@ -582,7 +634,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       now.getFullYear();
     const todayStr = (typeof todayDDMMYYYY === 'function') ? todayDDMMYYYY() : fallbackDate;
 
-    const todayAtt = attendance.filter((a) => String(a.date || a.attendance_date || '').trim() === todayStr);
+    const todayAtt = attendance.filter((a) => String(a.date || a.attendance_date || a.att_date || '').trim() === todayStr);
     const attSource = todayAtt.length ? todayAtt : attendance;
     const presentCount = attSource.filter((a) => String(a.status || '').toLowerCase() === 'present' || String(a.status || '').toLowerCase() === 'p').length;
     const absentCount = attSource.filter((a) => String(a.status || '').toLowerCase() === 'absent' || String(a.status || '').toLowerCase() === 'a').length;
@@ -740,28 +792,157 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const warnMsg = jsonSet.warning
       ? '<div style="background:#fef3c7;color:#92400e;padding:10px;border-radius:8px;margin-bottom:12px;">Note: ' +
         jsonSet.warning +
-        ' (Pehle Supabase mein school_settings table banayein)</div>'
+        '</div>'
       : '';
+
+    const themePresets = [
+      { name: 'Classic Navy & Blue', top: '#0f172a', accent: '#1d4ed8' },
+      { name: 'Emerald Green', top: '#064e3b', accent: '#059669' },
+      { name: 'Royal Purple', top: '#3b0764', accent: '#7c3aed' },
+      { name: 'Crimson Red', top: '#7f1d1d', accent: '#dc2626' },
+      { name: 'Teal Ocean', top: '#134e4a', accent: '#0d9488' },
+      { name: 'Sunset Amber', top: '#78350f', accent: '#d97706' }
+    ];
+
+    const presetsHtml = themePresets
+      .map(
+        (p) =>
+          '<button type="button" class="theme-preset-btn" data-top="' +
+          p.top +
+          '" data-accent="' +
+          p.accent +
+          '" style="display:flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-weight:600;">' +
+          '<span style="display:inline-flex;border-radius:4px;overflow:hidden;border:1px solid #94a3b8;">' +
+          '<span style="width:14px;height:14px;background:' + p.top + ';"></span>' +
+          '<span style="width:14px;height:14px;background:' + p.accent + ';"></span>' +
+          '</span>' +
+          '<span>' + p.name + '</span>' +
+          '</button>'
+      )
+      .join('');
+
+    const currentLogo = (s.logo_url || '').trim();
+    const currentTop = (s.theme_color || '#0f172a').trim();
+    const currentAccent = (s.accent_color || '#1d4ed8').trim();
 
     container.innerHTML =
       '<div class="card">' +
-      '<h3>12. Setting — School Branding & Information</h3>' +
+      '<h3>12. Setting — School Branding, Logo & Theme Colors</h3>' +
       warnMsg +
-      '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px;">' +
+      '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:12px;">' +
       '<div><label><b>School Name</b></label><input id="setSchoolName" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.school_name || 'The Learning Zone').replace(/"/g, '&quot;') + '" /></div>' +
       '<div><label><b>System Label / Tagline</b></label><input id="setSystemLabel" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.system_label || 'Enterprise School OS').replace(/"/g, '&quot;') + '" /></div>' +
       '<div><label><b>Campus Location / Address</b></label><input id="setLocation" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.campus_location || '').replace(/"/g, '&quot;') + '" /></div>' +
       '<div><label><b>Phone / WhatsApp</b></label><input id="setPhone" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.phone || '').replace(/"/g, '&quot;') + '" /></div>' +
       '<div><label><b>Email</b></label><input id="setEmail" type="email" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.email || '').replace(/"/g, '&quot;') + '" /></div>' +
       '<div><label><b>Academic Session</b></label><input id="setSession" type="text" placeholder="e.g. 2026-2027" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.session_year || '').replace(/"/g, '&quot;') + '" /></div>' +
-      '<div><label><b>Logo URL (Optional)</b></label><input id="setLogoUrl" type="text" placeholder="https://..." style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.logo_url || '').replace(/"/g, '&quot;') + '" /></div>' +
       '<div><label><b>Date Format</b></label><input id="setDateFormat" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.date_format || 'DD-MM-YYYY').replace(/"/g, '&quot;') + '" /></div>' +
-      '<div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;margin-top:6px;">' +
-      '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:10px 18px;border-radius:6px;font-weight:600;cursor:pointer;">Save Branding & Settings</button>' +
+
+      '<div style="grid-column:1/-1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+        '<div style="font-weight:700;margin-bottom:8px;">School Logo Upload (PNG / JPG / SVG)</div>' +
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;">' +
+          '<img id="settingsLogoPreview" src="' + currentLogo.replace(/"/g, '&quot;') + '" alt="Logo Preview" style="width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid #cbd5e1;background:#fff;display:' + (currentLogo ? 'block' : 'none') + ';" />' +
+          '<div style="flex:1;min-width:220px;">' +
+            '<input id="setLogoFile" type="file" accept="image/*" style="display:block;margin-bottom:6px;" />' +
+            '<input id="setLogoUrl" type="text" placeholder="Or paste Logo URL (https://...)" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;" value="' + currentLogo.replace(/"/g, '&quot;') + '" />' +
+          '</div>' +
+          '<button type="button" id="clearLogoBtn" style="background:#e2e8f0;color:#0f172a;border:none;padding:8px 12px;border-radius:6px;font-weight:600;cursor:pointer;">Remove Logo</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div style="grid-column:1/-1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+        '<div style="font-weight:700;margin-bottom:8px;">Dashboard & Header Bar Color Scheme</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' + presetsHtml + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;">' +
+          '<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">Top Header Bar: <input id="setThemeColor" type="color" value="' + currentTop + '" style="width:44px;height:32px;border:none;background:none;cursor:pointer;" /></label>' +
+          '<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">Active Tab & Buttons: <input id="setAccentColor" type="color" value="' + currentAccent + '" style="width:44px;height:32px;border:none;background:none;cursor:pointer;" /></label>' +
+        '</div>' +
+      '</div>' +
+
+      '<div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;margin-top:4px;">' +
+      '<button id="saveSettingsBtn" type="submit" style="background:' + currentAccent + ';color:#fff;border:none;padding:10px 20px;border-radius:6px;font-weight:600;cursor:pointer;">Save Branding & Settings</button>' +
       '<span id="settingsSaveStatus" style="font-size:14px;font-weight:600;"></span>' +
       '</div>' +
       '</form>' +
       '</div>';
+
+    const logoFileEl = document.getElementById('setLogoFile');
+    const logoUrlEl = document.getElementById('setLogoUrl');
+    const logoPreviewEl = document.getElementById('settingsLogoPreview');
+    const clearLogoBtn = document.getElementById('clearLogoBtn');
+    const themeColorEl = document.getElementById('setThemeColor');
+    const accentColorEl = document.getElementById('setAccentColor');
+    const saveBtnEl = document.getElementById('saveSettingsBtn');
+
+    function previewLiveBranding() {
+      const tempSettings = {
+        school_name: document.getElementById('setSchoolName').value,
+        system_label: document.getElementById('setSystemLabel').value,
+        logo_url: logoUrlEl.value,
+        theme_color: themeColorEl.value,
+        accent_color: accentColorEl.value
+      };
+      if (saveBtnEl) saveBtnEl.style.background = themeColorEl ? accentColorEl.value : '#1d4ed8';
+      if (typeof window.applySchoolBranding === 'function') {
+        window.applySchoolBranding(tempSettings);
+      }
+    }
+
+    if (logoFileEl) {
+      logoFileEl.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const statusEl = document.getElementById('settingsSaveStatus');
+        try {
+          statusEl.style.color = '#334155';
+          statusEl.textContent = 'Processing logo...';
+          const dataUrl = await resizeLogoFileToDataUrl(file);
+          logoUrlEl.value = dataUrl;
+          logoPreviewEl.src = dataUrl;
+          logoPreviewEl.style.display = 'block';
+          previewLiveBranding();
+          statusEl.style.color = '#0284c7';
+          statusEl.textContent = 'Logo ready — ab "Save Branding & Settings" dabayein.';
+        } catch (err) {
+          statusEl.style.color = '#dc2626';
+          statusEl.textContent = 'Logo error: ' + err.message;
+        }
+      });
+    }
+
+    if (logoUrlEl) {
+      logoUrlEl.addEventListener('input', () => {
+        const val = logoUrlEl.value.trim();
+        if (val) {
+          logoPreviewEl.src = val;
+          logoPreviewEl.style.display = 'block';
+        } else {
+          logoPreviewEl.style.display = 'none';
+        }
+        previewLiveBranding();
+      });
+    }
+
+    if (clearLogoBtn) {
+      clearLogoBtn.addEventListener('click', () => {
+        logoUrlEl.value = '';
+        if (logoFileEl) logoFileEl.value = '';
+        logoPreviewEl.removeAttribute('src');
+        logoPreviewEl.style.display = 'none';
+        previewLiveBranding();
+      });
+    }
+
+    container.querySelectorAll('.theme-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        themeColorEl.value = btn.getAttribute('data-top');
+        accentColorEl.value = btn.getAttribute('data-accent');
+        previewLiveBranding();
+      });
+    });
+
+    if (themeColorEl) themeColorEl.addEventListener('input', previewLiveBranding);
+    if (accentColorEl) accentColorEl.addEventListener('input', previewLiveBranding);
 
     const form = document.getElementById('schoolSettingsForm');
     if (form) {
@@ -779,7 +960,9 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           email: document.getElementById('setEmail').value,
           session_year: document.getElementById('setSession').value,
           logo_url: document.getElementById('setLogoUrl').value,
-          date_format: document.getElementById('setDateFormat').value
+          date_format: document.getElementById('setDateFormat').value,
+          theme_color: document.getElementById('setThemeColor').value,
+          accent_color: document.getElementById('setAccentColor').value
         };
 
         const saveRes = await fetch('/api/settings', {
@@ -795,11 +978,9 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           return;
         }
 
-        const headerTitle = document.querySelector('header h1, header .brand, .topbar h1, nav h1');
-        if (headerTitle) {
-          headerTitle.textContent = payload.school_name + ' — ' + payload.system_label;
+        if (typeof window.applySchoolBranding === 'function') {
+          window.applySchoolBranding(payload);
         }
-        document.title = payload.school_name + ' — ' + payload.system_label;
         statusEl.style.color = '#16a34a';
         statusEl.textContent = 'Saved successfully!';
       });
