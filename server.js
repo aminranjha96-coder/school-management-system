@@ -565,7 +565,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
     const todayStr = (typeof todayDDMMYYYY === 'function')
       ? todayDDMMYYYY()
-     : new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
+    : new Date().toLocaleDateString('en-GB').split('/').join('-')
     const todayAtt = attendance.filter((a) => String(a.date || a.attendance_date || '').trim() === todayStr);
     const attSource = todayAtt.length ? todayAtt : attendance;
     const presentCount = attSource.filter((a) => String(a.status || '').toLowerCase() === 'present' || String(a.status || '').toLowerCase() === 'p').length;
