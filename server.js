@@ -214,12 +214,19 @@ app.get('/app.js', (req, res) => {
 });
 
 app.get('/', (req, res) => {
-  const navItems = [
-    { key: 'attendance', name: 'Attendance' },
-    { key: 'students', name: 'Students' },
-    { key: 'fees', name: 'Fee Ledger' },
-    { key: 'staff', name: 'Staff & HRM' },
-    { key: 'timetable', name: 'Timetable' }
+ const navItems = [
+    { key: 'dashboard', name: '1. Dashboard' },
+    { key: 'admission', name: '2. Admission' },
+    { key: 'attendance', name: '3. Attendance' },
+    { key: 'fee_collection', name: '4. Fee Collection' },
+    { key: 'exam', name: '5. Exam' },
+    { key: 'hrm', name: '6. HRM' },
+    { key: 'timetable', name: '7. Time Table' },
+    { key: 'accounts', name: '8. Accounts' },
+    { key: 'staff_allocation', name: '9. Staff Allocation' },
+    { key: 'whatsapp', name: '10. WhatsApp' },
+    { key: 'sms_template', name: '11. SMS Template' },
+    { key: 'setting', name: '12. Setting' }
   ];
 
   const navHtml = navItems
@@ -427,10 +434,26 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     return;
   }
 
-  container.innerHTML =
-    '<div class="card"><h3>' +
-    key.toUpperCase() +
-    ' Module</h3><p>Ready for Part 5 expansion.</p></div>';
+ const moduleTitles = {
+      dashboard: '1. Dashboard',
+      admission: '2. Admission',
+      fee_collection: '4. Fee Collection',
+      exam: '5. Exam',
+      hrm: '6. HRM',
+      timetable: '7. Time Table',
+      accounts: '8. Accounts',
+      staff_allocation: '9. Staff Allocation',
+      whatsapp: '10. WhatsApp',
+      sms_template: '11. SMS Template',
+      setting: '12. Setting'
+    };
+
+    const title = moduleTitles[key] || key.toUpperCase();
+    container.innerHTML =
+      '<div class="card">' +
+      '<h3>' + title + '</h3>' +
+      '<p>Module ready — hum iske forms aur Supabase save/CRUD actions step by step add karenge.</p>' +
+      '</div>';
 };
 `;
 
