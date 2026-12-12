@@ -65,7 +65,96 @@ module.exports = app;app.get('/api/health', (req, res) => {
     date: formatDateDDMMYYYY()
   });
 });
+app.get('/api/settings', async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.json({
+        settings: {
+          school_name: 'The Learning Zone',
+          system_label: 'Enterprise School OS',
+          campus_location: '',
+          phone: '',
+          email: '',
+          session_year: '',
+          logo_url: '',
+          date_format: 'DD-MM-YYYY'
+        }
+      });
+    }
 
+    const { data, error } = await supabase
+      .from('school_settings')
+      .select('*')
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      return res.json({
+        settings: {
+          school_name: 'The Learning Zone',
+          system_label: 'Enterprise School OS',
+          campus_location: '',
+          phone: '',
+          email: '',
+          session_year: '',
+          logo_url: '',
+          date_format: 'DD-MM-YYYY'
+        },
+        warning: error.message
+      });
+    }
+
+    return res.json({
+      settings: data || {
+        school_name: 'The Learning Zone',
+        system_label: 'Enterprise School OS',
+        campus_location: '',
+        phone: '',
+        email: '',
+        session_year: '',
+        logo_url: '',
+        date_format: 'DD-MM-YYYY'
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/settings', async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(400).json({ error: 'Supabase client is not configured.' });
+    }
+
+    const payload = {
+      id: 1,
+      school_name: String(req.body.school_name || 'The Learning Zone').trim(),
+      system_label: String(req.body.system_label || 'Enterprise School OS').trim(),
+      campus_location: String(req.body.campus_location || '').trim(),
+      phone: String(req.body.phone || '').trim(),
+      email: String(req.body.email || '').trim(),
+      session_year: String(req.body.session_year || '').trim(),
+      logo_url: String(req.body.logo_url || '').trim(),
+      date_format: String(req.body.date_format || 'DD-MM-YYYY').trim(),
+      updated_at: new Date().toISOString()
+    };
+
+    const { data, error } = await supabase
+      .from('school_settings')
+      .upsert(payload, { onConflict: 'id' })
+      .select()
+      .single();
+
+    if (error) {
+      return res.status(400).json({ error: error.message });
+    }
+
+    return res.json({ ok: true, settings: data });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
 app.use(async (req, res, next) => {
   if (req.path !== '/' || !req.query.api) {
     return next();
