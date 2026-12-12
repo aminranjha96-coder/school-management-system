@@ -274,7 +274,25 @@ async function renderActiveModule(key) {
       '</div>';
   }
 }
+(async function syncSavedSchoolBranding() {
+    try {
+      const res = await fetch('/api/settings');
+      if (!res.ok) return;
+      const json = await res.json();
+      const s = json && json.settings;
+      if (!s) return;
 
+      const schoolName = (s.school_name || 'The Learning Zone').trim();
+      const systemLabel = (s.system_label || 'Enterprise School OS').trim();
+      const fullTitle = schoolName + ' — ' + systemLabel;
+
+      const headerTitle = document.querySelector('header h1, header .brand, .topbar h1, nav h1');
+      if (headerTitle) {
+        headerTitle.textContent = fullTitle;
+      }
+      document.title = fullTitle;
+    } catch (_) {}
+  })();
 function initPortal() {
   const navEl = document.getElementById('navButtons');
   if (navEl) {
