@@ -8,12 +8,14 @@ const SUPABASE_KEY =
   process.env.SUPABASE_ANON_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   '';
+
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+
 const supabase =
   SUPABASE_URL && SUPABASE_KEY
     ? createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -58,13 +60,14 @@ async function fetchTableRows(table) {
   return { data: data || [], error: null };
 }
 
-module.exports = app;app.get('/api/health', (req, res) => {
+app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
     supabaseConfigured: Boolean(supabase),
     date: formatDateDDMMYYYY()
   });
 });
+
 app.get('/api/settings', async (req, res) => {
   try {
     if (!supabase) {
@@ -155,6 +158,7 @@ app.post('/api/settings', async (req, res) => {
     return res.status(500).json({ error: err.message });
   }
 });
+
 app.use(async (req, res, next) => {
   if (req.path !== '/' || !req.query.api) {
     return next();
@@ -226,7 +230,9 @@ app.use(async (req, res, next) => {
       error: err?.message || 'Unexpected server error'
     });
   }
-});const CLIENT_JS = `
+});
+
+const CLIENT_JS = `
 const state = {
   activeKey: 'attendance',
   attSelectedClass: '',
@@ -274,25 +280,27 @@ async function renderActiveModule(key) {
       '</div>';
   }
 }
+
 (async function syncSavedSchoolBranding() {
-    try {
-      const res = await fetch('/api/settings');
-      if (!res.ok) return;
-      const json = await res.json();
-      const s = json && json.settings;
-      if (!s) return;
+  try {
+    const res = await fetch('/api/settings');
+    if (!res.ok) return;
+    const json = await res.json();
+    const s = json && json.settings;
+    if (!s) return;
 
-      const schoolName = (s.school_name || 'The Learning Zone').trim();
-      const systemLabel = (s.system_label || 'Enterprise School OS').trim();
-      const fullTitle = schoolName + ' — ' + systemLabel;
+    const schoolName = (s.school_name || 'The Learning Zone').trim();
+    const systemLabel = (s.system_label || 'Enterprise School OS').trim();
+    const fullTitle = schoolName + ' — ' + systemLabel;
 
-      const headerTitle = document.querySelector('header h1, header .brand, .topbar h1, nav h1');
-      if (headerTitle) {
-        headerTitle.textContent = fullTitle;
-      }
-      document.title = fullTitle;
-    } catch (_) {}
-  })();
+    const headerTitle = document.querySelector('header h1, header .brand, .topbar h1, nav h1');
+    if (headerTitle) {
+      headerTitle.textContent = fullTitle;
+    }
+    document.title = fullTitle;
+  } catch (_) {}
+})();
+
 function initPortal() {
   const navEl = document.getElementById('navButtons');
   if (navEl) {
@@ -321,7 +329,7 @@ app.get('/app.js', (req, res) => {
 });
 
 app.get('/', (req, res) => {
- const navItems = [
+  const navItems = [
     { key: 'dashboard', name: '1. Dashboard' },
     { key: 'admission', name: '2. Admission' },
     { key: 'attendance', name: '3. Attendance' },
@@ -378,7 +386,10 @@ app.get('/', (req, res) => {
   <script src="/app.js"></script>
   <script src="/module-renderer.js"></script>
 </body>
-</html>`);const MODULE_RENDERER_JS = `
+</html>`);
+});
+
+const MODULE_RENDERER_JS = `
 const PRESET_CLASSES = [
   { class_name: 'Play Group', section_name: 'Butterfly' },
   { class_name: 'Play Group', section_name: 'Rainbow' },
@@ -540,6 +551,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     }
     return;
   }
+
   if (key === 'dashboard') {
     const [studentsRes, classesRes, attendanceRes, staffRes, feesRes, leavesRes] = await Promise.all([
       fetch('/?api=data&table=students').then((r) => r.json()).catch(() => ({ data: [] })),
@@ -563,9 +575,13 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const boysPct = totalStudents ? Math.round((boysCount / totalStudents) * 100) : 0;
     const girlsPct = totalStudents ? Math.max(0, 100 - boysPct) : 0;
 
-    const todayStr = (typeof todayDDMMYYYY === 'function')
-      ? todayDDMMYYYY()
-    : new Date().toLocaleDateString('en-GB').split('/').join('-')
+    const now = new Date();
+    const fallbackDate =
+      String(now.getDate()).padStart(2, '0') + '-' +
+      String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      now.getFullYear();
+    const todayStr = (typeof todayDDMMYYYY === 'function') ? todayDDMMYYYY() : fallbackDate;
+
     const todayAtt = attendance.filter((a) => String(a.date || a.attendance_date || '').trim() === todayStr);
     const attSource = todayAtt.length ? todayAtt : attendance;
     const presentCount = attSource.filter((a) => String(a.status || '').toLowerCase() === 'present' || String(a.status || '').toLowerCase() === 'p').length;
@@ -716,7 +732,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
     return;
   }
-if (key === 'setting') {
+
+  if (key === 'setting') {
     const resSet = await fetch('/api/settings');
     const jsonSet = await resSet.json();
     const s = jsonSet.settings || {};
@@ -789,26 +806,27 @@ if (key === 'setting') {
     }
     return;
   }
- const moduleTitles = {
-      dashboard: '1. Dashboard',
-      admission: '2. Admission',
-      fee_collection: '4. Fee Collection',
-      exam: '5. Exam',
-      hrm: '6. HRM',
-      timetable: '7. Time Table',
-      accounts: '8. Accounts',
-      staff_allocation: '9. Staff Allocation',
-      whatsapp: '10. WhatsApp',
-      sms_template: '11. SMS Template',
-      setting: '12. Setting'
-    };
 
-    const title = moduleTitles[key] || key.toUpperCase();
-    container.innerHTML =
-      '<div class="card">' +
-      '<h3>' + title + '</h3>' +
-      '<p>Module ready — hum iske forms aur Supabase save/CRUD actions step by step add karenge.</p>' +
-      '</div>';
+  const moduleTitles = {
+    dashboard: '1. Dashboard',
+    admission: '2. Admission',
+    fee_collection: '4. Fee Collection',
+    exam: '5. Exam',
+    hrm: '6. HRM',
+    timetable: '7. Time Table',
+    accounts: '8. Accounts',
+    staff_allocation: '9. Staff Allocation',
+    whatsapp: '10. WhatsApp',
+    sms_template: '11. SMS Template',
+    setting: '12. Setting'
+  };
+
+  const title = moduleTitles[key] || key.toUpperCase();
+  container.innerHTML =
+    '<div class="card">' +
+    '<h3>' + title + '</h3>' +
+    '<p>Module ready — hum iske forms aur Supabase save/CRUD actions step by step add karenge.</p>' +
+    '</div>';
 };
 `;
 
@@ -817,3 +835,4 @@ app.get('/module-renderer.js', (req, res) => {
   res.send(MODULE_RENDERER_JS);
 });
 
+module.exports = app;
