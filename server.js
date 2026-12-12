@@ -1,4 +1,4 @@
-} else if (key === 'attendance') {
+if (key === 'attendance') {
       const [allStudents, dbClasses, allAttendance, allStaff, allLeaves] = await Promise.all([
         (await fetch('/?api=data&table=students')).json(),
         (await fetch('/?api=data&table=classes')).json(),
