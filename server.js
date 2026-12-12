@@ -522,7 +522,79 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     }
     return;
   }
+if (key === 'setting') {
+    const resSet = await fetch('/api/settings');
+    const jsonSet = await resSet.json();
+    const s = jsonSet.settings || {};
+    const warnMsg = jsonSet.warning
+      ? '<div style="background:#fef3c7;color:#92400e;padding:10px;border-radius:8px;margin-bottom:12px;">Note: ' +
+        jsonSet.warning +
+        ' (Pehle Supabase mein school_settings table banayein)</div>'
+      : '';
 
+    container.innerHTML =
+      '<div class="card">' +
+      '<h3>12. Setting — School Branding & Information</h3>' +
+      warnMsg +
+      '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px;">' +
+      '<div><label><b>School Name</b></label><input id="setSchoolName" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.school_name || 'The Learning Zone').replace(/"/g, '&quot;') + '" /></div>' +
+      '<div><label><b>System Label / Tagline</b></label><input id="setSystemLabel" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.system_label || 'Enterprise School OS').replace(/"/g, '&quot;') + '" /></div>' +
+      '<div><label><b>Campus Location / Address</b></label><input id="setLocation" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.campus_location || '').replace(/"/g, '&quot;') + '" /></div>' +
+      '<div><label><b>Phone / WhatsApp</b></label><input id="setPhone" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.phone || '').replace(/"/g, '&quot;') + '" /></div>' +
+      '<div><label><b>Email</b></label><input id="setEmail" type="email" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.email || '').replace(/"/g, '&quot;') + '" /></div>' +
+      '<div><label><b>Academic Session</b></label><input id="setSession" type="text" placeholder="e.g. 2026-2027" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.session_year || '').replace(/"/g, '&quot;') + '" /></div>' +
+      '<div><label><b>Logo URL (Optional)</b></label><input id="setLogoUrl" type="text" placeholder="https://..." style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.logo_url || '').replace(/"/g, '&quot;') + '" /></div>' +
+      '<div><label><b>Date Format</b></label><input id="setDateFormat" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.date_format || 'DD-MM-YYYY').replace(/"/g, '&quot;') + '" /></div>' +
+      '<div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;margin-top:6px;">' +
+      '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:10px 18px;border-radius:6px;font-weight:600;cursor:pointer;">Save Branding & Settings</button>' +
+      '<span id="settingsSaveStatus" style="font-size:14px;font-weight:600;"></span>' +
+      '</div>' +
+      '</form>' +
+      '</div>';
+
+    const form = document.getElementById('schoolSettingsForm');
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const statusEl = document.getElementById('settingsSaveStatus');
+        statusEl.style.color = '#334155';
+        statusEl.textContent = 'Saving...';
+
+        const payload = {
+          school_name: document.getElementById('setSchoolName').value,
+          system_label: document.getElementById('setSystemLabel').value,
+          campus_location: document.getElementById('setLocation').value,
+          phone: document.getElementById('setPhone').value,
+          email: document.getElementById('setEmail').value,
+          session_year: document.getElementById('setSession').value,
+          logo_url: document.getElementById('setLogoUrl').value,
+          date_format: document.getElementById('setDateFormat').value
+        };
+
+        const saveRes = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const saveJson = await saveRes.json();
+
+        if (!saveRes.ok || saveJson.error) {
+          statusEl.style.color = '#dc2626';
+          statusEl.textContent = 'Error: ' + (saveJson.error || 'Save failed');
+          return;
+        }
+
+        const headerTitle = document.querySelector('header h1, header .brand, .topbar h1, nav h1');
+        if (headerTitle) {
+          headerTitle.textContent = payload.school_name + ' — ' + payload.system_label;
+        }
+        document.title = payload.school_name + ' — ' + payload.system_label;
+        statusEl.style.color = '#16a34a';
+        statusEl.textContent = 'Saved successfully!';
+      });
+    }
+    return;
+  }
  const moduleTitles = {
       dashboard: '1. Dashboard',
       admission: '2. Admission',
