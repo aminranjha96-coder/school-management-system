@@ -816,4 +816,4 @@ app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(MODULE_RENDERER_JS);
 });
-});
+
