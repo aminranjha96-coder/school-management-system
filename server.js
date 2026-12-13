@@ -2626,8 +2626,11 @@ if (key === 'fee_collection') {
         repRowsHtml = filteredBills.map((b) => {
           const st = studentById[b.student_id] || {};
           const fn = familyById[b.family_id || st.family_id]?.family_number || '-';
-          return '<tr><td>' + b.bill_no + ' (' + b.billing_month + ')</td><td><strong>' + (st.full_name || '-') + '</strong> [' + fn + '] — ' + b.class_name + ' ' + b.section_name + '</td>' +
-            '<td>Paid: ' + pkr(b.paid_amount) + ' / Net: ' + pkr(b.net_payable) + '</td><td>Bal: <strong>' + pkr(b.balance_amount) + '</strong> (' + b.status + ')</td></tr>';
+const rawDt = b.paid_at || b.payment_date || b.created_at || b.due_date || b.billing_month || '';
+        const dtStr = /^\d{4}-\d{2}-\d{2}/.test(String(rawDt))
+          ? String(rawDt).slice(0, 10).split('-').reverse().join('-')
+          : String(rawDt);
+        return '<tr><td>' + b.bill_no + ' (' + dtStr + ')</td><td><strong>' + (st.full_name || '-') + '</strong> [' + fn + '] — ' + b.class_name + ' ' + b.section_name + '</td>' +            '<td>Paid: ' + pkr(b.paid_amount) + ' / Net: ' + pkr(b.net_payable) + '</td><td>Bal: <strong>' + pkr(b.balance_amount) + '</strong> (' + b.status + ')</td></tr>';
         }).join('') || '<tr><td colspan="4">No records match current filter.</td></tr>';
       }
 
