@@ -388,6 +388,24 @@ app.get('/', (req, res) => {
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
     th { background: #f8fafc; }
+
+    /* Restrict print strictly to #admPrintableArea */
+    @media print {
+      body * { visibility: hidden !important; }
+      #admPrintableArea, #admPrintableArea * { visibility: visible !important; }
+      #admPrintableArea {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 12px !important;
+        background: #fff !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -784,8 +802,9 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
     return;
   }
-if (key === 'admission') {
-const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant', 'Teacher'];
+
+  if (key === 'admission') {
+    const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant', 'Teacher'];
     appState.admSubTab = appState.admSubTab || 'dashboard';
     appState.admRole = appState.admRole || 'Admin';
     appState.admSearch = appState.admSearch || '';
@@ -793,6 +812,16 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
     appState.admClassFilter = appState.admClassFilter || '';
     appState.admStatusFilter = appState.admStatusFilter || '';
     appState.admFnSearch = appState.admFnSearch || 'FN-001';
+
+    const normalizeAndValidateWhatsApp = (rawVal) => {
+      const cleaned = String(rawVal || '').trim().replace(/[\\s()\\-]/g, '');
+      let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
+      if (/^03\\d{9}$/.test(digits)) {
+        digits = '92' + digits.slice(1);
+      }
+      const isValid = /^923\\d{9}$/.test(digits);
+      return { isValid, normalized: digits };
+    };
 
     const roleHeader = {
       headers: {
@@ -828,6 +857,9 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
 
     const familyById = {};
     families.forEach((f) => { familyById[f.id] = f; });
+
+    const studentById = {};
+    students.forEach((st) => { studentById[st.id] = st; });
 
     const parentageByStudentId = {};
     parentage.forEach((p) => { parentageByStudentId[p.student_id] = p; });
@@ -996,11 +1028,14 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
 
       bodyHtml =
         '<form id="createFamilyForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px;">' +
-          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Create New Household Family Number (Auto FN-XXX)</h4></div>' +
+          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Create New Household Family Number (Auto FN-XXX)</h4><small style="color:#475569;">WhatsApp format: 03XXXXXXXXX or 923XXXXXXXXX (12 digits)</small></div>' +
           '<input name="household_head_name" placeholder="Household Head Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
           '<input name="primary_contact" placeholder="Primary Contact *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
           '<input name="secondary_contact" placeholder="Secondary Contact" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<input name="whatsapp_number" placeholder="Family WhatsApp Number *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<div>' +
+            '<input id="famWhatsappInput" name="whatsapp_number" placeholder="Family WhatsApp (03XXXXXXXXX / 923XXXXXXXXX) *" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<div id="famWhatsappHint" style="font-size:11px;margin-top:3px;color:#475569;">Format: 923XXXXXXXXX (12 digits)</div>' +
+          '</div>' +
           '<input name="household_address" placeholder="Household Address *" required style="grid-column:1/-1;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
           '<input name="guardian_default_name" placeholder="Default Guardian Name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
           '<input name="guardian_default_relation" placeholder="Guardian Relation" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
@@ -1018,6 +1053,7 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
 
       bodyHtml =
         '<form id="newAdmissionForm" style="display:flex;flex-direction:column;gap:14px;">' +
+          '<div id="admWaBanner" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 12px;border-radius:8px;font-size:13px;font-weight:700;"></div>' +
           '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
             '<h4 style="margin-top:0;color:#1d4ed8;">A. Student Personal & Family (FN) Information</h4>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
@@ -1041,8 +1077,14 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
               '<input name="father_name" placeholder="Actual Father Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="father_cnic" placeholder="Father CNIC *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="father_mobile" placeholder="Father Mobile Number *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="father_whatsapp" placeholder="Father WhatsApp Number" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<div>' +
+                '<input id="fatherMobileInput" name="father_mobile" placeholder="Father Mobile (03XXXXXXXXX / 923XXXXXXXXX) *" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+                '<div id="fatherMobileHint" style="font-size:11px;margin-top:3px;color:#475569;">WhatsApp/Mobile format: 923XXXXXXXXX (12 digits)</div>' +
+              '</div>' +
+              '<div>' +
+                '<input id="fatherWhatsappInput" name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX / 923XXXXXXXXX)" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+                '<div id="fatherWhatsappHint" style="font-size:11px;margin-top:3px;color:#475569;">Optional — must be valid 923XXXXXXXXX if entered</div>' +
+              '</div>' +
               '<input name="father_occupation" placeholder="Father Occupation" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="father_email" placeholder="Father Email (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="mother_name" placeholder="Actual Mother Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
@@ -1124,9 +1166,9 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
         '</tbody></table>';
     }
 
-   if (appState.admSubTab === 'fee') {
+    if (appState.admSubTab === 'fee') {
       const appOptions = applications.map((a) =>
-        '<option value="' + a.id + '">' + a.application_no + ' — ' + a.applicant_name + ' (' + a.applying_class + ')</option>'
+        '<option value="' + a.id + '">' + a.application_no + ' — ' + (a.applicant_name || a.student_full_name || '') + ' (' + a.applying_class + ')</option>'
       ).join('');
 
       const feeRows = feeRecords.map((fr) => {
@@ -1134,18 +1176,18 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
         const fam = familyById[fr.family_id] || {};
         return (
           '<tr>' +
-          '<td><strong>' + fr.challan_no + '</strong></td>' +
+          '<td><strong>' + (fr.challan_no || '-') + '</strong></td>' +
           '<td>' + (fam.family_number || '-') + '</td>' +
           '<td>' + (st.full_name || '-') + '</td>' +
           '<td>' + Number(fr.admission_fee || 0) + '</td>' +
-          '<td>' + Number(fr.tuition_fee || 0) + '</td>' +
+          '<td>' + Number(fr.monthly_tuition_fee || fr.tuition_fee || 0) + '</td>' +
           '<td>' + Number(fr.annual_charges || 0) + '</td>' +
           '<td>' + Number(fr.other_charges || 0) + '</td>' +
-          '<td>-' + Number(fr.discount_amount || 0) + '</td>' +
-          '<td><strong>PKR ' + Number(fr.net_amount || 0) + '</strong></td>' +
-          '<td style="color:#059669;font-weight:700;">PKR ' + Number(fr.paid_amount || 0) + '</td>' +
-          '<td style="color:#dc2626;font-weight:700;">PKR ' + Number(fr.balance_amount || 0) + '</td>' +
-          '<td>' + fr.status + '</td>' +
+          '<td>-' + Number(fr.family_discount || fr.discount_amount || 0) + '</td>' +
+          '<td><strong>PKR ' + Number(fr.net_payable || fr.net_amount || 0) + '</strong></td>' +
+          '<td style="color:#059669;font-weight:700;">PKR ' + Number(fr.amount_paid || fr.paid_amount || 0) + '</td>' +
+          '<td style="color:#dc2626;font-weight:700;">PKR ' + Number(fr.remaining_balance || fr.balance_amount || 0) + '</td>' +
+          '<td>' + (fr.fee_status || fr.status || '-') + '</td>' +
           '</tr>'
         );
       }).join('') || '<tr><td colspan="12">No admission fee challans generated yet.</td></tr>';
@@ -1169,7 +1211,7 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
           '</form>' +
           '<form id="feePaymentForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;">' +
             '<h3 style="margin:0 0 10px 0;">Record Fee Payment & Issue Receipt</h3>' +
-            '<select name="fee_record_id" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;"><option value="">Select Challan</option>' + feeRecords.map((fr) => '<option value="' + fr.id + '">' + fr.challan_no + ' (Bal: PKR ' + Number(fr.balance_amount || 0) + ')</option>').join('') + '</select>' +
+            '<select name="fee_record_id" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;"><option value="">Select Challan</option>' + feeRecords.map((fr) => '<option value="' + fr.id + '">' + (fr.challan_no || fr.id.slice(0, 8)) + ' (Bal: PKR ' + Number(fr.remaining_balance || fr.balance_amount || 0) + ')</option>').join('') + '</select>' +
             '<input name="amount_paid" type="number" step="0.01" placeholder="Amount Paid (PKR) *" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;">' +
             '<select name="payment_method" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;"><option value="Cash">Cash</option><option value="Bank Transfer">Bank Transfer</option><option value="JazzCash / Easypaisa">JazzCash / Easypaisa</option><option value="Cheque">Cheque</option></select>' +
             '<input name="payment_date" type="date" value="' + new Date().toISOString().slice(0, 10) + '" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;">' +
@@ -1178,6 +1220,7 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
         '</div>' +
         '<table><thead><tr><th>Challan</th><th>FN</th><th>Student</th><th>Adm Fee</th><th>Monthly</th><th>Annual</th><th>Stationary</th><th>Discount</th><th>Net Fee</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' + feeRows + '</tbody></table>';
     }
+
     if (appState.admSubTab === 'documents') {
       const appOpts = applications.map((a) => '<option value="' + a.id + '">' + a.application_no + ' — ' + a.student_full_name + '</option>').join('');
       const docTypes = ['Student Photograph', 'B-Form Copy', 'Father CNIC Copy', 'Mother CNIC Copy', 'Birth Certificate', 'Previous Result Card', 'School Leaving Certificate'];
@@ -1232,7 +1275,7 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
         '<table><thead><tr><th>Student ID / Adm</th><th>Student Name</th><th>Actual Father</th><th>Actual Mother</th><th>Class & Section</th><th>Status</th><th>Fee Balance</th></tr></thead><tbody>' + childRows + '</tbody></table>';
     }
 
-   if (appState.admSubTab === 'reports') {
+    if (appState.admSubTab === 'reports') {
       appState.admReportType = appState.admReportType || 'master';
 
       const calcAgeObj = (dobStr) => {
@@ -1257,12 +1300,56 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
         { id: 'master', label: 'All Students List' },
         { id: 'age', label: '1. Student Age Base Report' },
         { id: 'strength', label: '2. Student Strength Report' },
-        { id: 'gender', label: '3. Gender Wise Report' }
+        { id: 'gender', label: '3. Gender Wise Report' },
+        { id: 'blank_form', label: '4. Blank Admission Form' }
       ];
 
       let reportContentHtml = '';
 
-      if (appState.admReportType === 'age') {
+      if (appState.admReportType === 'blank_form') {
+        const lineBlank = '<span style="display:inline-block;min-width:160px;border-bottom:1px dashed #475569;">&nbsp;</span>';
+        const shortBlank = '<span style="display:inline-block;min-width:95px;border-bottom:1px dashed #475569;">&nbsp;</span>';
+        reportContentHtml =
+          '<div style="border:2px solid #0f172a;border-radius:10px;padding:18px;background:#fff;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:14px;gap:12px;">' +
+              '<div>' +
+                '<div style="font-size:20px;font-weight:800;color:#0f172a;">The Learning Zone School — Blank Admission Form</div>' +
+                '<div style="font-size:12px;color:#334155;">Adda 143 Murad, Hasilpur | Session: ' + activeSession.session_code + ' | Date: ' + new Date().toLocaleDateString('en-GB') + '</div>' +
+                '<div style="font-size:12px;color:#334155;margin-top:4px;">Form / App No: ' + shortBlank + ' &nbsp;&nbsp; Family No (FN): ' + shortBlank + '</div>' +
+              '</div>' +
+              '<div style="width:95px;height:110px;border:1.5px dashed #334155;border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:#475569;padding:6px;">Passport Photo</div>' +
+            '</div>' +
+
+            '<h4 style="margin:10px 0 6px 0;color:#1d4ed8;">A. Student Personal Information</h4>' +
+            '<table><tbody>' +
+              '<tr><td style="width:25%;"><strong>Student Full Name</strong></td><td style="width:25%;">' + lineBlank + '</td><td style="width:25%;"><strong>Name in Urdu (اردو)</strong></td><td style="width:25%;">' + lineBlank + '</td></tr>' +
+              '<tr><td><strong>Date of Birth</strong></td><td>' + lineBlank + '</td><td><strong>Gender</strong></td><td>Male [ ] &nbsp; Female [ ]</td></tr>' +
+              '<tr><td><strong>B-Form / CRC No</strong></td><td>' + lineBlank + '</td><td><strong>Religion / Blood Grp</strong></td><td>' + lineBlank + '</td></tr>' +
+              '<tr><td><strong>Applying Class</strong></td><td>' + lineBlank + '</td><td><strong>Preferred Section</strong></td><td>' + lineBlank + '</td></tr>' +
+              '<tr><td><strong>Present Address</strong></td><td colspan="3">' + lineBlank + '</td></tr>' +
+            '</tbody></table>' +
+
+            '<h4 style="margin:14px 0 6px 0;color:#047857;">B. Parentage & WhatsApp Contact Details</h4>' +
+            '<table><tbody>' +
+              '<tr><td style="width:25%;"><strong>Father Name</strong></td><td style="width:25%;">' + lineBlank + '</td><td style="width:25%;"><strong>Father CNIC</strong></td><td style="width:25%;">' + lineBlank + '</td></tr>' +
+              '<tr><td><strong>Father Mobile</strong></td><td>' + lineBlank + '</td><td><strong>WhatsApp (923XXXXXXXXX)</strong></td><td>' + lineBlank + '</td></tr>' +
+              '<tr><td><strong>Father Occupation</strong></td><td>' + lineBlank + '</td><td><strong>Mother Name</strong></td><td>' + lineBlank + '</td></tr>' +
+              '<tr><td><strong>Mother CNIC</strong></td><td>' + lineBlank + '</td><td><strong>Mother Mobile</strong></td><td>' + lineBlank + '</td></tr>' +
+            '</tbody></table>' +
+
+            '<h4 style="margin:14px 0 6px 0;color:#7c3aed;">C. Previous School & Emergency Contact</h4>' +
+            '<table><tbody>' +
+              '<tr><td style="width:25%;"><strong>Previous School</strong></td><td style="width:25%;">' + lineBlank + '</td><td style="width:25%;"><strong>Last Class / Marks</strong></td><td style="width:25%;">' + lineBlank + '</td></tr>' +
+              '<tr><td><strong>Emergency Contact</strong></td><td>' + lineBlank + '</td><td><strong>Relation & Phone</strong></td><td>' + lineBlank + '</td></tr>' +
+            '</tbody></table>' +
+
+            '<div style="display:flex;justify-content:space-between;margin-top:28px;padding-top:10px;font-size:12px;color:#334155;">' +
+              '<div>Parent / Guardian Signature: ______________________</div>' +
+              '<div>Admission Officer: ______________________</div>' +
+              '<div>Principal Approval: ______________________</div>' +
+            '</div>' +
+          '</div>';
+      } else if (appState.admReportType === 'age') {
         const ageGroupsCount = {};
         const ageRows = students.map((st) => {
           const fam = familyById[st.family_id] || {};
@@ -1405,42 +1492,48 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
       }
 
       bodyHtml =
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
           reportTabs.map((rt) => {
             const isAct = appState.admReportType === rt.id;
             return '<button type="button" class="adm-rep-type-btn" data-reptype="' + rt.id + '" style="padding:8px 13px;border-radius:7px;border:1px solid ' + (isAct ? '#0f172a' : '#cbd5e1') + ';background:' + (isAct ? '#0f172a' : '#f8fafc') + ';color:' + (isAct ? '#fff' : '#0f172a') + ';font-weight:700;font-size:12px;cursor:pointer;">' + rt.label + '</button>';
           }).join('') +
         '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
           '<button type="button" id="admPrintBtn" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Print / Save PDF Report</button>' +
+          '<button type="button" id="admBlankFormBtn" style="background:#7c3aed;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Open Blank Admission Form</button>' +
           '<button type="button" id="admCsvBtn" style="background:#059669;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Export Excel (CSV)</button>' +
         '</div>' +
-        '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;background:#fff;">' +
-          '<strong>The Learning Zone School</strong> — Adda 143 Murad, Hasilpur | Session: ' + activeSession.session_code + ' | Date: ' + new Date().toLocaleDateString('en-GB') +
-        '</div>' +
-        reportContentHtml;
+        '<div id="admPrintableArea">' +
+          (appState.admReportType !== 'blank_form'
+            ? '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;background:#fff;">' +
+                '<strong>The Learning Zone School</strong> — Adda 143 Murad, Hasilpur | Session: ' + activeSession.session_code + ' | Date: ' + new Date().toLocaleDateString('en-GB') +
+              '</div>'
+            : '') +
+          reportContentHtml +
+        '</div>';
     }
+
     container.innerHTML =
       '<div class="card">' +
-        '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
           '<div><h2 style="margin:0;">2. Admission Management Module</h2><small style="color:#475569;">The Learning Zone School — Adda 143 Murad, Hasilpur</small></div>' +
           '<div style="display:flex;align-items:center;gap:8px;"><label style="font-size:12px;font-weight:700;">Role: <select id="admRoleSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' +
             Array.from(ADMISSION_ROLES).map((r) => '<option value="' + r + '"' + (appState.admRole === r ? ' selected' : '') + '>' + r + '</option>').join('') +
           '</select></label></div>' +
         '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;margin-bottom:14px;">' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;margin-bottom:14px;">' +
           subTabs.map((t) => {
             const active = appState.admSubTab === t.id;
             return '<button type="button" class="adm-subtab-btn" data-subtab="' + t.id + '" style="padding:7px 11px;border-radius:7px;border:1px solid ' + (active ? '#1d4ed8' : '#cbd5e1') + ';background:' + (active ? '#1d4ed8' : '#f8fafc') + ';color:' + (active ? '#fff' : '#0f172a') + ';font-weight:600;font-size:12px;cursor:pointer;">' + t.label + '</button>';
           }).join('') +
         '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;background:#f8fafc;padding:10px;border-radius:8px;">' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;background:#f8fafc;padding:10px;border-radius:8px;">' +
           '<input id="admGlobalSearch" value="' + String(appState.admSearch || '').replace(/"/g, '&quot;') + '" placeholder="Search Name, Father, Mother, CNIC, B-Form, FN, Mobile..." style="flex:1;min-width:220px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;" />' +
           '<select id="admSessionSel" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Sessions</option>' + sessionOpts + '</select>' +
           '<select id="admClassSel" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Classes</option>' + classFilterOpts + '</select>' +
           '<select id="admStatusSel" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Statuses</option>' + statusFilterOpts + '</select>' +
         '</div>' +
-        '<div id="admActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#1d4ed8;"></div>' +
+        '<div id="admActionMsg" class="no-print" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#1d4ed8;"></div>' +
         bodyHtml +
       '</div>';
 
@@ -1516,17 +1609,113 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
       await postAdmission('save_seat_capacity', Object.fromEntries(fd.entries()));
     });
 
+    const famWaInput = document.getElementById('famWhatsappInput');
+    const famWaHint = document.getElementById('famWhatsappHint');
+    famWaInput?.addEventListener('input', () => {
+      const val = famWaInput.value.trim();
+      if (!val) {
+        famWaHint.style.color = '#475569';
+        famWaHint.textContent = 'Format: 923XXXXXXXXX (12 digits)';
+        return;
+      }
+      const chk = normalizeAndValidateWhatsApp(val);
+      if (chk.isValid) {
+        famWaHint.style.color = '#059669';
+        famWaHint.textContent = 'Valid WhatsApp: ' + chk.normalized;
+      } else {
+        famWaHint.style.color = '#dc2626';
+        famWaHint.textContent = 'Invalid format! Use 03XXXXXXXXX or 923XXXXXXXXX (12 digits)';
+      }
+    });
+
     document.getElementById('createFamilyForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      await postAdmission('save_family', Object.fromEntries(fd.entries()));
+      const obj = Object.fromEntries(fd.entries());
+      const chk = normalizeAndValidateWhatsApp(obj.whatsapp_number);
+      if (!chk.isValid) {
+        if (famWaHint) {
+          famWaHint.style.color = '#dc2626';
+          famWaHint.textContent = 'Invalid WhatsApp number! Use 03XXXXXXXXX or 923XXXXXXXXX.';
+        }
+        if (msgEl) {
+          msgEl.style.color = '#dc2626';
+          msgEl.textContent = 'Error: Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.';
+        }
+        famWaInput?.focus();
+        return;
+      }
+      obj.whatsapp_number = chk.normalized;
+      await postAdmission('save_family', obj);
     });
+
+    const fMobEl = document.getElementById('fatherMobileInput');
+    const fMobHint = document.getElementById('fatherMobileHint');
+    const fWaEl = document.getElementById('fatherWhatsappInput');
+    const fWaHint = document.getElementById('fatherWhatsappHint');
+    const waBanner = document.getElementById('admWaBanner');
+
+    const checkAdmPhoneHints = () => {
+      if (fMobEl && fMobHint) {
+        const v = fMobEl.value.trim();
+        if (!v) {
+          fMobHint.style.color = '#475569';
+          fMobHint.textContent = 'WhatsApp/Mobile format: 923XXXXXXXXX (12 digits)';
+        } else {
+          const c = normalizeAndValidateWhatsApp(v);
+          fMobHint.style.color = c.isValid ? '#059669' : '#dc2626';
+          fMobHint.textContent = c.isValid ? 'Valid: ' + c.normalized : 'Invalid! Use 03XXXXXXXXX or 923XXXXXXXXX';
+        }
+      }
+      if (fWaEl && fWaHint) {
+        const v = fWaEl.value.trim();
+        if (!v) {
+          fWaHint.style.color = '#475569';
+          fWaHint.textContent = 'Optional — must be valid 923XXXXXXXXX if entered';
+        } else {
+          const c = normalizeAndValidateWhatsApp(v);
+          fWaHint.style.color = c.isValid ? '#059669' : '#dc2626';
+          fWaHint.textContent = c.isValid ? 'Valid WhatsApp: ' + c.normalized : 'Invalid WhatsApp! Use 03XXXXXXXXX or 923XXXXXXXXX';
+        }
+      }
+    };
+
+    fMobEl?.addEventListener('input', checkAdmPhoneHints);
+    fWaEl?.addEventListener('input', checkAdmPhoneHints);
 
     document.getElementById('newAdmissionForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const dataObj = Object.fromEntries(fd.entries());
       dataObj.test_required = Boolean(fd.get('test_required'));
+
+      const mobChk = normalizeAndValidateWhatsApp(dataObj.father_mobile);
+      if (!mobChk.isValid) {
+        const errTxt = 'Invalid Father Mobile / WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX (12 digits).';
+        if (waBanner) { waBanner.style.display = 'block'; waBanner.textContent = errTxt; }
+        if (msgEl) { msgEl.style.color = '#dc2626'; msgEl.textContent = 'Error: ' + errTxt; }
+        fMobEl?.focus();
+        return;
+      }
+      dataObj.father_mobile = mobChk.normalized;
+
+      if (String(dataObj.father_whatsapp || '').trim()) {
+        const waChk = normalizeAndValidateWhatsApp(dataObj.father_whatsapp);
+        if (!waChk.isValid) {
+          const errTxt = 'Invalid Father WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX (12 digits).';
+          if (waBanner) { waBanner.style.display = 'block'; waBanner.textContent = errTxt; }
+          if (msgEl) { msgEl.style.color = '#dc2626'; msgEl.textContent = 'Error: ' + errTxt; }
+          fWaEl?.focus();
+          return;
+        }
+        dataObj.father_whatsapp = waChk.normalized;
+        dataObj.whatsapp_number = waChk.normalized;
+      } else {
+        dataObj.father_whatsapp = mobChk.normalized;
+        dataObj.whatsapp_number = mobChk.normalized;
+      }
+
+      if (waBanner) waBanner.style.display = 'none';
       await postAdmission('submit_application', dataObj);
     });
 
@@ -1556,7 +1745,8 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
       obj.principal_approved = Boolean(fd.get('principal_approved'));
       await postAdmission('save_assessment', obj);
     });
-const appById = Object.fromEntries((applications || []).map((a) => [String(a.id), a]));
+
+    const appById = Object.fromEntries((applications || []).map((a) => [String(a.id), a]));
     const feeAdmEl = document.getElementById('feeAdmInput');
     const feeMonthlyEl = document.getElementById('feeMonthlyInput');
     const feeAnnualEl = document.getElementById('feeAnnualInput');
@@ -1589,16 +1779,17 @@ const appById = Object.fromEntries((applications || []).map((a) => [String(a.id)
     [feeAdmEl, feeMonthlyEl, feeAnnualEl, feeStationaryEl, feeDiscountEl].forEach((el) => {
       el?.addEventListener('input', updateFeeNetPreview);
     });
-    document.getElementById('feeStructureForm')?.addEventListener('submit', async (e) => {
+
+    document.getElementById('feeChallanForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const sel = document.getElementById('feeAppSel');
-      const opt = sel && sel.options[sel.selectedIndex];
       const obj = Object.fromEntries(fd.entries());
-      obj.family_id = opt ? opt.getAttribute('data-fam') : '';
-      obj.student_id = opt ? opt.getAttribute('data-st') : '';
-      const monthlyFeeVal = Number(obj.tuition_fee || 0);
-      if (monthlyFeeVal < 1400 || monthlyFeeVal > 2200) {
+      const selApp = appById[String(obj.application_id || '')] || {};
+      obj.family_id = selApp.family_id || '';
+      obj.student_id = selApp.student_id || '';
+      obj.monthly_tuition_fee = Number(obj.tuition_fee || 0);
+      obj.family_discount = Number(obj.discount_amount || 0);
+      if (obj.monthly_tuition_fee < 1400 || obj.monthly_tuition_fee > 2200) {
         alert('Monthly Fee 1400 se 2200 ke darmiyan honi chahiye.');
         return;
       }
@@ -1608,7 +1799,9 @@ const appById = Object.fromEntries((applications || []).map((a) => [String(a.id)
     document.getElementById('feePaymentForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      await postAdmission('record_fee_payment', Object.fromEntries(fd.entries()));
+      const obj = Object.fromEntries(fd.entries());
+      obj.amount = Number(obj.amount_paid || 0);
+      await postAdmission('record_fee_payment', obj);
     });
 
     document.getElementById('docVerifyForm')?.addEventListener('submit', async (e) => {
@@ -1621,21 +1814,19 @@ const appById = Object.fromEntries((applications || []).map((a) => [String(a.id)
       appState.admFnSearch = document.getElementById('fnProfileInput')?.value || 'FN-001';
       rerenderAdmission();
     });
-container.querySelectorAll('.adm-rep-type-btn').forEach((btn) => {
+
+    container.querySelectorAll('.adm-rep-type-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         appState.admReportType = btn.getAttribute('data-reptype');
         rerenderAdmission();
       });
     });
-    const normalizeAndValidateWhatsApp = (rawVal) => {
-    const cleaned = String(rawVal || '').trim().replace(/[\s()\-]/g, '');
-      let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
-      if (/^03\d{9}$/.test(digits)) {
-        digits = '92' + digits.slice(1);
-      }
-      const isValid = /^923\d{9}$/.test(digits);
-      return { isValid, normalized: digits };
-    };
+
+    document.getElementById('admBlankFormBtn')?.addEventListener('click', () => {
+      appState.admReportType = 'blank_form';
+      rerenderAdmission();
+    });
+
     document.getElementById('admPrintBtn')?.addEventListener('click', () => window.print());
 
     document.getElementById('admCsvBtn')?.addEventListener('click', () => {
@@ -1655,7 +1846,7 @@ container.querySelectorAll('.adm-rep-type-btn').forEach((btn) => {
           st.status
         ].map((v) => '"' + String(v || '').replace(/"/g, '""') + '"').join(',');
       });
-   const blob = new Blob([header.concat(lines).join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([header.concat(lines).join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1666,6 +1857,7 @@ container.querySelectorAll('.adm-rep-type-btn').forEach((btn) => {
 
     return;
   }
+
   if (key === 'setting') {
     const resSet = await fetch('/api/settings');
     const jsonSet = await resSet.json();
@@ -1896,6 +2088,7 @@ app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(MODULE_RENDERER_JS);
 });
+
 // ============================================================================
 // ADMISSION MANAGEMENT MODULE BACKEND API (/api/admission/:action)
 // ============================================================================
@@ -1925,7 +2118,7 @@ async function writeAdmissionAudit({ actorName, actorRole, actionType, entityNam
   if (!supabase) return;
   try {
     await supabase.from('activity_logs').insert({
-      actor_name: actorName || r || 'Admin',
+      actor_name: actorName || actorRole || 'Admin',
       actor_role: actorRole || 'Admin',
       action_type: actionType,
       entity_name: entityName,
@@ -1934,6 +2127,15 @@ async function writeAdmissionAudit({ actorName, actorRole, actionType, entityNam
     });
   } catch (_) {}
 }
+
+const normalizePkWhatsApp = (raw) => {
+  const cleaned = String(raw || '').trim().replace(/[\s()\-]/g, '');
+  let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
+  if (/^03\d{9}$/.test(digits)) {
+    digits = '92' + digits.slice(1);
+  }
+  return { valid: /^923\d{9}$/.test(digits), value: digits };
+};
 
 app.all('/api/admission/:action', async (req, res) => {
   const action = String(req.params.action || '').trim();
@@ -2051,14 +2253,7 @@ app.all('/api/admission/:action', async (req, res) => {
       if (error) return res.status(400).json({ ok: false, error: error.message });
       return res.json({ ok: true, seat: data });
     }
-const normalizePkWhatsApp = (raw) => {
-     const cleaned = String(raw || '').trim().replace(/[\s()\-]/g, '');
-      let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
-      if (/^03\d{9}$/.test(digits)) {
-        digits = '92' + digits.slice(1);
-      }
-      return { valid: /^923\d{9}$/.test(digits), value: digits };
-    };
+
     if (action === 'save_family' && req.method === 'POST') {
       if (!hasAdmissionPerm(actorRole, 'create_family')) {
         return res.status(403).json({ ok: false, error: 'Permission denied to manage families.' });
@@ -2072,6 +2267,7 @@ const normalizePkWhatsApp = (raw) => {
         return res.status(400).json({ ok: false, error: 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
       }
       b.whatsapp_number = famWa.value;
+
       let result;
       if (b.id) {
         result = await supabase
@@ -2114,6 +2310,7 @@ const normalizePkWhatsApp = (raw) => {
       await writeAdmissionAudit({ actorName, actorRole, actionType: b.id ? 'UPDATE_FAMILY' : 'CREATE_FAMILY', entityName: 'families', entityId: result.data.id, details: result.data.family_number });
       return res.json({ ok: true, family: result.data });
     }
+
     if (action === 'submit_application' && req.method === 'POST') {
       if (!hasAdmissionPerm(actorRole, 'create_app')) {
         return res.status(403).json({ ok: false, error: 'Permission denied to submit admission applications.' });
@@ -2122,16 +2319,31 @@ const normalizePkWhatsApp = (raw) => {
       if (!b.session_id || !b.student_full_name || !b.gender || !b.dob || !b.father_name || !b.father_cnic || !b.father_mobile || !b.mother_name || !b.applying_class || !b.applying_section) {
         return res.status(400).json({ ok: false, error: 'Please complete required student, parentage, and class fields.' });
       }
-if (b.whatsapp_number) {
+
+      const mobCheck = normalizePkWhatsApp(b.father_mobile);
+      if (!mobCheck.valid) {
+        return res.status(400).json({ ok: false, error: 'Invalid Father Mobile / WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
+      }
+      b.father_mobile = mobCheck.value;
+
+      if (b.father_whatsapp) {
+        const fWaCheck = normalizePkWhatsApp(b.father_whatsapp);
+        if (!fWaCheck.valid) {
+          return res.status(400).json({ ok: false, error: 'Invalid Father WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
+        }
+        b.father_whatsapp = fWaCheck.value;
+      }
+
+      if (b.whatsapp_number) {
         const appWa = normalizePkWhatsApp(b.whatsapp_number);
         if (!appWa.valid) {
           return res.status(400).json({ ok: false, error: 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
         }
         b.whatsapp_number = appWa.value;
       }
+
       const cleanBForm = String(b.b_form_number || '').trim() || null;
 
-      // Prevent duplicate B-Form in same session or already active student
       if (cleanBForm) {
         const { data: dupApp } = await supabase
           .from('admission_applications')
@@ -2148,7 +2360,6 @@ if (b.whatsapp_number) {
         }
       }
 
-      // Resolve Family_ID (either selected family_id, existing family_number, or create new family)
       let familyId = b.family_id || null;
       if (!familyId && b.family_number) {
         const { data: existingFam } = await supabase
@@ -2179,7 +2390,6 @@ if (b.whatsapp_number) {
         familyId = newFam.id;
       }
 
-      // Check if an existing student matches B-Form or Name+DOB for readmission linkage
       let existingStudentId = null;
       let isReadmission = false;
       if (cleanBForm) {
@@ -2266,7 +2476,6 @@ if (b.whatsapp_number) {
         remarks: isReadmission ? 'Readmission application submitted' : 'New admission application submitted'
       });
 
-      // Seed default document checklist entries
       const defaultDocs = [
         'Student Photograph',
         'B-Form Copy',
@@ -2494,7 +2703,6 @@ if (b.whatsapp_number) {
         .single();
       if (updErr) return res.status(400).json({ ok: false, error: updErr.message });
 
-      // Sync with general fee_ledger table if present
       try {
         await supabase.from('fee_ledger').insert({
           student_id: feeRec.student_id || null,
@@ -2617,7 +2825,6 @@ if (b.whatsapp_number) {
         studentRecord = insSt;
       }
 
-      // Independent Biological Parentage per student
       await supabase.from('student_parentage').upsert(
         {
           student_id: studentRecord.id,
@@ -2649,7 +2856,6 @@ if (b.whatsapp_number) {
         );
       }
 
-      // Enrollment record for session tracking
       await supabase.from('student_enrollments').upsert(
         {
           student_id: studentRecord.id,
@@ -2662,7 +2868,6 @@ if (b.whatsapp_number) {
         { onConflict: 'student_id,session_id' }
       );
 
-      // Link fee record & documents to confirmed student_id
       await supabase
         .from('admission_fee_records')
         .update({ student_id: studentRecord.id })
@@ -2673,7 +2878,6 @@ if (b.whatsapp_number) {
         .update({ student_id: studentRecord.id })
         .eq('application_id', appRow.id);
 
-      // Ensure an individual admission fee account exists if none created yet
       const { data: existingFee } = await supabase
         .from('admission_fee_records')
         .select('id')
@@ -2766,4 +2970,5 @@ if (b.whatsapp_number) {
     return res.status(500).json({ ok: false, error: err?.message || 'Admission server error' });
   }
 });
+
 module.exports = app;
