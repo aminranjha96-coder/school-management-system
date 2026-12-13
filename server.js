@@ -2846,7 +2846,14 @@ document.addEventListener('click', async (e) => {
     });
 
     container.querySelectorAll('.fee-rep-btn').forEach((b) => b.addEventListener('click', () => { appState.feeReportKey = b.getAttribute('data-repkey'); rerenderFee(); }));
-    document.getElementById('feeRepPrintBtn')?.addEventListener('click', () => window.print());
+ document.getElementById('feeRepPrintBtn')?.addEventListener('click', () => {
+  const area = document.getElementById('feePrintableArea');
+  if (!area) return window.print();
+  const win = window.open('', '_blank', 'width=950,height=700');
+  if (!win) return window.print();
+  win.document.write('<!DOCTYPE html><html><head><title>Fee Report</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a}h4{margin:0 0 12px 0;font-size:16px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}th{background:#f1f5f9}.no-print,button{display:none!important}</style></head><body>' + area.innerHTML + '<script>window.onload=function(){setTimeout(function(){window.print()},150)};<\/script></body></html>');
+  win.document.close();
+});
     document.getElementById('feeRepCsvBtn')?.addEventListener('click', () => {
       const lines = ['Bill No,Month,Student,Class,Gross,Discount,Prev Due,Net,Paid,Balance,Status'];
       filteredBills.forEach((b) => {
