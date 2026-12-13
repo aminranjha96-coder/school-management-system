@@ -1124,38 +1124,60 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
         '</tbody></table>';
     }
 
-    if (appState.admSubTab === 'fee') {
-      const appOpts = applications.map((a) => '<option value="' + a.id + '" data-fam="' + a.family_id + '" data-st="' + (a.student_id || '') + '">' + a.application_no + ' — ' + a.student_full_name + '</option>').join('');
-      const feeOpts = feeRecords.map((fr) => '<option value="' + fr.id + '">' + fr.challan_no + ' (Bal: PKR ' + Number(fr.remaining_balance || 0).toLocaleString() + ')</option>').join('');
+   if (appState.admSubTab === 'fee') {
+      const appOptions = applications.map((a) =>
+        '<option value="' + a.id + '">' + a.application_no + ' — ' + a.applicant_name + ' (' + a.applying_class + ')</option>'
+      ).join('');
+
+      const feeRows = feeRecords.map((fr) => {
+        const st = studentById[fr.student_id] || {};
+        const fam = familyById[fr.family_id] || {};
+        return (
+          '<tr>' +
+          '<td><strong>' + fr.challan_no + '</strong></td>' +
+          '<td>' + (fam.family_number || '-') + '</td>' +
+          '<td>' + (st.full_name || '-') + '</td>' +
+          '<td>' + Number(fr.admission_fee || 0) + '</td>' +
+          '<td>' + Number(fr.tuition_fee || 0) + '</td>' +
+          '<td>' + Number(fr.annual_charges || 0) + '</td>' +
+          '<td>' + Number(fr.other_charges || 0) + '</td>' +
+          '<td>-' + Number(fr.discount_amount || 0) + '</td>' +
+          '<td><strong>PKR ' + Number(fr.net_amount || 0) + '</strong></td>' +
+          '<td style="color:#059669;font-weight:700;">PKR ' + Number(fr.paid_amount || 0) + '</td>' +
+          '<td style="color:#dc2626;font-weight:700;">PKR ' + Number(fr.balance_amount || 0) + '</td>' +
+          '<td>' + fr.status + '</td>' +
+          '</tr>'
+        );
+      }).join('') || '<tr><td colspan="12">No admission fee challans generated yet.</td></tr>';
 
       bodyHtml =
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;margin-bottom:16px;">' +
-          '<form id="feeStructureForm" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-            '<h4 style="grid-column:1/-1;margin:0;">Create / Update Admission Fee Challan</h4>' +
-            '<select id="feeAppSel" name="application_id" style="grid-column:1/-1;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + appOpts + '</select>' +
-            '<input type="number" name="admission_fee" value="2000" placeholder="Admission Fee" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input type="number" name="registration_fee" value="500" placeholder="Registration Fee" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input type="number" name="annual_charges" value="1500" placeholder="Annual Charges" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input type="number" name="security_fee" value="0" placeholder="Security Fee" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input type="number" name="monthly_tuition_fee" value="2500" placeholder="Monthly Tuition" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input type="number" name="sibling_discount" value="0" placeholder="Sibling Discount" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input type="number" name="scholarship_amount" value="0" placeholder="Scholarship" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<button type="submit" style="grid-column:1/-1;background:#1d4ed8;color:#fff;border:none;padding:9px;border-radius:6px;font-weight:600;cursor:pointer;">Generate Challan</button>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-bottom:16px;">' +
+          '<form id="feeChallanForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;">' +
+            '<h3 style="margin:0 0 10px 0;">Create / Update Admission Fee Challan</h3>' +
+            '<select id="challanAppSelect" name="application_id" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;"><option value="">Select Applicant</option>' + appOptions + '</select>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">' +
+              '<div><label style="font-size:11px;font-weight:700;color:#334155;">1. Admission Fee (Std 5000)</label><input id="feeAdmInput" name="admission_fee" type="number" min="0" value="5000" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"></div>' +
+              '<div><label style="font-size:11px;font-weight:700;color:#334155;">2. Monthly Fee (1400–2200)</label><input id="feeMonthlyInput" name="tuition_fee" type="number" min="1400" max="2200" step="50" value="1800" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"></div>' +
+              '<div><label style="font-size:11px;font-weight:700;color:#334155;">3. Annual Charges (All 2000)</label><input id="feeAnnualInput" name="annual_charges" type="number" min="0" value="2000" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"></div>' +
+              '<div><label style="font-size:11px;font-weight:700;color:#334155;">4. Stationary (Play/Nur/KG 2000)</label><input id="feeStationaryInput" name="other_charges" type="number" min="0" value="2000" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"></div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;align-items:end;">' +
+              '<div><label style="font-size:11px;font-weight:700;color:#334155;">5. Discount (PKR)</label><input id="feeDiscountInput" name="discount_amount" type="number" min="0" value="0" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"></div>' +
+              '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;font-weight:700;color:#1d4ed8;">Net Payable</div><div id="feeNetPreview" style="font-size:15px;font-weight:800;color:#0f172a;">PKR 10,800</div></div>' +
+            '</div>' +
+            '<button type="submit" style="width:100%;background:#1d4ed8;color:#fff;border:none;padding:9px;border-radius:6px;font-weight:700;cursor:pointer;">Generate Challan</button>' +
           '</form>' +
-          '<form id="feePaymentForm" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
-            '<h4 style="margin:0;">Record Fee Payment & Issue Receipt</h4>' +
-            '<select name="fee_record_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + feeOpts + '</select>' +
-            '<input type="number" name="amount" min="1" placeholder="Amount Paid (PKR) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<select name="payment_method" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Cash">Cash</option><option value="JazzCash">JazzCash</option><option value="EasyPaisa">EasyPaisa</option><option value="RAAST / Bank Transfer">RAAST / Bank Transfer</option><option value="Allied Bank QR">Allied Bank QR</option></select>' +
-            '<input type="date" name="payment_date" value="' + new Date().toISOString().slice(0, 10) + '" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<button type="submit" style="background:#059669;color:#fff;border:none;padding:9px;border-radius:6px;font-weight:600;cursor:pointer;">Save Payment & Receipt</button>' +
+          '<form id="feePaymentForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;">' +
+            '<h3 style="margin:0 0 10px 0;">Record Fee Payment & Issue Receipt</h3>' +
+            '<select name="fee_record_id" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;"><option value="">Select Challan</option>' + feeRecords.map((fr) => '<option value="' + fr.id + '">' + fr.challan_no + ' (Bal: PKR ' + Number(fr.balance_amount || 0) + ')</option>').join('') + '</select>' +
+            '<input name="amount_paid" type="number" step="0.01" placeholder="Amount Paid (PKR) *" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;">' +
+            '<select name="payment_method" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:8px;"><option value="Cash">Cash</option><option value="Bank Transfer">Bank Transfer</option><option value="JazzCash / Easypaisa">JazzCash / Easypaisa</option><option value="Cheque">Cheque</option></select>' +
+            '<input name="payment_date" type="date" value="' + new Date().toISOString().slice(0, 10) + '" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;">' +
+            '<button type="submit" style="width:100%;background:#059669;color:#fff;border:none;padding:9px;border-radius:6px;font-weight:700;cursor:pointer;">Save Payment & Receipt</button>' +
           '</form>' +
         '</div>' +
-        '<table><thead><tr><th>Challan</th><th>Net Payable</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' +
-          (feeRecords.map((fr) => '<tr><td><strong>' + fr.challan_no + '</strong></td><td>PKR ' + Number(fr.net_payable || 0).toLocaleString() + '</td><td>PKR ' + Number(fr.amount_paid || 0).toLocaleString() + '</td><td><strong>PKR ' + Number(fr.remaining_balance || 0).toLocaleString() + '</strong></td><td>' + fr.fee_status + '</td></tr>').join('') || '<tr><td colspan="5">No admission fee records yet.</td></tr>') +
-        '</tbody></table>';
+        '<table><thead><tr><th>Challan</th><th>FN</th><th>Student</th><th>Adm Fee</th><th>Monthly</th><th>Annual</th><th>Stationary</th><th>Discount</th><th>Net Fee</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' + feeRows + '</tbody></table>';
     }
-
     if (appState.admSubTab === 'documents') {
       const appOpts = applications.map((a) => '<option value="' + a.id + '">' + a.application_no + ' — ' + a.student_full_name + '</option>').join('');
       const docTypes = ['Student Photograph', 'B-Form Copy', 'Father CNIC Copy', 'Mother CNIC Copy', 'Birth Certificate', 'Previous Result Card', 'School Leaving Certificate'];
@@ -1534,7 +1556,39 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
       obj.principal_approved = Boolean(fd.get('principal_approved'));
       await postAdmission('save_assessment', obj);
     });
+const appById = Object.fromEntries((applications || []).map((a) => [String(a.id), a]));
+    const feeAdmEl = document.getElementById('feeAdmInput');
+    const feeMonthlyEl = document.getElementById('feeMonthlyInput');
+    const feeAnnualEl = document.getElementById('feeAnnualInput');
+    const feeStationaryEl = document.getElementById('feeStationaryInput');
+    const feeDiscountEl = document.getElementById('feeDiscountInput');
+    const feeNetPreviewEl = document.getElementById('feeNetPreview');
+    const challanAppEl = document.getElementById('challanAppSelect');
 
+    const updateFeeNetPreview = () => {
+      if (!feeNetPreviewEl) return;
+      const admVal = Number(feeAdmEl?.value || 0);
+      const monVal = Number(feeMonthlyEl?.value || 0);
+      const annVal = Number(feeAnnualEl?.value || 0);
+      const statVal = Number(feeStationaryEl?.value || 0);
+      const discVal = Number(feeDiscountEl?.value || 0);
+      const netVal = Math.max(0, admVal + monVal + annVal + statVal - discVal);
+      feeNetPreviewEl.textContent = 'PKR ' + netVal.toLocaleString();
+    };
+
+    challanAppEl?.addEventListener('change', () => {
+      const selApp = appById[String(challanAppEl.value || '')];
+      if (selApp && feeStationaryEl) {
+        const clsLower = String(selApp.applying_class || '').toLowerCase();
+        const isEarly = clsLower.includes('play') || clsLower.includes('nursery') || clsLower === 'kg' || clsLower.includes('k.g');
+        feeStationaryEl.value = isEarly ? '2000' : '0';
+      }
+      updateFeeNetPreview();
+    });
+
+    [feeAdmEl, feeMonthlyEl, feeAnnualEl, feeStationaryEl, feeDiscountEl].forEach((el) => {
+      el?.addEventListener('input', updateFeeNetPreview);
+    });
     document.getElementById('feeStructureForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -1543,6 +1597,11 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
       const obj = Object.fromEntries(fd.entries());
       obj.family_id = opt ? opt.getAttribute('data-fam') : '';
       obj.student_id = opt ? opt.getAttribute('data-st') : '';
+      const monthlyFeeVal = Number(obj.tuition_fee || 0);
+      if (monthlyFeeVal < 1400 || monthlyFeeVal > 2200) {
+        alert('Monthly Fee 1400 se 2200 ke darmiyan honi chahiye.');
+        return;
+      }
       await postAdmission('save_fee_record', obj);
     });
 
