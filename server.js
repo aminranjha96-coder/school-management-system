@@ -2052,7 +2052,7 @@ app.all('/api/admission/:action', async (req, res) => {
       return res.json({ ok: true, seat: data });
     }
 const normalizePkWhatsApp = (raw) => {
-      const cleaned = String(raw || '').trim().replace(/[\s\-()]/g, '');
+     const cleaned = String(raw || '').trim().replace(/[\s()\-]/g, '');
       let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
       if (/^03\d{9}$/.test(digits)) {
         digits = '92' + digits.slice(1);
