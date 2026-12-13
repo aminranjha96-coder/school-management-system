@@ -629,7 +629,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
   for (let i = 0; i < firstDayWeekday; i++) calendarCells += '<div style="padding:10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;"></div>';
   for (let day = 1; day <= daysInMonth; day++) {
     const dd = String(day).padStart(2, '0'), mm = String(mo).padStart(2, '0');
-    const isoDate = `${yr}-${mm}-${dd}`, dmyDate = `${dd}-${mm}-${yr}`;
+   const isoDate = yr + '-' + mm + '-' + dd, dmyDate = dd + '-' + mm + '-' + yr;
     const weekday = new Date(yr, mo - 1, day).getDay();
     const isWeekend = weekday === 0 || weekday === 6;
     const holidayTitle = isHolidayDate(isoDate);
