@@ -545,7 +545,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       { id: 'staff_leave', label: '5. Staff Leave Requests' },
       { id: 'daily_summary', label: '6. Daily Class/Section Summary Report' },
       { id: 'age_list', label: '7. Age-Wise Student List' },
-      { id: 'strength_report', label: '8. Student Strength Report' }
+      { id: 'strength_report', label: '8. Student Strength Report' },__
+  { id: 'monthly_profile', label: '9. Student Monthly Attendance' }
     ];
 
     const selectedClassLabel = appState.attSelectedClass || '';
@@ -602,7 +603,46 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       allLeaves.length +
       '</p>' +
       '</div>';
-
+const mpBtn = document.createElement('button');
+  mpBtn.type = 'button';
+  mpBtn.textContent = '9. Student Monthly Attendance';
+  mpBtn.style.cssText = 'padding:7px 11px;border:1px solid #cbd5e1;border-radius:7px;background:#eff6ff;color:#1d4ed8;font-weight:700;cursor:pointer;';
+  mpBtn.addEventListener('click', () => {
+    const curMonth = (appState.attSelectedDate || new Date().toISOString().slice(0, 10)).slice(0, 7);
+    const stOpts = (allStudents || []).map((s, i) =>
+      `<option value="${s.id ?? i}">${s.full_name || 'Student'} (${s.class_name || ''} ${s.section_name || ''})</option>`
+    ).join('');
+    container.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <h2 style="margin:0;">9. Student Monthly Attendance</h2>
+          <button type="button" id="backToAttMainBtn" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:7px;background:#f8fafc;cursor:pointer;font-weight:600;">Back to Attendance</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <label>Student: <select id="mpStudentSel">${stOpts}</select></label>
+          <label>Month: <input type="month" id="mpMonthSel" value="${curMonth}" /></label>
+        </div>
+        <div id="mpCalendarHost"></div>
+      </div>
+    `;
+    const drawCalendar = () => {
+      const idx = Number(document.getElementById('mpStudentSel')?.value || 0);
+      const mVal = document.getElementById('mpMonthSel')?.value || curMonth;
+      const st = (allStudents || [])[idx] || { full_name: 'Student' };
+      const stRecs = (allAttendance || []).filter((a) => {
+        const sameSt = String(a.student_id || a.admission_no || a.person_name || '') === String(st.id || st.admission_no || st.full_name || '');
+        return sameSt && String(a.att_date || '').startsWith(mVal);
+      }).map((a) => ({ attendance_date: a.att_date, status: a.status }));
+      document.getElementById('mpCalendarHost').innerHTML = renderStudentMonthlyAttendance(st, mVal, stRecs);
+    };
+    drawCalendar();
+    document.getElementById('mpStudentSel')?.addEventListener('change', drawCalendar);
+    document.getElementById('mpMonthSel')?.addEventListener('change', drawCalendar);
+    document.getElementById('backToAttMainBtn')?.addEventListener('click', () => {
+      window.renderSchoolModule('attendance', container, appState);
+    });
+  });
+  container.querySelector('.card div')?.appendChild(mpBtn);
     const classSel = document.getElementById('attClassSel');
     if (classSel && selectedClassLabel) {
       classSel.value = selectedClassLabel;
