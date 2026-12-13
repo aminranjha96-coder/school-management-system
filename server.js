@@ -3745,3 +3745,505 @@ app.all('/api/admission/:action', async (req, res) => {
 });
 
 module.exports = app;
+// ============================================================================
+// FEE MANAGEMENT MODULE BACKEND API (/api/fee/:action)
+// ============================================================================
+function getFeeRole(req) {
+  const raw = String(req.headers['x-user-role'] || req.body?.role || 'Accountant').trim();
+  const allowed = ['Admin', 'Principal', 'Accountant', 'Admission Officer', 'Teacher'];
+  return allowed.includes(raw) ? raw : 'Accountant';
+}
+
+function canWriteFee(role, action) {
+  if (role === 'Admin' || role === 'Principal') return true;
+  if (role === 'Accountant') {
+    return !['save_discount', 'save_adjustment', 'waive_late_fee', 'cancel_or_refund'].includes(action);
+  }
+  if (role === 'Admission Officer') {
+    return ['save_fee_structure', 'generate_monthly_bills'].includes(action);
+  }
+  return false;
+}
+
+async function safeFeeSelect(sb, table, orderCol = null, ascending = false, limit = 500) {
+  try {
+    let q = sb.from(table).select('*').limit(limit);
+    if (orderCol) q = q.order(orderCol, { ascending });
+    const { data, error } = await q;
+    if (error) return [];
+    return Array.isArray(data) ? data : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function recalculateStudentFeeAccount(sb, studentId) {
+  if (!studentId) return;
+  const { data: bills } = await sb.from('fee_bills').select('*').eq('student_id', studentId);
+  const { data: allocs } = await sb.from('fee_payment_allocations').select('payment_id, allocated_amount').eq('student_id', studentId);
+  const { data: payments } = await sb.from('fee_payments').select('id, status');
+  const { data: refunds } = await sb.from('fee_refunds').select('refund_amount').eq('student_id', studentId);
+
+  const cancelledPayIds = new Set((payments || []).filter((p) => p.status === 'Cancelled').map((p) => p.id));
+  const totalBilled = (bills || []).reduce((s, b) => s + Number(b.net_payable || 0), 0);
+  const totalDiscount = (bills || []).reduce((s, b) => s + Number(b.discount_amount || 0), 0);
+  const grossPaid = (allocs || [])
+    .filter((a) => !cancelledPayIds.has(a.payment_id))
+    .reduce((s, a) => s + Number(a.allocated_amount || 0), 0);
+  const totalRefunded = (refunds || []).reduce((s, r) => s + Number(r.refund_amount || 0), 0);
+  const totalPaid = Math.max(0, grossPaid - totalRefunded);
+  const outstanding = Math.max(0, totalBilled - totalPaid);
+
+  const status =
+    totalBilled > 0 && outstanding <= 0 ? 'Paid' :
+    totalPaid > 0 && outstanding > 0 ? 'Partially Paid' :
+    totalBilled === 0 && totalPaid > 0 ? 'Advance' : 'Unpaid';
+
+  await sb.from('student_fee_accounts').upsert(
+    {
+      student_id: studentId,
+      total_billed: totalBilled,
+      total_discount: totalDiscount,
+      total_paid: totalPaid,
+      outstanding_balance: outstanding,
+      status,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: 'student_id' }
+  );
+}
+
+app.get('/api/fee/overview', async (req, res) => {
+  try {
+    const sb = getSupabase();
+    const [
+      sessions, families, students, parentage, feeHeads, feeStructures,
+      accounts, bills, payments, allocations, discounts, adjustments, refunds, notifications
+    ] = await Promise.all([
+      safeFeeSelect(sb, 'academic_sessions', 'session_code', false, 50),
+      safeFeeSelect(sb, 'families', 'family_number', true, 1000),
+      safeFeeSelect(sb, 'students', 'full_name', true, 2000),
+      safeFeeSelect(sb, 'student_parentage', null, false, 2000),
+      safeFeeSelect(sb, 'fee_heads', 'sort_order', true, 100),
+      safeFeeSelect(sb, 'fee_structures', 'class_name', true, 500),
+      safeFeeSelect(sb, 'student_fee_accounts', 'updated_at', false, 2000),
+      safeFeeSelect(sb, 'fee_bills', 'created_at', false, 2000),
+      safeFeeSelect(sb, 'fee_payments', 'created_at', false, 2000),
+      safeFeeSelect(sb, 'fee_payment_allocations', null, false, 4000),
+      safeFeeSelect(sb, 'fee_discounts', 'created_at', false, 500),
+      safeFeeSelect(sb, 'fee_adjustments', 'created_at', false, 500),
+      safeFeeSelect(sb, 'fee_refunds', 'created_at', false, 500),
+      safeFeeSelect(sb, 'fee_notification_logs', 'created_at', false, 500)
+    ]);
+
+    return res.json({
+      ok: true,
+      sessions, families, students, parentage, feeHeads, feeStructures,
+      accounts, bills, payments, allocations, discounts, adjustments, refunds, notifications
+    });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message || 'Failed to load fee overview' });
+  }
+});
+
+app.post('/api/fee/:action', async (req, res) => {
+  try {
+    const action = String(req.params.action || '').trim();
+    const role = getFeeRole(req);
+    if (!canWriteFee(role, action)) {
+      return res.status(403).json({ ok: false, error: 'Role "' + role + '" is not permitted for "' + action + '".' });
+    }
+
+    const sb = getSupabase();
+    const body = req.body || {};
+
+    if (action === 'save_fee_head') {
+      const name = String(body.name || '').trim();
+      if (!name) return res.status(400).json({ ok: false, error: 'Fee head name is required.' });
+      const code = String(body.code || name.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase()).slice(0, 32);
+      const chargeType = ['recurring', 'one_time', 'admission_only'].includes(body.charge_type) ? body.charge_type : 'recurring';
+      const defaultAmount = Number(body.default_amount || 0);
+      const isActive = body.is_active !== false;
+
+      const { data, error } = await sb
+        .from('fee_heads')
+        .upsert(
+          { code, name, charge_type: chargeType, is_recurring: chargeType === 'recurring', default_amount: defaultAmount, is_active: isActive },
+          { onConflict: 'code' }
+        )
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, feeHead: data });
+    }
+
+    if (action === 'toggle_fee_head') {
+      if (!body.id) return res.status(400).json({ ok: false, error: 'Fee head id is required.' });
+      const { error } = await sb.from('fee_heads').update({ is_active: Boolean(body.is_active) }).eq('id', body.id);
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true });
+    }
+
+    if (action === 'save_fee_structure') {
+      const className = String(body.class_name || '').trim();
+      const feeHeadId = body.fee_head_id;
+      const amount = Number(body.amount);
+      if (!className || !feeHeadId || Number.isNaN(amount) || amount < 0) {
+        return res.status(400).json({ ok: false, error: 'Class, fee head, and valid amount are required.' });
+      }
+      const { data, error } = await sb
+        .from('fee_structures')
+        .insert({
+          session_id: body.session_id || null,
+          class_name: className,
+          fee_head_id: feeHeadId,
+          amount,
+          frequency: body.frequency || 'monthly',
+          effective_date: body.effective_date || new Date().toISOString().slice(0, 10)
+        })
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, structure: data });
+    }
+
+    if (action === 'generate_monthly_bills') {
+      const billingMonth = String(body.billing_month || '').trim();
+      const dueDate = String(body.due_date || '').trim();
+      if (!billingMonth || !dueDate) {
+        return res.status(400).json({ ok: false, error: 'Billing month and due date are required.' });
+      }
+      const scope = body.scope || 'all';
+      const addCharges = Number(body.additional_charges || 0);
+      const carryForward = body.carry_forward_arrears !== false;
+      const includeInactive = Boolean(body.include_inactive);
+
+      const { data: allStudents, error: stErr } = await sb.from('students').select('*');
+      if (stErr) return res.status(400).json({ ok: false, error: stErr.message });
+
+      const targetStudents = (allStudents || []).filter((s) => {
+        if (!includeInactive && s.status && ['Withdrawn', 'Inactive', 'Left', 'Alumni'].includes(String(s.status))) return false;
+        if (scope === 'class' && body.class_name && s.class_name !== body.class_name) return false;
+        if (scope === 'section' && body.section_name && s.section_name !== body.section_name) return false;
+        if (scope === 'student' && body.student_id && s.id !== body.student_id) return false;
+        return true;
+      });
+
+      const [{ data: existingBills }, { data: structures }, { data: heads }, { data: discounts }, { data: accounts }] = await Promise.all([
+        sb.from('fee_bills').select('id, student_id, billing_month, balance_amount').eq('billing_month', billingMonth),
+        sb.from('fee_structures').select('*'),
+        sb.from('fee_heads').select('*'),
+        sb.from('fee_discounts').select('*'),
+        sb.from('student_fee_accounts').select('*')
+      ]);
+
+      const existingSet = new Set((existingBills || []).map((b) => b.student_id));
+      const headById = {};
+      (heads || []).forEach((h) => { headById[h.id] = h; });
+      const accBySt = {};
+      (accounts || []).forEach((a) => { accBySt[a.student_id] = a; });
+
+      let createdCount = 0;
+      let skippedCount = 0;
+
+      for (const st of targetStudents) {
+        if (existingSet.has(st.id)) {
+          skippedCount += 1;
+          continue;
+        }
+
+        const classStructs = (structures || []).filter(
+          (fs) => fs.class_name === st.class_name && fs.frequency === 'monthly' && (headById[fs.fee_head_id]?.is_active !== false)
+        );
+        const baseMonthly = classStructs.reduce((s, fs) => s + Number(fs.amount || 0), 0);
+        const grossAmount = Math.max(0, baseMonthly + addCharges);
+
+        const stDiscs = (discounts || []).filter((d) => d.student_id === st.id || (st.family_id && d.family_id === st.family_id));
+        let discountAmount = 0;
+        for (const d of stDiscs) {
+          if (d.calc_mode === 'percentage') discountAmount += (grossAmount * Number(d.value || 0)) / 100;
+          else discountAmount += Number(d.value || 0);
+        }
+        discountAmount = Math.min(grossAmount, Math.max(0, Number(discountAmount.toFixed(2))));
+
+        const prevArrears = carryForward ? Math.max(0, Number(accBySt[st.id]?.outstanding_balance || 0)) : 0;
+        const netPayable = Math.max(0, Number((grossAmount - discountAmount + prevArrears).toFixed(2)));
+        const billNo = 'BILL-' + billingMonth.replace('-', '') + '-' + String(st.student_code || st.admission_no || st.id.slice(0, 6)).replace(/[^A-Za-z0-9]/g, '');
+
+        const { error: insErr } = await sb.from('fee_bills').insert({
+          bill_no: billNo,
+          student_id: st.id,
+          family_id: st.family_id || null,
+          class_name: st.class_name || '',
+          section_name: st.section_name || '',
+          billing_month: billingMonth,
+          due_date: dueDate,
+          gross_amount: grossAmount,
+          discount_amount: discountAmount,
+          previous_arrears: prevArrears,
+          late_fee_amount: 0,
+          net_payable: netPayable,
+          paid_amount: 0,
+          balance_amount: netPayable,
+          status: netPayable <= 0 ? 'Paid' : 'Unpaid'
+        });
+
+        if (!insErr) {
+          createdCount += 1;
+          await recalculateStudentFeeAccount(sb, st.id);
+        } else {
+          skippedCount += 1;
+        }
+      }
+
+      return res.json({ ok: true, created_count: createdCount, skipped_count: skippedCount });
+    }
+
+    if (action === 'collect_payment') {
+      const idemKey = String(body.idempotency_key || '').trim();
+      if (idemKey) {
+        const { data: existingPay } = await sb.from('fee_payments').select('*').eq('idempotency_key', idemKey).maybeSingle();
+        if (existingPay) {
+          return res.json({ ok: true, payment: existingPay, duplicate_prevented: true });
+        }
+      }
+
+      const amountReceived = Number(body.amount_received || 0);
+      if (!amountReceived || amountReceived <= 0) {
+        return res.status(400).json({ ok: false, error: 'Amount received must be greater than zero.' });
+      }
+
+      const receiptNo = 'RCP-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
+      const { data: payRow, error: payErr } = await sb
+        .from('fee_payments')
+        .insert({
+          receipt_no: receiptNo,
+          idempotency_key: idemKey || null,
+          family_id: body.family_id || null,
+          payment_date: body.payment_date || new Date().toISOString().slice(0, 10),
+          amount_received: amountReceived,
+          payment_method: body.payment_method || 'Cash',
+          transaction_ref: body.transaction_ref || null,
+          received_by: body.received_by || role,
+          remarks: body.remarks || null,
+          status: 'Posted'
+        })
+        .select()
+        .single();
+
+      if (payErr) return res.status(400).json({ ok: false, error: payErr.message });
+
+      const allocList = Array.isArray(body.allocations) && body.allocations.length
+        ? body.allocations
+        : [{ student_id: body.student_id, bill_id: body.bill_id || null, allocated_amount: amountReceived, allocation_type: body.allocation_type || 'bill_payment' }];
+
+      const touchedStudents = new Set();
+
+      for (const al of allocList) {
+        const stId = al.student_id;
+        const allocAmt = Number(al.allocated_amount || 0);
+        if (!stId || allocAmt <= 0) continue;
+        touchedStudents.add(stId);
+
+        let targetBillId = al.bill_id || null;
+        if (!targetBillId) {
+          const { data: openBills } = await sb
+            .from('fee_bills')
+            .select('*')
+            .eq('student_id', stId)
+            .gt('balance_amount', 0)
+            .order('billing_month', { ascending: true });
+          if (openBills && openBills.length) targetBillId = openBills[0].id;
+        }
+
+        await sb.from('fee_payment_allocations').insert({
+          payment_id: payRow.id,
+          student_id: stId,
+          bill_id: targetBillId,
+          allocated_amount: allocAmt,
+          allocation_type: al.allocation_type || 'bill_payment'
+        });
+
+        if (targetBillId) {
+          const { data: bRow } = await sb.from('fee_bills').select('*').eq('id', targetBillId).maybeSingle();
+          if (bRow) {
+            const newPaid = Number((Number(bRow.paid_amount || 0) + allocAmt).toFixed(2));
+            const newBal = Math.max(0, Number((Number(bRow.net_payable || 0) - newPaid).toFixed(2)));
+            const newStatus = newBal <= 0 ? 'Paid' : 'Partially Paid';
+            await sb.from('fee_bills').update({ paid_amount: newPaid, balance_amount: newBal, status: newStatus }).eq('id', bRow.id);
+          }
+        }
+      }
+
+      for (const sid of touchedStudents) {
+        await recalculateStudentFeeAccount(sb, sid);
+      }
+
+      return res.json({ ok: true, payment: payRow, duplicate_prevented: false });
+    }
+
+    if (action === 'save_discount') {
+      const val = Number(body.value);
+      if (!body.reason || !body.approved_by || Number.isNaN(val) || val <= 0) {
+        return res.status(400).json({ ok: false, error: 'Value, reason, and approver are required.' });
+      }
+      const { data, error } = await sb
+        .from('fee_discounts')
+        .insert({
+          scope: body.scope || 'individual',
+          student_id: body.student_id || null,
+          family_id: body.family_id || null,
+          discount_type: body.discount_type || 'Special Discount',
+          calc_mode: body.calc_mode || 'fixed',
+          value: val,
+          billing_frequency: body.billing_frequency || 'monthly',
+          reason: body.reason,
+          approved_by: body.approved_by,
+          effective_date: body.effective_date || new Date().toISOString().slice(0, 10),
+          expiry_date: body.expiry_date || null,
+          is_active: true
+        })
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, discount: data });
+    }
+
+    if (action === 'save_adjustment') {
+      const amt = Number(body.amount);
+      if (!body.student_id || !body.reason || !body.approved_by || Number.isNaN(amt) || amt <= 0) {
+        return res.status(400).json({ ok: false, error: 'Student, positive amount, reason, and approver are required.' });
+      }
+      const adjType = body.adjustment_type || 'arrears_carryforward';
+      const { data, error } = await sb
+        .from('fee_adjustments')
+        .insert({
+          student_id: body.student_id,
+          bill_id: body.bill_id || null,
+          adjustment_type: adjType,
+          amount: amt,
+          reason: body.reason,
+          approved_by: body.approved_by
+        })
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+
+      if (body.bill_id) {
+        const { data: bRow } = await sb.from('fee_bills').select('*').eq('id', body.bill_id).maybeSingle();
+        if (bRow) {
+          const delta = adjType === 'credit' ? -amt : amt;
+          const nextNet = Math.max(0, Number((Number(bRow.net_payable || 0) + delta).toFixed(2)));
+          const nextBal = Math.max(0, Number((nextNet - Number(bRow.paid_amount || 0)).toFixed(2)));
+          await sb.from('fee_bills').update({ net_payable: nextNet, balance_amount: nextBal, status: nextBal <= 0 ? 'Paid' : 'Partially Paid' }).eq('id', bRow.id);
+        }
+      }
+      await recalculateStudentFeeAccount(sb, body.student_id);
+      return res.json({ ok: true, adjustment: data });
+    }
+
+    if (action === 'apply_late_fee') {
+      const lateAmt = Number(body.late_fee_amount || 0);
+      const graceDays = Number(body.grace_days || 0);
+      if (lateAmt <= 0) return res.status(400).json({ ok: false, error: 'Late fee amount must be greater than zero.' });
+
+      const cutoff = new Date(Date.now() - graceDays * 86400000).toISOString().slice(0, 10);
+      let query = sb.from('fee_bills').select('*').gt('balance_amount', 0).lt('due_date', cutoff);
+      if (body.billing_month) query = query.eq('billing_month', body.billing_month);
+      const { data: overdueBills, error } = await query;
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+
+      let updated = 0;
+      for (const b of (overdueBills || [])) {
+        if (b.late_fee_waived || Number(b.late_fee_amount || 0) > 0) continue;
+        const nextNet = Number((Number(b.net_payable || 0) + lateAmt).toFixed(2));
+        const nextBal = Number((Number(b.balance_amount || 0) + lateAmt).toFixed(2));
+        await sb.from('fee_bills').update({ late_fee_amount: lateAmt, net_payable: nextNet, balance_amount: nextBal, status: 'Overdue' }).eq('id', b.id);
+        await recalculateStudentFeeAccount(sb, b.student_id);
+        updated += 1;
+      }
+      return res.json({ ok: true, updated_count: updated });
+    }
+
+    if (action === 'waive_late_fee') {
+      if (!body.bill_id) return res.status(400).json({ ok: false, error: 'Bill id is required.' });
+      const { data: bRow } = await sb.from('fee_bills').select('*').eq('id', body.bill_id).maybeSingle();
+      if (!bRow) return res.status(404).json({ ok: false, error: 'Bill not found.' });
+      const waiveAmt = Number(bRow.late_fee_amount || 0);
+      const nextNet = Math.max(0, Number((Number(bRow.net_payable || 0) - waiveAmt).toFixed(2)));
+      const nextBal = Math.max(0, Number((Number(bRow.balance_amount || 0) - waiveAmt).toFixed(2)));
+      await sb.from('fee_bills').update({ late_fee_waived: true, net_payable: nextNet, balance_amount: nextBal, status: nextBal <= 0 ? 'Paid' : 'Partially Paid' }).eq('id', bRow.id);
+      await recalculateStudentFeeAccount(sb, bRow.student_id);
+      return res.json({ ok: true });
+    }
+
+    if (action === 'send_notification') {
+      if (!body.recipient_phone || !body.message_body) {
+        return res.status(400).json({ ok: false, error: 'Phone and message body are required.' });
+      }
+      const { data, error } = await sb
+        .from('fee_notification_logs')
+        .insert({
+          student_id: body.student_id || null,
+          family_id: body.family_id || null,
+          recipient_phone: body.recipient_phone,
+          channel: body.channel || 'WhatsApp',
+          notification_type: body.notification_type || 'Fee Reminder',
+          message_body: body.message_body,
+          delivery_status: 'Logged',
+          sent_by: role
+        })
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, notification: data });
+    }
+
+    if (action === 'cancel_or_refund') {
+      if (!body.payment_id || !body.approved_by || !body.reason) {
+        return res.status(400).json({ ok: false, error: 'Payment receipt, approver, and reason are required.' });
+      }
+      const { data: payRow } = await sb.from('fee_payments').select('*').eq('id', body.payment_id).maybeSingle();
+      if (!payRow) return res.status(404).json({ ok: false, error: 'Payment not found.' });
+
+      const { data: allocs } = await sb.from('fee_payment_allocations').select('*').eq('payment_id', payRow.id);
+      const refundAmt = body.mode === 'refund_payment' && Number(body.refund_amount || 0) > 0
+        ? Number(body.refund_amount)
+        : Number(payRow.amount_received || 0);
+
+      const refundNo = 'RFN-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
+      await sb.from('fee_refunds').insert({
+        refund_no: refundNo,
+        payment_id: payRow.id,
+        student_id: allocs?.[0]?.student_id || null,
+        refund_amount: refundAmt,
+        reason: body.reason,
+        approved_by: body.approved_by
+      });
+
+      if (body.mode === 'cancel_receipt') {
+        await sb.from('fee_payments').update({ status: 'Cancelled', cancelled_reason: body.reason }).eq('id', payRow.id);
+        for (const al of (allocs || [])) {
+          if (al.bill_id) {
+            const { data: bRow } = await sb.from('fee_bills').select('*').eq('id', al.bill_id).maybeSingle();
+            if (bRow) {
+              const newPaid = Math.max(0, Number((Number(bRow.paid_amount || 0) - Number(al.allocated_amount || 0)).toFixed(2)));
+              const newBal = Math.max(0, Number((Number(bRow.net_payable || 0) - newPaid).toFixed(2)));
+              await sb.from('fee_bills').update({ paid_amount: newPaid, balance_amount: newBal, status: newPaid <= 0 ? 'Unpaid' : 'Partially Paid' }).eq('id', bRow.id);
+            }
+          }
+        }
+      }
+
+      for (const al of (allocs || [])) {
+        if (al.student_id) await recalculateStudentFeeAccount(sb, al.student_id);
+      }
+
+      return res.json({ ok: true, refund_no: refundNo });
+    }
+
+    return res.status(404).json({ ok: false, error: 'Unknown fee action: ' + action });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message || 'Fee action failed' });
+  }
+});
