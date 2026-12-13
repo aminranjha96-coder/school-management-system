@@ -1627,6 +1627,15 @@ container.querySelectorAll('.adm-rep-type-btn').forEach((btn) => {
         rerenderAdmission();
       });
     });
+    const normalizeAndValidateWhatsApp = (rawVal) => {
+      const cleaned = String(rawVal || '').trim().replace(/[\s\-()]/g, '');
+      let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
+      if (/^03\d{9}$/.test(digits)) {
+        digits = '92' + digits.slice(1);
+      }
+      const isValid = /^923\d{9}$/.test(digits);
+      return { isValid, normalized: digits };
+    };
     document.getElementById('admPrintBtn')?.addEventListener('click', () => window.print());
 
     document.getElementById('admCsvBtn')?.addEventListener('click', () => {
@@ -2042,7 +2051,14 @@ app.all('/api/admission/:action', async (req, res) => {
       if (error) return res.status(400).json({ ok: false, error: error.message });
       return res.json({ ok: true, seat: data });
     }
-
+const normalizePkWhatsApp = (raw) => {
+      const cleaned = String(raw || '').trim().replace(/[\s\-()]/g, '');
+      let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
+      if (/^03\d{9}$/.test(digits)) {
+        digits = '92' + digits.slice(1);
+      }
+      return { valid: /^923\d{9}$/.test(digits), value: digits };
+    };
     if (action === 'save_family' && req.method === 'POST') {
       if (!hasAdmissionPerm(actorRole, 'create_family')) {
         return res.status(403).json({ ok: false, error: 'Permission denied to manage families.' });
@@ -2051,6 +2067,11 @@ app.all('/api/admission/:action', async (req, res) => {
       if (!b.household_head_name || !b.primary_contact || !b.whatsapp_number || !b.household_address) {
         return res.status(400).json({ ok: false, error: 'Household head, primary contact, WhatsApp, and address are required.' });
       }
+      const famWa = normalizePkWhatsApp(b.whatsapp_number);
+      if (!famWa.valid) {
+        return res.status(400).json({ ok: false, error: 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
+      }
+      b.whatsapp_number = famWa.value;
       let result;
       if (b.id) {
         result = await supabase
@@ -2093,7 +2114,6 @@ app.all('/api/admission/:action', async (req, res) => {
       await writeAdmissionAudit({ actorName, actorRole, actionType: b.id ? 'UPDATE_FAMILY' : 'CREATE_FAMILY', entityName: 'families', entityId: result.data.id, details: result.data.family_number });
       return res.json({ ok: true, family: result.data });
     }
-
     if (action === 'submit_application' && req.method === 'POST') {
       if (!hasAdmissionPerm(actorRole, 'create_app')) {
         return res.status(403).json({ ok: false, error: 'Permission denied to submit admission applications.' });
@@ -2102,7 +2122,13 @@ app.all('/api/admission/:action', async (req, res) => {
       if (!b.session_id || !b.student_full_name || !b.gender || !b.dob || !b.father_name || !b.father_cnic || !b.father_mobile || !b.mother_name || !b.applying_class || !b.applying_section) {
         return res.status(400).json({ ok: false, error: 'Please complete required student, parentage, and class fields.' });
       }
-
+if (b.whatsapp_number) {
+        const appWa = normalizePkWhatsApp(b.whatsapp_number);
+        if (!appWa.valid) {
+          return res.status(400).json({ ok: false, error: 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
+        }
+        b.whatsapp_number = appWa.value;
+      }
       const cleanBForm = String(b.b_form_number || '').trim() || null;
 
       // Prevent duplicate B-Form in same session or already active student
