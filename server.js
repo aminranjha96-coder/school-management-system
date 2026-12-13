@@ -1628,7 +1628,7 @@ container.querySelectorAll('.adm-rep-type-btn').forEach((btn) => {
       });
     });
     const normalizeAndValidateWhatsApp = (rawVal) => {
-      const cleaned = String(rawVal || '').trim().replace(/[\s\-()]/g, '');
+    const cleaned = String(rawVal || '').trim().replace(/[\s()\-]/g, '');
       let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
       if (/^03\d{9}$/.test(digits)) {
         digits = '92' + digits.slice(1);
