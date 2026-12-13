@@ -3746,7 +3746,6 @@ app.all('/api/admission/:action', async (req, res) => {
 
 module.exports = app;
 function getFeeSupabase() {
-  if (typeof getFeeSupabase === 'function') return getFeeSupabase();
   if (typeof supabase !== 'undefined' && supabase) return supabase;
   throw new Error('Supabase client not found in server.js');
 }
