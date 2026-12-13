@@ -2304,11 +2304,13 @@ if (key === 'fee_collection') {
           ).join('') +
         '</tbody></table>' +
         '<h4 style="margin-top:16px;">Class-Wise Fee Structures (' + feeStructures.length + ')</h4>' +
-        '<table><thead><tr><th>Class</th><th>Fee Head</th><th>Amount</th><th>Frequency</th><th>Effective Date</th></tr></thead><tbody>' +
-          (feeStructures.map((fs) =>
-            '<tr><td><strong>' + fs.class_name + '</strong></td><td>' + (headById[fs.fee_head_id]?.name || fs.fee_head_id) + '</td><td><strong>' + pkr(fs.amount) + '</strong></td><td>' + fs.frequency + '</td><td>' + fs.effective_date + '</td></tr>'
-          ).join('') || '<tr><td colspan="5">No class fee structures configured yet.</td></tr>') +
-        '</tbody></table>';
+        '<table><thead><tr><th>Class</th><th>Fee Head</th><th>Amount</th><th>Frequency</th><th>Effective Date</th><th>Action</th></tr></thead><tbody>' +
+      (feeStructures.map((fs) =>
+        '<tr><td><strong>' + fs.class_name + '</strong></td><td>' + (headById[fs.fee_head_id]?.name || fs.fee_head_id) + '</td><td><strong>' + pkr(fs.amount) + '</strong></td><td>' + fs.frequency + '</td><td>' + fs.effective_date + '</td>' +
+        '<td><button type="button" class="fee-edit-struct-btn" data-id="' + fs.id + '" data-amount="' + fs.amount + '" data-frequency="' + fs.frequency + '" data-date="' + fs.effective_date + '" style="padding:4px 8px;margin-right:4px;cursor:pointer;">Edit</button>' +
+        '<button type="button" class="fee-del-struct-btn" data-id="' + fs.id + '" style="padding:4px 8px;cursor:pointer;">Delete</button></td></tr>'
+      ).join('') || '<tr><td colspan="6">No class fee structures configured yet.</td></tr>') +
+      '</tbody></table>';
     }
 
     if (appState.feeTab === 'generate') {
@@ -2729,7 +2731,26 @@ if (key === 'fee_collection') {
       e.preventDefault();
       await postFee('save_fee_structure', Object.fromEntries(new FormData(e.target).entries()));
     });
+document.addEventListener('click', async (e) => {
+  const editBtn = e.target.closest('.fee-edit-struct-btn');
+  if (editBtn) {
+    const id = editBtn.dataset.id;
+    const newAmount = prompt('Enter new Amount (PKR):', editBtn.dataset.amount);
+    if (newAmount === null || Number.isNaN(Number(newAmount)) || Number(newAmount) < 0) return;
+    await postFee('update_fee_structure', {
+      id,
+      amount: Number(newAmount),
+      frequency: editBtn.dataset.frequency,
+      effective_date: editBtn.dataset.date
+    });
+  }
 
+  const delBtn = e.target.closest('.fee-del-struct-btn');
+  if (delBtn) {
+    if (!confirm('Delete this class fee structure?')) return;
+    await postFee('delete_fee_structure', { id: delBtn.dataset.id });
+  }
+});
     document.getElementById('genBillsForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -3918,6 +3939,33 @@ app.post('/api/fee/:action', async (req, res) => {
       const { data, error } = await sb.from('fee_structures').insert(rows).select();
       if (error) return res.status(400).json({ ok: false, error: error.message });
       return res.json({ ok: true, structures: data, structure: data?.[0] || null, created_count: rows.length });
+    }
+    if (action === 'update_fee_structure') {
+      const id = body.id;
+      const amount = Number(body.amount);
+      if (!id || Number.isNaN(amount) || amount < 0) {
+        return res.status(400).json({ ok: false, error: 'Valid structure id and amount are required.' });
+      }
+      const { data, error } = await sb
+        .from('fee_structures')
+        .update({
+          amount,
+          frequency: body.frequency || 'monthly',
+          effective_date: body.effective_date || new Date().toISOString().slice(0, 10)
+        })
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, structure: data });
+    }
+
+    if (action === 'delete_fee_structure') {
+      const id = body.id;
+      if (!id) return res.status(400).json({ ok: false, error: 'Structure id is required.' });
+      const { error } = await sb.from('fee_structures').delete().eq('id', id);
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true });
     }
     if (action === 'generate_monthly_bills') {
       const billingMonth = String(body.billing_month || '').trim();
