@@ -785,6 +785,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     return;
   }
 if (key === 'admission') {
+const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant', 'Teacher'];
     appState.admSubTab = appState.admSubTab || 'dashboard';
     appState.admRole = appState.admRole || 'Admin';
     appState.admSearch = appState.admSearch || '';
