@@ -3745,6 +3745,11 @@ app.all('/api/admission/:action', async (req, res) => {
 });
 
 module.exports = app;
+function getFeeSupabase() {
+  if (typeof getFeeSupabase === 'function') return getFeeSupabase();
+  if (typeof supabase !== 'undefined' && supabase) return supabase;
+  throw new Error('Supabase client not found in server.js');
+}
 // ============================================================================
 // FEE MANAGEMENT MODULE BACKEND API (/api/fee/:action)
 // ============================================================================
@@ -3815,7 +3820,7 @@ async function recalculateStudentFeeAccount(sb, studentId) {
 
 app.get('/api/fee/overview', async (req, res) => {
   try {
-    const sb = getSupabase();
+    const sb = getFeeSupabase();
     const [
       sessions, families, students, parentage, feeHeads, feeStructures,
       accounts, bills, payments, allocations, discounts, adjustments, refunds, notifications
@@ -3854,7 +3859,7 @@ app.post('/api/fee/:action', async (req, res) => {
       return res.status(403).json({ ok: false, error: 'Role "' + role + '" is not permitted for "' + action + '".' });
     }
 
-    const sb = getSupabase();
+    const sb = getFeeSupabase();
     const body = req.body || {};
 
     if (action === 'save_fee_head') {
