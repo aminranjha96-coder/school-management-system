@@ -2074,7 +2074,780 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     sms_template: '11. SMS Template',
     setting: '12. Setting'
   };
+if (key === 'fee_collection') {
+    const FEE_ROLES = ['Admin', 'Principal', 'Accountant', 'Admission Officer', 'Teacher'];
+    appState.feeRole = appState.feeRole || 'Accountant';
+    appState.feeTab = appState.feeTab || 'dashboard';
+    appState.feeSearch = appState.feeSearch || '';
+    appState.feeMonthFilter = appState.feeMonthFilter || '';
+    appState.feeClassFilter = appState.feeClassFilter || '';
+    appState.feeSectionFilter = appState.feeSectionFilter || '';
+    appState.feeStatusFilter = appState.feeStatusFilter || '';
+    appState.feeMethodFilter = appState.feeMethodFilter || '';
+    appState.feeSelectedStudentId = appState.feeSelectedStudentId || '';
+    appState.feeSelectedFamilyId = appState.feeSelectedFamilyId || '';
+    appState.feeReportKey = appState.feeReportKey || 'daily_collection';
+    appState.feeDocMode = appState.feeDocMode || 'challan';
+    appState.feePrintPaper = appState.feePrintPaper || 'A4';
 
+    const res = await fetch('/api/fee/overview', {
+      headers: { 'x-user-role': appState.feeRole, 'x-user-name': appState.feeRole }
+    });
+    const ov = await res.json();
+    if (!res.ok || !ov.ok) {
+      container.innerHTML =
+        '<div class="card error-box"><strong>Fee Module Notice:</strong> ' +
+        (ov.error || 'Please verify Supabase fee tables and /api/fee/overview endpoint.') +
+        '</div>';
+      return;
+    }
+
+    const pkr = (n) => 'PKR ' + Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 0 });
+    const sessions = ov.sessions || [];
+    const families = ov.families || [];
+    const students = ov.students || [];
+    const parentage = ov.parentage || [];
+    const feeHeads = ov.feeHeads || [];
+    const feeStructures = ov.feeStructures || [];
+    const accounts = ov.accounts || [];
+    const bills = ov.bills || [];
+    const payments = ov.payments || [];
+    const allocations = ov.allocations || [];
+    const discounts = ov.discounts || [];
+    const adjustments = ov.adjustments || [];
+    const refunds = ov.refunds || [];
+    const notifications = ov.notifications || [];
+
+    const familyById = {};
+    families.forEach((f) => { familyById[f.id] = f; });
+    const studentById = {};
+    students.forEach((s) => { studentById[s.id] = s; });
+    const parentByStudentId = {};
+    parentage.forEach((p) => { parentByStudentId[p.student_id] = p; });
+    const accByStudentId = {};
+    accounts.forEach((a) => { accByStudentId[a.student_id] = a; });
+    const headById = {};
+    feeHeads.forEach((h) => { headById[h.id] = h; });
+
+    if (!appState.feeSelectedStudentId && students.length) appState.feeSelectedStudentId = students[0].id;
+    if (!appState.feeSelectedFamilyId && families.length) appState.feeSelectedFamilyId = families[0].id;
+
+    const q = String(appState.feeSearch || '').trim().toLowerCase();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const currentMonth = todayIso.slice(0, 7);
+
+    const matchesStudentOrBill = (st, bl = null, pay = null) => {
+      if (!st) return false;
+      if (appState.feeClassFilter && st.class_name !== appState.feeClassFilter) return false;
+      if (appState.feeSectionFilter && st.section_name !== appState.feeSectionFilter) return false;
+      if (bl && appState.feeMonthFilter && bl.billing_month !== appState.feeMonthFilter) return false;
+      const ac = accByStudentId[st.id] || {};
+      const stStatus = bl ? bl.status : (ac.status || 'Unpaid');
+      if (appState.feeStatusFilter && stStatus !== appState.feeStatusFilter) return false;
+      if (pay && appState.feeMethodFilter && pay.payment_method !== appState.feeMethodFilter) return false;
+      if (!q) return true;
+      const fam = familyById[st.family_id] || {};
+      const pr = parentByStudentId[st.id] || {};
+      const hay = [
+        st.full_name, st.student_code, st.admission_no, pr.father_name, pr.father_mobile,
+        pr.father_whatsapp, fam.family_number, fam.primary_contact, st.class_name,
+        st.section_name, bl?.bill_no, pay?.receipt_no
+      ].join(' ').toLowerCase();
+      return hay.includes(q);
+    };
+
+    const filteredBills = bills.filter((bl) => matchesStudentOrBill(studentById[bl.student_id], bl, null));
+    const activePayments = payments.filter((p) => p.status !== 'Cancelled');
+
+    const totalExpected = bills.reduce((s, b) => s + Number(b.net_payable || 0), 0);
+    const totalCollected =
+      activePayments.reduce((s, p) => s + Number(p.amount_received || 0), 0) -
+      refunds.reduce((s, r) => s + Number(r.refund_amount || 0), 0);
+    const totalOutstanding = bills.reduce((s, b) => s + Number(b.balance_amount || 0), 0);
+    const currentMonthCollected = activePayments
+      .filter((p) => String(p.payment_date || '').slice(0, 7) === currentMonth)
+      .reduce((s, p) => s + Number(p.amount_received || 0), 0);
+    const todaysCollected = activePayments
+      .filter((p) => String(p.payment_date || '').slice(0, 10) === todayIso)
+      .reduce((s, p) => s + Number(p.amount_received || 0), 0);
+
+    const pendingCount = bills.filter((b) => b.status === 'Unpaid' || b.status === 'Overdue').length;
+    const partialCount = bills.filter((b) => b.status === 'Partially Paid').length;
+    const paidCount = bills.filter((b) => b.status === 'Paid').length;
+    const defaulterStudents = students.filter(
+      (s) => Number((accByStudentId[s.id]?.outstanding_balance ?? bills.filter((b) => b.student_id === s.id).reduce((x, y) => x + Number(y.balance_amount || 0), 0)) || 0) > 0
+    );
+    const totalDiscounts = bills.reduce((s, b) => s + Number(b.discount_amount || 0), 0);
+
+    const classNames = ['Play Group', 'Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
+    const sectionNames = ['Butterfly', 'Rainbow', 'Dolphin', 'Rose', 'Tulip', 'Marigold', 'Limelight', 'Sapphire', 'Biology', 'Computer'];
+    const feeTabs = [
+      { id: 'dashboard', label: '1. Dashboard' },
+      { id: 'structure', label: '2. Fee Structure' },
+      { id: 'generate', label: '3. Monthly Billing' },
+      { id: 'student_ledger', label: '4. Student Account' },
+      { id: 'family_fee', label: '5. Family (FN) Fee' },
+      { id: 'collect', label: '6. Collect Fee' },
+      { id: 'discounts', label: '7. Discounts & Dues' },
+      { id: 'challan_receipt', label: '8. Challan & Receipt' },
+      { id: 'late_defaulters', label: '9. Late Fee & Defaulters' },
+      { id: 'notifications', label: '10. Notifications' },
+      { id: 'reports', label: '11. 18 Fee Reports' },
+      { id: 'refunds', label: '12. Refunds & Cancel' }
+    ];
+
+    const studentOpts = students
+      .map((s) => {
+        const fn = familyById[s.family_id]?.family_number || 'No-FN';
+        return '<option value="' + s.id + '"' + (appState.feeSelectedStudentId === s.id ? ' selected' : '') + '>' +
+          (s.student_code || s.admission_no || s.id.slice(0, 6)) + ' — ' + s.full_name + ' (' + fn + ', ' + (s.class_name || '') + ')</option>';
+      })
+      .join('');
+
+    const familyOpts = families
+      .map((f) => '<option value="' + f.id + '"' + (appState.feeSelectedFamilyId === f.id ? ' selected' : '') + '>' + f.family_number + ' — ' + f.household_head_name + '</option>')
+      .join('');
+
+    let tabHtml = '';
+
+    if (appState.feeTab === 'dashboard') {
+      const clsColMap = {};
+      filteredBills.forEach((b) => {
+        const c = b.class_name || 'Unassigned';
+        if (!clsColMap[c]) clsColMap[c] = { expected: 0, paid: 0, due: 0 };
+        clsColMap[c].expected += Number(b.net_payable || 0);
+        clsColMap[c].paid += Number(b.paid_amount || 0);
+        clsColMap[c].due += Number(b.balance_amount || 0);
+      });
+      const maxClsAmt = Math.max(1, ...Object.values(clsColMap).map((v) => v.expected));
+      const clsBars = Object.entries(clsColMap).map(([cName, v], i) => {
+        const col = ['#2563eb', '#0d9488', '#7c3aed', '#d97706', '#e11d48', '#0284c7'][i % 6];
+        const w = Math.round((v.expected / maxClsAmt) * 100);
+        return (
+          '<div style="margin-bottom:9px;">' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;"><span>' + cName + '</span><span>Paid: ' + pkr(v.paid) + ' / Due: ' + pkr(v.due) + '</span></div>' +
+            '<div style="height:9px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:3px;"><div style="width:' + w + '%;height:100%;background:' + col + ';"></div></div>' +
+          '</div>'
+        );
+      }).join('') || '<p style="color:#64748b;font-size:13px;">Bills generate honay par class-wise collection graph yahan show hoga.</p>';
+
+      const monthMap = {};
+      bills.forEach((b) => {
+        const m = b.billing_month || 'N/A';
+        if (!monthMap[m]) monthMap[m] = { net: 0, paid: 0, due: 0 };
+        monthMap[m].net += Number(b.net_payable || 0);
+        monthMap[m].paid += Number(b.paid_amount || 0);
+        monthMap[m].due += Number(b.balance_amount || 0);
+      });
+      const monthRows = Object.entries(monthMap).map(([m, v]) =>
+        '<tr><td><strong>' + m + '</strong></td><td>' + pkr(v.net) + '</td><td style="color:#059669;font-weight:700;">' + pkr(v.paid) + '</td><td style="color:#dc2626;font-weight:700;">' + pkr(v.due) + '</td></tr>'
+      ).join('') || '<tr><td colspan="4">No monthly billing records yet.</td></tr>';
+
+      const paidPct = totalExpected > 0 ? Math.min(100, Math.round((totalCollected / totalExpected) * 100)) : 0;
+      const unpaidPct = Math.max(0, 100 - paidPct);
+
+      tabHtml =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin-bottom:14px;">' +
+          '<div style="background:#1e3a8a;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">TOTAL EXPECTED FEE</div><div style="font-size:20px;font-weight:800;">' + pkr(totalExpected) + '</div></div>' +
+          '<div style="background:#047857;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">TOTAL FEE COLLECTED</div><div style="font-size:20px;font-weight:800;">' + pkr(totalCollected) + '</div></div>' +
+          '<div style="background:#b91c1c;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">TOTAL OUTSTANDING</div><div style="font-size:20px;font-weight:800;">' + pkr(totalOutstanding) + '</div></div>' +
+          '<div style="background:#0f766e;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">CURRENT MONTH (' + currentMonth + ')</div><div style="font-size:20px;font-weight:800;">' + pkr(currentMonthCollected) + '</div></div>' +
+          '<div style="background:#1d4ed8;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">TODAY\'S COLLECTION</div><div style="font-size:20px;font-weight:800;">' + pkr(todaysCollected) + '</div></div>' +
+          '<div style="background:#fff;border:1px solid #cbd5e1;padding:12px;border-radius:10px;"><div style="font-size:11px;font-weight:700;color:#475569;">BILLS: PAID / PARTIAL / PENDING</div><div style="font-size:16px;font-weight:800;color:#0f172a;">' + paidCount + ' / ' + partialCount + ' / ' + pendingCount + '</div></div>' +
+          '<div style="background:#fff;border:1px solid #cbd5e1;padding:12px;border-radius:10px;"><div style="font-size:11px;font-weight:700;color:#475569;">FEE DEFAULTERS</div><div style="font-size:20px;font-weight:800;color:#dc2626;">' + defaulterStudents.length + '</div></div>' +
+          '<div style="background:#fff;border:1px solid #cbd5e1;padding:12px;border-radius:10px;"><div style="font-size:11px;font-weight:700;color:#475569;">TOTAL DISCOUNTS</div><div style="font-size:20px;font-weight:800;color:#7c3aed;">' + pkr(totalDiscounts) + '</div></div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">' +
+          '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+            '<h4 style="margin-top:0;">Paid vs Unpaid Ratio (' + paidPct + '% Paid / ' + unpaidPct + '% Unpaid)</h4>' +
+            '<div style="height:14px;background:#fee2e2;border-radius:999px;overflow:hidden;display:flex;margin-bottom:14px;"><div style="width:' + paidPct + '%;background:#10b981;"></div></div>' +
+            '<h4 style="margin:6px 0;">Class-Wise Fee Collection</h4>' + clsBars +
+          '</div>' +
+          '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+            '<h4 style="margin-top:0;">Monthly Collection & Outstanding Balance</h4>' +
+            '<table><thead><tr><th>Month</th><th>Net Fee</th><th>Collected</th><th>Outstanding</th></tr></thead><tbody>' + monthRows + '</tbody></table>' +
+          '</div>' +
+        '</div>';
+    }
+
+    if (appState.feeTab === 'structure') {
+      tabHtml =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:16px;">' +
+          '<form id="feeHeadForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<h4 style="margin:0;">Create / Update Fee Head</h4>' +
+            '<input name="name" placeholder="Fee Head Name (e.g. Monthly Tuition Fee) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input name="code" placeholder="Code (e.g. TUITION, COMPUTER)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<select name="charge_type" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="recurring">Recurring</option><option value="one_time">One-Time</option><option value="admission_only">Admission Only</option></select>' +
+            '<input type="number" step="0.01" name="default_amount" value="0" placeholder="Default Amount (PKR)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<label style="font-size:12px;"><input type="checkbox" name="is_active" checked /> Active Fee Head</label>' +
+            '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Save Fee Head</button>' +
+          '</form>' +
+          '<form id="feeStructForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<h4 style="margin:0;">Set Class & Session Fee Structure</h4>' +
+            '<select name="session_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Sessions</option>' + sessions.map((s) => '<option value="' + s.id + '">' + s.session_code + '</option>').join('') + '</select>' +
+            '<select name="class_name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNames.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
+            '<select name="fee_head_id" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + feeHeads.map((h) => '<option value="' + h.id + '">' + h.name + ' (' + h.charge_type + ')</option>').join('') + '</select>' +
+            '<input type="number" step="0.01" name="amount" required placeholder="Amount (PKR) *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<select name="frequency" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="monthly">Monthly</option><option value="annual">Annual</option><option value="one_time">One-Time</option></select>' +
+              '<input type="date" name="effective_date" value="' + todayIso + '" required style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '</div>' +
+            '<button type="submit" style="background:#059669;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Save Class Fee Structure</button>' +
+          '</form>' +
+        '</div>' +
+        '<h4>Configured Fee Heads (' + feeHeads.length + ')</h4>' +
+        '<table><thead><tr><th>#</th><th>Code</th><th>Fee Head</th><th>Type</th><th>Default</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+          feeHeads.map((h, idx) =>
+            '<tr><td>' + (idx + 1) + '</td><td><strong>' + h.code + '</strong></td><td>' + h.name + '</td><td>' + h.charge_type + '</td><td>' + pkr(h.default_amount) + '</td>' +
+            '<td><strong style="color:' + (h.is_active ? '#059669' : '#dc2626') + ';">' + (h.is_active ? 'Active' : 'Inactive') + '</strong></td>' +
+            '<td><button type="button" class="fee-toggle-head" data-id="' + h.id + '" data-next="' + (!h.is_active) + '" style="padding:4px 9px;border-radius:5px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;">' + (h.is_active ? 'Deactivate' : 'Activate') + '</button></td></tr>'
+          ).join('') +
+        '</tbody></table>' +
+        '<h4 style="margin-top:16px;">Class-Wise Fee Structures (' + feeStructures.length + ')</h4>' +
+        '<table><thead><tr><th>Class</th><th>Fee Head</th><th>Amount</th><th>Frequency</th><th>Effective Date</th></tr></thead><tbody>' +
+          (feeStructures.map((fs) =>
+            '<tr><td><strong>' + fs.class_name + '</strong></td><td>' + (headById[fs.fee_head_id]?.name || fs.fee_head_id) + '</td><td><strong>' + pkr(fs.amount) + '</strong></td><td>' + fs.frequency + '</td><td>' + fs.effective_date + '</td></tr>'
+          ).join('') || '<tr><td colspan="5">No class fee structures configured yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.feeTab === 'generate') {
+      tabHtml =
+        '<form id="genBillsForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px;">' +
+          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Monthly Fee Generation (Duplicate-Protected & Audit-Tracked)</h4></div>' +
+          '<label style="font-size:12px;">Billing Month *<input type="month" name="billing_month" value="' + currentMonth + '" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Due Date *<input type="date" name="due_date" value="' + currentMonth + '-10" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Generation Scope<select name="scope" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="all">All Active Students</option><option value="class">Class-wise</option><option value="section">Section-wise</option><option value="student">Individual Student</option></select></label>' +
+          '<label style="font-size:12px;">Class<select name="class_name" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select Class</option>' + classNames.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select></label>' +
+          '<label style="font-size:12px;">Section<select name="section_name" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select Section</option>' + sectionNames.map((sec) => '<option value="' + sec + '">' + sec + '</option>').join('') + '</select></label>' +
+          '<label style="font-size:12px;">Student<select name="student_id" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select Student</option>' + studentOpts + '</select></label>' +
+          '<label style="font-size:12px;">Additional Charges (PKR)<input type="number" step="0.01" name="additional_charges" value="0" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Charge Title<input name="additional_charges_label" placeholder="e.g. Lab / Test Charges" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="display:flex;align-items:center;gap:6px;font-size:12px;"><input type="checkbox" name="carry_forward_arrears" checked /> Carry Forward Previous Dues</label>' +
+          '<label style="display:flex;align-items:center;gap:6px;font-size:12px;"><input type="checkbox" name="include_inactive" /> Include Inactive / Withdrawn</label>' +
+          '<div style="grid-column:1/-1;"><button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:10px 20px;border-radius:7px;font-weight:700;cursor:pointer;">Generate Fee Bills</button></div>' +
+        '</form>' +
+        '<h4>Generated Fee Bills (' + filteredBills.length + ')</h4>' +
+        '<table><thead><tr><th>Bill No</th><th>Month</th><th>Student</th><th>FN</th><th>Class</th><th>Gross</th><th>Discount</th><th>Prev Due</th><th>Net</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' +
+          (filteredBills.slice(0, 60).map((b) => {
+            const st = studentById[b.student_id] || {};
+            const fn = familyById[b.family_id || st.family_id]?.family_number || '-';
+            return '<tr><td><strong>' + b.bill_no + '</strong></td><td>' + b.billing_month + '</td><td><strong>' + (st.full_name || '-') + '</strong></td><td>' + fn + '</td><td>' + b.class_name + ' - ' + b.section_name + '</td>' +
+              '<td>' + pkr(b.gross_amount) + '</td><td>-' + pkr(b.discount_amount) + '</td><td>' + pkr(b.previous_arrears) + '</td><td><strong>' + pkr(b.net_payable) + '</strong></td>' +
+              '<td style="color:#059669;font-weight:700;">' + pkr(b.paid_amount) + '</td><td style="color:#dc2626;font-weight:700;">' + pkr(b.balance_amount) + '</td><td>' + b.status + '</td></tr>';
+          }).join('') || '<tr><td colspan="12">No bills generated yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.feeTab === 'student_ledger') {
+      const selSt = studentById[appState.feeSelectedStudentId] || students[0] || null;
+      const selPr = selSt ? (parentByStudentId[selSt.id] || {}) : {};
+      const selFam = selSt ? (familyById[selSt.family_id] || {}) : {};
+      const selAcc = selSt ? (accByStudentId[selSt.id] || {}) : {};
+      const stBills = selSt ? bills.filter((b) => b.student_id === selSt.id) : [];
+      const stAllocs = selSt ? allocations.filter((a) => a.student_id === selSt.id) : [];
+      const payById = {};
+      payments.forEach((p) => { payById[p.id] = p; });
+
+      tabHtml =
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;">' +
+          '<label style="font-size:13px;font-weight:700;">Select Student: <select id="feeStSelect" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;min-width:280px;">' + studentOpts + '</select></label>' +
+        '</div>' +
+        (selSt
+          ? '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin-bottom:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">' +
+              '<div><strong>Student:</strong> ' + selSt.full_name + ' (' + (selSt.student_code || selSt.admission_no || '') + ')</div>' +
+              '<div><strong>Father:</strong> ' + (selPr.father_name || '-') + '</div>' +
+              '<div><strong>Family No:</strong> ' + (selFam.family_number || '-') + '</div>' +
+              '<div><strong>Class:</strong> ' + (selSt.class_name || '-') + ' - ' + (selSt.section_name || '-') + '</div>' +
+              '<div><strong>Total Billed:</strong> ' + pkr(selAcc.total_billed || 0) + '</div>' +
+              '<div><strong>Total Discount:</strong> ' + pkr(selAcc.total_discount || 0) + '</div>' +
+              '<div><strong>Total Paid:</strong> <span style="color:#059669;font-weight:700;">' + pkr(selAcc.total_paid || 0) + '</span></div>' +
+              '<div><strong>Outstanding:</strong> <span style="color:#dc2626;font-weight:800;">' + pkr(selAcc.outstanding_balance || 0) + '</span></div>' +
+            '</div>' +
+            '<h4>Student Bills & Dues Ledger</h4>' +
+            '<table><thead><tr><th>Bill No</th><th>Month</th><th>Due Date</th><th>Gross</th><th>Discount</th><th>Prev Due</th><th>Net</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' +
+              (stBills.map((b) => '<tr><td>' + b.bill_no + '</td><td>' + b.billing_month + '</td><td>' + b.due_date + '</td><td>' + pkr(b.gross_amount) + '</td><td>-' + pkr(b.discount_amount) + '</td><td>' + pkr(b.previous_arrears) + '</td><td><strong>' + pkr(b.net_payable) + '</strong></td><td>' + pkr(b.paid_amount) + '</td><td><strong>' + pkr(b.balance_amount) + '</strong></td><td>' + b.status + '</td></tr>').join('') || '<tr><td colspan="10">No bills found for this student.</td></tr>') +
+            '</tbody></table>' +
+            '<h4 style="margin-top:16px;">Individual Payment History</h4>' +
+            '<table><thead><tr><th>Receipt No</th><th>Date</th><th>Method</th><th>Type</th><th>Allocated Amount</th><th>Status</th></tr></thead><tbody>' +
+              (stAllocs.map((al) => {
+                const py = payById[al.payment_id] || {};
+                return '<tr><td><strong>' + (py.receipt_no || '-') + '</strong></td><td>' + (py.payment_date || '-') + '</td><td>' + (py.payment_method || '-') + '</td><td>' + al.allocation_type + '</td><td><strong>' + pkr(al.allocated_amount) + '</strong></td><td>' + (py.status || 'Posted') + '</td></tr>';
+              }).join('') || '<tr><td colspan="6">No payments recorded for this student yet.</td></tr>') +
+            '</tbody></table>'
+          : '<p>No students available.</p>');
+    }
+
+    if (appState.feeTab === 'family_fee') {
+      const selFam = familyById[appState.feeSelectedFamilyId] || families[0] || null;
+      const famStudents = selFam ? students.filter((s) => s.family_id === selFam.id) : [];
+      const famOut = famStudents.reduce((s, st) => s + Number(accByStudentId[st.id]?.outstanding_balance || 0), 0);
+      const famPaid = famStudents.reduce((s, st) => s + Number(accByStudentId[st.id]?.total_paid || 0), 0);
+
+      tabHtml =
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;">' +
+          '<label style="font-size:13px;font-weight:700;">Select Family (FN): <select id="feeFamSelect" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;min-width:260px;">' + familyOpts + '</select></label>' +
+        '</div>' +
+        (selFam
+          ? '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin-bottom:14px;">' +
+              '<div style="font-size:16px;font-weight:800;">' + selFam.family_number + ' — ' + selFam.household_head_name + '</div>' +
+              '<div style="font-size:12px;color:#334155;margin-top:4px;">Contact: ' + selFam.primary_contact + ' | WhatsApp: ' + selFam.whatsapp_number + ' | Linked Children: ' + famStudents.length + ' | Family Paid: <strong style="color:#059669;">' + pkr(famPaid) + '</strong> | Family Outstanding: <strong style="color:#dc2626;">' + pkr(famOut) + '</strong></div>' +
+            '</div>' +
+            '<h4>Independent Child Fee Accounts (Never Merged Into One Account)</h4>' +
+            '<table><thead><tr><th>Student</th><th>Actual Father</th><th>Class</th><th>Billed</th><th>Discount</th><th>Paid</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>' +
+              (famStudents.map((st) => {
+                const pr = parentByStudentId[st.id] || {};
+                const ac = accByStudentId[st.id] || {};
+                return '<tr><td><strong>' + st.full_name + '</strong></td><td>' + (pr.father_name || '-') + '</td><td>' + (st.class_name || '-') + ' - ' + (st.section_name || '-') + '</td>' +
+                  '<td>' + pkr(ac.total_billed || 0) + '</td><td>' + pkr(ac.total_discount || 0) + '</td><td style="color:#059669;font-weight:700;">' + pkr(ac.total_paid || 0) + '</td>' +
+                  '<td style="color:#dc2626;font-weight:800;">' + pkr(ac.outstanding_balance || 0) + '</td><td>' + (ac.status || 'Unpaid') + '</td></tr>';
+              }).join('') || '<tr><td colspan="8">No children linked to this FN.</td></tr>') +
+            '</tbody></table>' +
+            '<form id="siblingPaymentForm" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px;margin-top:16px;">' +
+              '<h4 style="margin:0 0 10px 0;color:#1d4ed8;">Combined Sibling Payment (Recorded Separately Per Child Account)</h4>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:10px;">' +
+                '<label style="font-size:12px;">Payment Date<input type="date" name="payment_date" value="' + todayIso + '" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+                '<label style="font-size:12px;">Payment Method<select name="payment_method" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Cash">Cash</option><option value="Bank Transfer">Bank Transfer</option><option value="Online Payment">Online Payment</option><option value="Other">Other</option></select></label>' +
+                '<label style="font-size:12px;">Transaction Ref<input name="transaction_ref" placeholder="Optional" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+                '<label style="font-size:12px;">Remarks<input name="remarks" placeholder="Combined sibling fee" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+              '</div>' +
+              famStudents.map((st) => {
+                const dueAmt = Number(accByStudentId[st.id]?.outstanding_balance || 0);
+                return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:#fff;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:6px;">' +
+                  '<div><strong>' + st.full_name + '</strong> <small>(Father: ' + (parentByStudentId[st.id]?.father_name || '-') + ' | Due: ' + pkr(dueAmt) + ')</small></div>' +
+                  '<input type="number" step="0.01" min="0" data-sib-student="' + st.id + '" value="' + dueAmt + '" style="width:150px;padding:6px 8px;border:1px solid #94a3b8;border-radius:6px;font-weight:700;" />' +
+                '</div>';
+              }).join('') +
+              '<button type="submit" style="margin-top:8px;background:#1d4ed8;color:#fff;border:none;padding:9px 18px;border-radius:7px;font-weight:700;cursor:pointer;">Post Combined Sibling Payment</button>' +
+            '</form>'
+          : '');
+    }
+
+    if (appState.feeTab === 'collect') {
+      const selSt = studentById[appState.feeSelectedStudentId] || students[0] || null;
+      const openBills = selSt ? bills.filter((b) => b.student_id === selSt.id && Number(b.balance_amount || 0) > 0) : [];
+      const defaultDue = selSt ? Number(accByStudentId[selSt.id]?.outstanding_balance || openBills.reduce((s, b) => s + Number(b.balance_amount || 0), 0)) : 0;
+
+      tabHtml =
+        '<form id="collectFeeForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;">' +
+          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Fast Fee Collection & Receipt Generation</h4></div>' +
+          '<label style="font-size:12px;">Student *<select id="payStSelect" name="student_id" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + studentOpts + '</select></label>' +
+          '<label style="font-size:12px;">Target Bill (Optional)<select name="bill_id" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Auto-Allocate Oldest Due</option>' + openBills.map((b) => '<option value="' + b.id + '">' + b.bill_no + ' (' + b.billing_month + ' — Bal: ' + pkr(b.balance_amount) + ')</option>').join('') + '</select></label>' +
+          '<label style="font-size:12px;">Payment Date *<input type="date" name="payment_date" value="' + todayIso + '" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Total Outstanding<input type="text" readonly value="' + pkr(defaultDue) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#e2e8f0;font-weight:700;" /></label>' +
+          '<label style="font-size:12px;">Amount Received (PKR) *<input type="number" step="0.01" min="1" name="amount_received" value="' + (defaultDue > 0 ? defaultDue : '') + '" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;" /></label>' +
+          '<label style="font-size:12px;">Payment Method<select name="payment_method" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Cash">Cash</option><option value="Bank Transfer">Bank Transfer</option><option value="Online Payment">Online Payment</option><option value="Other">Other</option></select></label>' +
+          '<label style="font-size:12px;">Allocation Type<select name="allocation_type" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="bill_payment">Full / Partial Bill Payment</option><option value="previous_dues">Previous Dues Payment</option><option value="advance">Advance Payment</option></select></label>' +
+          '<label style="font-size:12px;">Transaction Ref<input name="transaction_ref" placeholder="Optional" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Received By<input name="received_by" value="' + appState.feeRole + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Remarks<input name="remarks" placeholder="Optional remarks" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<div style="grid-column:1/-1;"><button id="submitCollectBtn" type="submit" style="background:#059669;color:#fff;border:none;padding:10px 22px;border-radius:7px;font-weight:700;cursor:pointer;">Save Payment & Generate Receipt</button></div>' +
+        '</form>' +
+        '<h4>Recent Payment Receipts (' + payments.length + ')</h4>' +
+        '<table><thead><tr><th>Receipt No</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+          (payments.slice(0, 30).map((py) =>
+            '<tr><td><strong>' + py.receipt_no + '</strong></td><td>' + py.payment_date + '</td><td>' + py.payment_method + '</td><td><strong>' + pkr(py.amount_received) + '</strong></td>' +
+            '<td><strong style="color:' + (py.status === 'Cancelled' ? '#dc2626' : '#059669') + ';">' + py.status + '</strong></td>' +
+            '<td><button type="button" class="open-rec-print" data-recid="' + py.id + '" style="padding:4px 9px;border-radius:5px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12px;">Print Receipt</button></td></tr>'
+          ).join('') || '<tr><td colspan="6">No payments recorded yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.feeTab === 'discounts') {
+      tabHtml =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:16px;">' +
+          '<form id="discountForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<h4 style="margin:0;">Discount & Scholarship Approval</h4>' +
+            '<select name="scope" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="individual">Individual Student Discount</option><option value="family_policy">Family-Level Discount Policy (FN)</option></select>' +
+            '<select name="student_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">-- Select Student (If Individual) --</option>' + studentOpts + '</select>' +
+            '<select name="family_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">-- Select Family (If Family Policy) --</option>' + familyOpts + '</select>' +
+            '<select name="discount_type" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Sibling Discount">Sibling Discount</option><option value="Special Discount">Special Discount</option><option value="Scholarship">Scholarship</option><option value="Staff Child Discount">Staff Child Discount</option><option value="Principal Approved Discount">Principal Approved Discount</option><option value="Other Discount">Other Discount</option></select>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<select name="calc_mode" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="fixed">Fixed Amount (PKR)</option><option value="percentage">Percentage (%)</option></select>' +
+              '<input type="number" step="0.01" name="value" required placeholder="Amount / % *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '</div>' +
+            '<select name="billing_frequency" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="monthly">Monthly</option><option value="one_time">One-Time</option><option value="session">Session-wise</option></select>' +
+            '<input name="reason" required placeholder="Reason *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input name="approved_by" required placeholder="Approved By (Principal / Admin) *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<label style="font-size:11px;">Effective Date<input type="date" name="effective_date" value="' + todayIso + '" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+              '<label style="font-size:11px;">Expiry Date<input type="date" name="expiry_date" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+            '</div>' +
+            '<button type="submit" style="background:#7c3aed;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Save Approved Discount</button>' +
+          '</form>' +
+          '<form id="adjustmentForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<h4 style="margin:0;">Previous Dues & Authorized Balance Adjustment</h4>' +
+            '<select name="student_id" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select Student *</option>' + studentOpts + '</select>' +
+            '<select name="bill_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Apply to Student Account / Latest</option>' + bills.slice(0, 40).map((b) => '<option value="' + b.id + '">' + b.bill_no + ' (' + (studentById[b.student_id]?.full_name || '') + ' — ' + b.billing_month + ')</option>').join('') + '</select>' +
+            '<select name="adjustment_type" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="arrears_carryforward">Previous Dues / Arrears Carryforward</option><option value="credit">Authorized Credit / Reduction</option><option value="debit">Authorized Additional Charge</option></select>' +
+            '<input type="number" step="0.01" name="amount" required placeholder="Amount (PKR) *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input name="reason" required placeholder="Reason for Adjustment / Arrears *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input name="approved_by" required placeholder="Approved By *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Save Adjustment & Audit Log</button>' +
+          '</form>' +
+        '</div>' +
+        '<h4>Active Discounts & Scholarships (' + discounts.length + ')</h4>' +
+        '<table><thead><tr><th>Type</th><th>Scope</th><th>Target</th><th>Value</th><th>Approved By</th><th>Reason</th></tr></thead><tbody>' +
+          (discounts.map((d) =>
+            '<tr><td><strong>' + d.discount_type + '</strong></td><td>' + d.scope + '</td><td>' + (studentById[d.student_id]?.full_name || familyById[d.family_id]?.family_number || '-') + '</td>' +
+            '<td>' + (d.calc_mode === 'percentage' ? d.value + '%' : pkr(d.value)) + '</td><td>' + d.approved_by + '</td><td>' + d.reason + '</td></tr>'
+          ).join('') || '<tr><td colspan="6">No discounts configured yet.</td></tr>') +
+        '</tbody></table>' +
+        '<h4 style="margin-top:16px;">Audit Trail — Adjustments & Previous Dues (' + adjustments.length + ')</h4>' +
+        '<table><thead><tr><th>Type</th><th>Student</th><th>Amount</th><th>Approved By</th><th>Reason</th></tr></thead><tbody>' +
+          (adjustments.map((a) =>
+            '<tr><td><strong>' + a.adjustment_type + '</strong></td><td>' + (studentById[a.student_id]?.full_name || '-') + '</td><td><strong>' + pkr(a.amount) + '</strong></td><td>' + a.approved_by + '</td><td>' + a.reason + '</td></tr>'
+          ).join('') || '<tr><td colspan="5">No adjustment logs yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.feeTab === 'challan_receipt') {
+      const selSt = studentById[appState.feeSelectedStudentId] || students[0] || null;
+      const selPr = selSt ? (parentByStudentId[selSt.id] || {}) : {};
+      const selFam = selSt ? (familyById[selSt.family_id] || {}) : {};
+      const stBills = selSt ? bills.filter((b) => b.student_id === selSt.id) : [];
+      const latestBill = stBills[0] || { bill_no: 'SAMPLE-BILL', billing_month: currentMonth, due_date: currentMonth + '-10', gross_amount: 1800, discount_amount: 0, previous_arrears: 0, late_fee_amount: 0, net_payable: 1800, paid_amount: 0, balance_amount: 1800 };
+      const stPay = selSt ? payments.find((p) => allocations.some((al) => al.payment_id === p.id && al.student_id === selSt.id)) : null;
+
+      const docCardHtml =
+        '<div style="border:2px solid #0f172a;border-radius:10px;padding:16px;background:#fff;' + (appState.feePrintPaper === 'HALF' ? 'max-width:680px;' : '') + '">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:12px;">' +
+            '<div><div style="font-size:18px;font-weight:800;">The Learning Zone School — ' + (appState.feeDocMode === 'challan' ? 'MONTHLY FEE CHALLAN' : 'PAYMENT RECEIPT') + '</div>' +
+            '<div style="font-size:12px;color:#475569;">Adda 143 Murad, Hasilpur | Format: ' + appState.feePrintPaper + '</div></div>' +
+            '<div style="text-align:right;font-size:12px;font-weight:700;">' + (appState.feeDocMode === 'challan' ? 'Bill: ' + latestBill.bill_no : 'Receipt: ' + (stPay?.receipt_no || 'N/A')) + '</div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin-bottom:12px;">' +
+            '<div><strong>Student:</strong> ' + (selSt?.full_name || '-') + '</div>' +
+            '<div><strong>Father:</strong> ' + (selPr.father_name || '-') + '</div>' +
+            '<div><strong>Student ID:</strong> ' + (selSt?.student_code || selSt?.admission_no || '-') + '</div>' +
+            '<div><strong>Family No:</strong> ' + (selFam.family_number || '-') + '</div>' +
+            '<div><strong>Class & Section:</strong> ' + (selSt?.class_name || '-') + ' - ' + (selSt?.section_name || '-') + '</div>' +
+            '<div><strong>Billing Month / Date:</strong> ' + latestBill.billing_month + ' | Due: ' + latestBill.due_date + '</div>' +
+          '</div>' +
+          '<table><thead><tr><th>Description</th><th>Amount (PKR)</th></tr></thead><tbody>' +
+            '<tr><td>Monthly / Structured Fee</td><td>' + pkr(latestBill.gross_amount) + '</td></tr>' +
+            '<tr><td>Previous Dues / Arrears</td><td>' + pkr(latestBill.previous_arrears) + '</td></tr>' +
+            '<tr><td>Late Fee</td><td>' + pkr(latestBill.late_fee_waived ? 0 : latestBill.late_fee_amount) + '</td></tr>' +
+            '<tr><td>Approved Discount</td><td>-' + pkr(latestBill.discount_amount) + '</td></tr>' +
+            '<tr><td><strong>Net Payable / Paid</strong></td><td><strong>' + pkr(appState.feeDocMode === 'challan' ? latestBill.net_payable : (stPay?.amount_received || latestBill.paid_amount)) + '</strong></td></tr>' +
+            '<tr><td><strong>Remaining Balance</strong></td><td><strong>' + pkr(latestBill.balance_amount) + '</strong></td></tr>' +
+          '</tbody></table>' +
+          '<div style="margin-top:12px;font-size:11px;color:#475569;">Payment Instructions: Pay fee on or before due date at school office / authorized channel.</div>' +
+          '<div style="display:flex;justify-content:space-between;margin-top:24px;font-size:12px;"><div>Received By: ___________________</div><div>Authorized Signature: ___________________</div></div>' +
+        '</div>';
+
+      tabHtml =
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;">' +
+          '<select id="docStSelect" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;min-width:250px;">' + studentOpts + '</select>' +
+          '<button type="button" id="modeChallanBtn" style="padding:8px 12px;border-radius:6px;border:none;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Fee Challan</button>' +
+          '<button type="button" id="modeReceiptBtn" style="padding:8px 12px;border-radius:6px;border:none;background:#059669;color:#fff;font-weight:700;cursor:pointer;">Payment Receipt</button>' +
+          '<button type="button" id="paperToggleBtn" style="padding:8px 12px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">Paper: ' + appState.feePrintPaper + '</button>' +
+          '<button type="button" id="feePrintNowBtn" style="padding:8px 14px;border-radius:6px;border:none;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;">Print / Save PDF</button>' +
+        '</div>' +
+        '<div id="feePrintableArea">' + docCardHtml + '</div>';
+    }
+
+    if (appState.feeTab === 'late_defaulters') {
+      tabHtml =
+        '<form id="lateFeeForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px;">' +
+          '<label style="font-size:12px;">Late Fee Amount (PKR)<input type="number" step="0.01" name="late_fee_amount" value="100" style="width:130px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Grace Period (Days)<input type="number" min="0" name="grace_days" value="3" style="width:110px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Billing Month<input type="month" name="billing_month" value="' + currentMonth + '" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<button type="submit" style="background:#dc2626;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Apply Late Fee to Overdue</button>' +
+        '</form>' +
+        '<h4>Fee Defaulters List (' + defaulterStudents.length + ')</h4>' +
+        '<table><thead><tr><th>Student</th><th>Father</th><th>FN</th><th>Class</th><th>Contact</th><th>Total Outstanding</th><th>Waive Late Fee (Latest Bill)</th></tr></thead><tbody>' +
+          (defaulterStudents.map((st) => {
+            const pr = parentByStudentId[st.id] || {};
+            const fn = familyById[st.family_id]?.family_number || '-';
+            const dueVal = accByStudentId[st.id]?.outstanding_balance ?? bills.filter((b) => b.student_id === st.id).reduce((s, b) => s + Number(b.balance_amount || 0), 0);
+            const stBill = bills.find((b) => b.student_id === st.id && Number(b.late_fee_amount || 0) > 0 && !b.late_fee_waived);
+            return '<tr><td><strong>' + st.full_name + '</strong></td><td>' + (pr.father_name || '-') + '</td><td>' + fn + '</td><td>' + (st.class_name || '-') + ' - ' + (st.section_name || '-') + '</td>' +
+              '<td>' + (pr.father_mobile || pr.father_whatsapp || '-') + '</td><td style="color:#dc2626;font-weight:800;">' + pkr(dueVal) + '</td>' +
+              '<td>' + (stBill ? '<button type="button" class="waive-late-btn" data-billid="' + stBill.id + '" style="padding:4px 8px;border-radius:5px;border:none;background:#d97706;color:#fff;cursor:pointer;font-size:12px;">Waive (' + pkr(stBill.late_fee_amount) + ')</button>' : '-') + '</td></tr>';
+          }).join('') || '<tr><td colspan="7">No fee defaulters found.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.feeTab === 'notifications') {
+      const selSt = studentById[appState.feeSelectedStudentId] || students[0] || null;
+      const selPr = selSt ? (parentByStudentId[selSt.id] || {}) : {};
+      const phoneDefault = selPr.father_whatsapp || selPr.father_mobile || familyById[selSt?.family_id]?.whatsapp_number || '923000000000';
+      const dueDefault = selSt ? (accByStudentId[selSt.id]?.outstanding_balance || 0) : 0;
+
+      tabHtml =
+        '<form id="notifForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;">' +
+          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Parent Fee Notification Preview & Log (WhatsApp / SMS / Print Notice)</h4></div>' +
+          '<label style="font-size:12px;">Student<select id="notifStSelect" name="student_id" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + studentOpts + '</select></label>' +
+          '<label style="font-size:12px;">Phone / WhatsApp *<input name="recipient_phone" value="' + phoneDefault + '" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Channel<select name="channel" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="WhatsApp">WhatsApp</option><option value="SMS">SMS</option><option value="Print Notice">Print Notice</option></select></label>' +
+          '<label style="font-size:12px;">Notification Type<select name="notification_type" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Monthly Fee Challan">Monthly Fee Challan</option><option value="Upcoming Due Date">Upcoming Due Date</option><option value="Fee Reminder">Fee Reminder</option><option value="Overdue Payment Reminder">Overdue Payment Reminder</option><option value="Payment Confirmation">Payment Confirmation</option><option value="Receipt Notification">Receipt Notification</option></select></label>' +
+          '<label style="grid-column:1/-1;font-size:12px;">Message Preview & Body *<textarea name="message_body" rows="3" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">The Learning Zone School: Fee reminder for ' + (selSt?.full_name || 'Student') + ' (' + (familyById[selSt?.family_id]?.family_number || '') + '). Current balance: ' + pkr(dueDefault) + '.</textarea></label>' +
+          '<div style="grid-column:1/-1;"><button type="submit" style="background:#059669;color:#fff;border:none;padding:9px 18px;border-radius:7px;font-weight:700;cursor:pointer;">Send & Log Notification</button></div>' +
+        '</form>' +
+        '<h4>Notification History (' + notifications.length + ')</h4>' +
+        '<table><thead><tr><th>Phone</th><th>Channel</th><th>Type</th><th>Status</th><th>Message</th></tr></thead><tbody>' +
+          (notifications.map((n) => '<tr><td>' + n.recipient_phone + '</td><td>' + n.channel + '</td><td>' + n.notification_type + '</td><td>' + n.delivery_status + '</td><td>' + n.message_body + '</td></tr>').join('') || '<tr><td colspan="5">No notifications logged yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.feeTab === 'reports') {
+      const reportList = [
+        { k: 'daily_collection', l: '1. Daily Fee Collection' },
+        { k: 'monthly_collection', l: '2. Monthly Fee Collection' },
+        { k: 'date_collection', l: '3. Date-wise Collection' },
+        { k: 'class_collection', l: '4. Class-wise Collection' },
+        { k: 'section_collection', l: '5. Section-wise Collection' },
+        { k: 'student_ledger', l: '6. Student-wise Fee Ledger' },
+        { k: 'family_statement', l: '7. Family-wise Fee Statement' },
+        { k: 'outstanding', l: '8. Outstanding Fee Report' },
+        { k: 'prev_dues', l: '9. Previous Dues Report' },
+        { k: 'defaulter', l: '10. Fee Defaulter Report' },
+        { k: 'discount_rep', l: '11. Discount & Scholarship' },
+        { k: 'late_fee_rep', l: '12. Late Fee Report' },
+        { k: 'method_rep', l: '13. Payment Method Report' },
+        { k: 'advance_rep', l: '14. Advance Payment Report' },
+        { k: 'head_rep', l: '15. Fee Head-wise Collection' },
+        { k: 'session_rep', l: '16. Session-wise Fee Report' },
+        { k: 'refund_rep', l: '17. Refund Report' },
+        { k: 'cancelled_rep', l: '18. Cancelled Receipt Report' }
+      ];
+
+      let repRowsHtml = '';
+      if (appState.feeReportKey === 'refund_rep') {
+        repRowsHtml = refunds.map((r) => '<tr><td>' + r.refund_no + '</td><td>' + (studentById[r.student_id]?.full_name || '-') + '</td><td>' + pkr(r.refund_amount) + '</td><td>' + r.reason + ' (By: ' + r.approved_by + ')</td></tr>').join('') || '<tr><td colspan="4">No refunds recorded.</td></tr>';
+      } else if (appState.feeReportKey === 'cancelled_rep') {
+        repRowsHtml = payments.filter((p) => p.status === 'Cancelled').map((p) => '<tr><td>' + p.receipt_no + '</td><td>' + p.payment_date + '</td><td>' + pkr(p.amount_received) + '</td><td>' + (p.cancelled_reason || '-') + '</td></tr>').join('') || '<tr><td colspan="4">No cancelled receipts.</td></tr>';
+      } else if (appState.feeReportKey === 'discount_rep') {
+        repRowsHtml = discounts.map((d) => '<tr><td>' + d.discount_type + '</td><td>' + (studentById[d.student_id]?.full_name || familyById[d.family_id]?.family_number || '-') + '</td><td>' + (d.calc_mode === 'percentage' ? d.value + '%' : pkr(d.value)) + '</td><td>' + d.reason + '</td></tr>').join('') || '<tr><td colspan="4">No discounts recorded.</td></tr>';
+      } else {
+        repRowsHtml = filteredBills.map((b) => {
+          const st = studentById[b.student_id] || {};
+          const fn = familyById[b.family_id || st.family_id]?.family_number || '-';
+          return '<tr><td>' + b.bill_no + ' (' + b.billing_month + ')</td><td><strong>' + (st.full_name || '-') + '</strong> [' + fn + '] — ' + b.class_name + ' ' + b.section_name + '</td>' +
+            '<td>Paid: ' + pkr(b.paid_amount) + ' / Net: ' + pkr(b.net_payable) + '</td><td>Bal: <strong>' + pkr(b.balance_amount) + '</strong> (' + b.status + ')</td></tr>';
+        }).join('') || '<tr><td colspan="4">No records match current filter.</td></tr>';
+      }
+
+      tabHtml =
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' +
+          reportList.map((rp) => {
+            const act = appState.feeReportKey === rp.k;
+            return '<button type="button" class="fee-rep-btn" data-repkey="' + rp.k + '" style="padding:6px 10px;border-radius:6px;border:1px solid ' + (act ? '#0f172a' : '#cbd5e1') + ';background:' + (act ? '#0f172a' : '#f8fafc') + ';color:' + (act ? '#fff' : '#0f172a') + ';font-size:11px;font-weight:700;cursor:pointer;">' + rp.l + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="no-print" style="display:flex;gap:8px;margin-bottom:12px;">' +
+          '<button type="button" id="feeRepPrintBtn" style="background:#1d4ed8;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Print / Save PDF</button>' +
+          '<button type="button" id="feeRepCsvBtn" style="background:#059669;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Export Excel (CSV)</button>' +
+        '</div>' +
+        '<div id="feePrintableArea">' +
+          '<h4 style="margin:0 0 8px 0;">The Learning Zone School — ' + (reportList.find((x) => x.k === appState.feeReportKey)?.l || 'Fee Report') + '</h4>' +
+          '<table><thead><tr><th>Reference</th><th>Student / Details</th><th>Amounts</th><th>Balance / Status</th></tr></thead><tbody>' + repRowsHtml + '</tbody></table>' +
+        '</div>';
+    }
+
+    if (appState.feeTab === 'refunds') {
+      tabHtml =
+        '<form id="refundForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;">' +
+          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Receipt Cancellation & Controlled Refund Reversal (No Hard Delete)</h4></div>' +
+          '<label style="font-size:12px;">Action Mode<select name="mode" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="cancel_receipt">Cancel Entire Receipt</option><option value="refund_payment">Partial / Full Refund</option></select></label>' +
+          '<label style="font-size:12px;">Payment Receipt *<select name="payment_id" required style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">Select Receipt</option>' + payments.map((p) => '<option value="' + p.id + '">' + p.receipt_no + ' — ' + pkr(p.amount_received) + ' (' + p.status + ')</option>').join('') + '</select></label>' +
+          '<label style="font-size:12px;">Refund Amount (If Refund Mode)<input type="number" step="0.01" name="refund_amount" placeholder="Optional" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Approved By *<input name="approved_by" required placeholder="Principal / Admin Name *" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="grid-column:1/-1;font-size:12px;">Reason for Cancellation / Refund *<input name="reason" required placeholder="Enter audit reason *" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<div style="grid-column:1/-1;"><button type="submit" style="background:#dc2626;color:#fff;border:none;padding:9px 18px;border-radius:7px;font-weight:700;cursor:pointer;">Execute Reversal & Update Ledger</button></div>' +
+        '</form>' +
+        '<h4>Refund & Reversal Audit Log (' + refunds.length + ')</h4>' +
+        '<table><thead><tr><th>Refund No</th><th>Student</th><th>Amount</th><th>Approved By</th><th>Reason</th></tr></thead><tbody>' +
+          (refunds.map((r) => '<tr><td><strong>' + r.refund_no + '</strong></td><td>' + (studentById[r.student_id]?.full_name || '-') + '</td><td><strong>' + pkr(r.refund_amount) + '</strong></td><td>' + r.approved_by + '</td><td>' + r.reason + '</td></tr>').join('') || '<tr><td colspan="5">No refunds/reversals recorded yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    container.innerHTML =
+      '<div class="card">' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">' +
+          '<div><h2 style="margin:0;">4. Fee Management Module</h2><small style="color:#475569;">The Learning Zone School — Adda 143 Murad, Hasilpur</small></div>' +
+          '<label style="font-size:12px;font-weight:700;">Role: <select id="feeRoleSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' +
+            FEE_ROLES.map((r) => '<option value="' + r + '"' + (appState.feeRole === r ? ' selected' : '') + '>' + r + '</option>').join('') +
+          '</select></label>' +
+        '</div>' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;margin-bottom:12px;">' +
+          feeTabs.map((t) => {
+            const act = appState.feeTab === t.id;
+            return '<button type="button" class="fee-tab-btn" data-feetab="' + t.id + '" style="padding:7px 10px;border-radius:7px;border:1px solid ' + (act ? '#1d4ed8' : '#cbd5e1') + ';background:' + (act ? '#1d4ed8' : '#f8fafc') + ';color:' + (act ? '#fff' : '#0f172a') + ';font-weight:600;font-size:12px;cursor:pointer;">' + t.label + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;background:#f8fafc;padding:9px;border-radius:8px;">' +
+          '<input id="feeGlobalSearch" value="' + String(appState.feeSearch || '').replace(/"/g, '&quot;') + '" placeholder="Search Student, ID, Father, FN, Mobile, Bill, Receipt..." style="flex:1;min-width:210px;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input type="month" id="feeMonthFilter" value="' + appState.feeMonthFilter + '" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<select id="feeClassFilter" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Classes</option>' + classNames.map((c) => '<option value="' + c + '"' + (appState.feeClassFilter === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' +
+          '<select id="feeSectionFilter" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Sections</option>' + sectionNames.map((s) => '<option value="' + s + '"' + (appState.feeSectionFilter === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>' +
+          '<select id="feeStatusFilter" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Status</option><option value="Paid">Paid</option><option value="Partially Paid">Partially Paid</option><option value="Unpaid">Unpaid</option><option value="Overdue">Overdue</option><option value="Advance">Advance</option></select>' +
+        '</div>' +
+        '<div id="feeActionMsg" class="no-print" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#1d4ed8;"></div>' +
+        tabHtml +
+      '</div>';
+
+    const rerenderFee = () => window.renderSchoolModule('fee_collection', container, appState);
+    const feeMsg = document.getElementById('feeActionMsg');
+
+    const postFee = async (endpoint, payload) => {
+      if (feeMsg) { feeMsg.style.color = '#334155'; feeMsg.textContent = 'Saving...'; }
+      const r = await fetch('/api/fee/' + endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-user-role': appState.feeRole, 'x-user-name': appState.feeRole },
+        body: JSON.stringify(payload)
+      });
+      const j = await r.json();
+      if (!r.ok || !j.ok) {
+        if (feeMsg) { feeMsg.style.color = '#dc2626'; feeMsg.textContent = 'Error: ' + (j.error || 'Operation failed'); }
+        return null;
+      }
+      if (feeMsg) { feeMsg.style.color = '#059669'; feeMsg.textContent = j.duplicate_prevented ? 'Duplicate payment prevented safely.' : 'Saved successfully!'; }
+      await rerenderFee();
+      return j;
+    };
+
+    document.getElementById('feeRoleSel')?.addEventListener('change', (e) => { appState.feeRole = e.target.value; rerenderFee(); });
+    container.querySelectorAll('.fee-tab-btn').forEach((b) => b.addEventListener('click', () => { appState.feeTab = b.getAttribute('data-feetab'); rerenderFee(); }));
+    document.getElementById('feeGlobalSearch')?.addEventListener('change', (e) => { appState.feeSearch = e.target.value; rerenderFee(); });
+    document.getElementById('feeMonthFilter')?.addEventListener('change', (e) => { appState.feeMonthFilter = e.target.value; rerenderFee(); });
+    document.getElementById('feeClassFilter')?.addEventListener('change', (e) => { appState.feeClassFilter = e.target.value; rerenderFee(); });
+    document.getElementById('feeSectionFilter')?.addEventListener('change', (e) => { appState.feeSectionFilter = e.target.value; rerenderFee(); });
+    const stFiltEl = document.getElementById('feeStatusFilter');
+    if (stFiltEl) { stFiltEl.value = appState.feeStatusFilter; stFiltEl.addEventListener('change', (e) => { appState.feeStatusFilter = e.target.value; rerenderFee(); }); }
+
+    document.getElementById('feeHeadForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await postFee('save_fee_head', { ...Object.fromEntries(fd.entries()), is_active: Boolean(fd.get('is_active')) });
+    });
+    container.querySelectorAll('.fee-toggle-head').forEach((b) => b.addEventListener('click', async () => {
+      await postFee('toggle_fee_head', { id: b.getAttribute('data-id'), is_active: b.getAttribute('data-next') === 'true' });
+    }));
+    document.getElementById('feeStructForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await postFee('save_fee_structure', Object.fromEntries(new FormData(e.target).entries()));
+    });
+
+    document.getElementById('genBillsForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const obj = Object.fromEntries(fd.entries());
+      obj.carry_forward_arrears = Boolean(fd.get('carry_forward_arrears'));
+      obj.include_inactive = Boolean(fd.get('include_inactive'));
+      const resGen = await postFee('generate_monthly_bills', obj);
+      if (resGen && feeMsg) {
+        feeMsg.textContent = 'Generated ' + resGen.created_count + ' bill(s), skipped ' + resGen.skipped_count + ' duplicate(s).';
+      }
+    });
+
+    document.getElementById('feeStSelect')?.addEventListener('change', (e) => { appState.feeSelectedStudentId = e.target.value; rerenderFee(); });
+    document.getElementById('feeFamSelect')?.addEventListener('change', (e) => { appState.feeSelectedFamilyId = e.target.value; rerenderFee(); });
+
+    document.getElementById('siblingPaymentForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const sibInputs = Array.from(e.target.querySelectorAll('[data-sib-student]'));
+      const allocs = sibInputs
+        .map((inp) => ({ student_id: inp.getAttribute('data-sib-student'), allocated_amount: Number(inp.value || 0), allocation_type: 'bill_payment' }))
+        .filter((x) => x.allocated_amount > 0);
+      const totalAmt = allocs.reduce((s, x) => s + x.allocated_amount, 0);
+      if (totalAmt <= 0) { alert('Enter amount for at least one sibling.'); return; }
+      await postFee('collect_payment', {
+        idempotency_key: 'sib-' + appState.feeSelectedFamilyId + '-' + fd.get('payment_date') + '-' + totalAmt + '-' + Date.now(),
+        family_id: appState.feeSelectedFamilyId,
+        payment_date: fd.get('payment_date'),
+        amount_received: totalAmt,
+        payment_method: fd.get('payment_method'),
+        transaction_ref: fd.get('transaction_ref'),
+        remarks: fd.get('remarks'),
+        allocations: allocs
+      });
+    });
+
+    document.getElementById('payStSelect')?.addEventListener('change', (e) => { appState.feeSelectedStudentId = e.target.value; rerenderFee(); });
+    let collectingLock = false;
+    document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (collectingLock) return;
+      collectingLock = true;
+      const btn = document.getElementById('submitCollectBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const fd = new FormData(e.target);
+        const obj = Object.fromEntries(fd.entries());
+        obj.family_id = studentById[obj.student_id]?.family_id || null;
+        obj.idempotency_key = 'pay-' + obj.student_id + '-' + obj.payment_date + '-' + obj.amount_received + '-' + (obj.bill_id || 'auto') + '-' + Math.floor(Date.now() / 5000);
+        await postFee('collect_payment', obj);
+      } finally {
+        collectingLock = false;
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    container.querySelectorAll('.open-rec-print').forEach((b) => b.addEventListener('click', () => {
+      appState.feeTab = 'challan_receipt';
+      appState.feeDocMode = 'receipt';
+      rerenderFee();
+    }));
+
+    document.getElementById('discountForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await postFee('save_discount', Object.fromEntries(new FormData(e.target).entries()));
+    });
+    document.getElementById('adjustmentForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await postFee('save_adjustment', Object.fromEntries(new FormData(e.target).entries()));
+    });
+
+    document.getElementById('docStSelect')?.addEventListener('change', (e) => { appState.feeSelectedStudentId = e.target.value; rerenderFee(); });
+    document.getElementById('modeChallanBtn')?.addEventListener('click', () => { appState.feeDocMode = 'challan'; rerenderFee(); });
+    document.getElementById('modeReceiptBtn')?.addEventListener('click', () => { appState.feeDocMode = 'receipt'; rerenderFee(); });
+    document.getElementById('paperToggleBtn')?.addEventListener('click', () => { appState.feePrintPaper = appState.feePrintPaper === 'A4' ? 'HALF' : 'A4'; rerenderFee(); });
+    document.getElementById('feePrintNowBtn')?.addEventListener('click', () => window.print());
+
+    document.getElementById('lateFeeForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await postFee('apply_late_fee', Object.fromEntries(new FormData(e.target).entries()));
+    });
+    container.querySelectorAll('.waive-late-btn').forEach((b) => b.addEventListener('click', async () => {
+      await postFee('waive_late_fee', { bill_id: b.getAttribute('data-billid'), reason: 'Approved late fee waiver', approved_by: appState.feeRole });
+    }));
+
+    document.getElementById('notifStSelect')?.addEventListener('change', (e) => { appState.feeSelectedStudentId = e.target.value; rerenderFee(); });
+    document.getElementById('notifForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const obj = Object.fromEntries(fd.entries());
+      obj.family_id = studentById[obj.student_id]?.family_id || null;
+      await postFee('send_notification', obj);
+    });
+
+    container.querySelectorAll('.fee-rep-btn').forEach((b) => b.addEventListener('click', () => { appState.feeReportKey = b.getAttribute('data-repkey'); rerenderFee(); }));
+    document.getElementById('feeRepPrintBtn')?.addEventListener('click', () => window.print());
+    document.getElementById('feeRepCsvBtn')?.addEventListener('click', () => {
+      const lines = ['Bill No,Month,Student,Class,Gross,Discount,Prev Due,Net,Paid,Balance,Status'];
+      filteredBills.forEach((b) => {
+        const st = studentById[b.student_id] || {};
+        lines.push([b.bill_no, b.billing_month, st.full_name || '', (b.class_name || '') + ' ' + (b.section_name || ''), b.gross_amount, b.discount_amount, b.previous_arrears, b.net_payable, b.paid_amount, b.balance_amount, b.status].map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','));
+      });
+      const blob = new Blob([lines.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'fee-report.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('refundForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await postFee('cancel_or_refund', Object.fromEntries(new FormData(e.target).entries()));
+    });
+
+    return;
+  }
   const title = moduleTitles[key] || key.toUpperCase();
   container.innerHTML =
     '<div class="card">' +
