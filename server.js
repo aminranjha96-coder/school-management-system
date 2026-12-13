@@ -1210,35 +1210,194 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
         '<table><thead><tr><th>Student ID / Adm</th><th>Student Name</th><th>Actual Father</th><th>Actual Mother</th><th>Class & Section</th><th>Status</th><th>Fee Balance</th></tr></thead><tbody>' + childRows + '</tbody></table>';
     }
 
-    if (appState.admSubTab === 'reports') {
-      const reportRows = students.map((st) => {
-        const fam = familyById[st.family_id] || {};
-        const p = parentageByStudentId[st.id] || {};
-        return (
-          '<tr>' +
-          '<td>' + st.student_code + '</td>' +
-          '<td>' + st.admission_no + '</td>' +
-          '<td>' + (fam.family_number || '-') + '</td>' +
-          '<td><strong>' + st.full_name + '</strong></td>' +
-          '<td>' + (p.father_name || '-') + '</td>' +
-          '<td>' + (p.mother_name || '-') + '</td>' +
-          '<td>' + st.class_name + ' - ' + st.section_name + '</td>' +
-          '<td>' + st.status + '</td>' +
-          '</tr>'
-        );
-      }).join('') || '<tr><td colspan="8">No student records available.</td></tr>';
+   if (appState.admSubTab === 'reports') {
+      appState.admReportType = appState.admReportType || 'master';
+
+      const calcAgeObj = (dobStr) => {
+        if (!dobStr) return { years: null, months: 0, label: '-', group: 'Unknown' };
+        const d = new Date(dobStr);
+        if (isNaN(d.getTime())) return { years: null, months: 0, label: '-', group: 'Unknown' };
+        const now = new Date();
+        let yrs = now.getFullYear() - d.getFullYear();
+        let mos = now.getMonth() - d.getMonth();
+        if (now.getDate() < d.getDate()) mos -= 1;
+        if (mos < 0) { yrs -= 1; mos += 12; }
+        let grp = '15+ Years';
+        if (yrs < 3) grp = 'Under 3 Years';
+        else if (yrs <= 5) grp = '3–5 Years (Early Years)';
+        else if (yrs <= 8) grp = '6–8 Years (Primary)';
+        else if (yrs <= 11) grp = '9–11 Years (Elementary)';
+        else if (yrs <= 14) grp = '12–14 Years (Middle/High)';
+        return { years: yrs, months: mos, label: yrs + ' Yrs, ' + mos + ' Mos', group: grp };
+      };
+
+      const reportTabs = [
+        { id: 'master', label: 'All Students List' },
+        { id: 'age', label: '1. Student Age Base Report' },
+        { id: 'strength', label: '2. Student Strength Report' },
+        { id: 'gender', label: '3. Gender Wise Report' }
+      ];
+
+      let reportContentHtml = '';
+
+      if (appState.admReportType === 'age') {
+        const ageGroupsCount = {};
+        const ageRows = students.map((st) => {
+          const fam = familyById[st.family_id] || {};
+          const p = parentageByStudentId[st.id] || {};
+          const ageInfo = calcAgeObj(st.dob);
+          ageGroupsCount[ageInfo.group] = (ageGroupsCount[ageInfo.group] || 0) + 1;
+          return (
+            '<tr>' +
+            '<td><strong>' + st.student_code + '</strong></td>' +
+            '<td>' + (fam.family_number || '-') + '</td>' +
+            '<td><strong>' + st.full_name + '</strong></td>' +
+            '<td>' + (p.father_name || '-') + '</td>' +
+            '<td>' + st.class_name + ' - ' + st.section_name + '</td>' +
+            '<td>' + (st.dob || '-') + '</td>' +
+            '<td><strong>' + ageInfo.label + '</strong></td>' +
+            '<td>' + ageInfo.group + '</td>' +
+            '</tr>'
+          );
+        }).join('') || '<tr><td colspan="8">No student records available.</td></tr>';
+
+        const ageCards = Object.entries(ageGroupsCount).map(([grpName, cnt]) =>
+          '<div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;">' +
+            '<div style="font-size:11px;font-weight:700;color:#475569;">' + grpName + '</div>' +
+            '<div style="font-size:20px;font-weight:800;color:#0f172a;">' + cnt + ' Students</div>' +
+          '</div>'
+        ).join('');
+
+        reportContentHtml =
+          '<h3 style="margin:0 0 10px 0;color:#1d4ed8;">1. Student Age Base Report</h3>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">' + ageCards + '</div>' +
+          '<table><thead><tr><th>Student ID</th><th>FN</th><th>Student Name</th><th>Father Name</th><th>Class & Section</th><th>Date of Birth</th><th>Exact Age</th><th>Age Group</th></tr></thead><tbody>' + ageRows + '</tbody></table>';
+      } else if (appState.admReportType === 'strength') {
+        const strengthMap = {};
+        students.forEach((st) => {
+          const keyStr = (st.class_name || 'Unassigned') + '|||' + (st.section_name || 'General');
+          if (!strengthMap[keyStr]) {
+            strengthMap[keyStr] = { cls: st.class_name || 'Unassigned', sec: st.section_name || 'General', active: 0, inactive: 0, total: 0 };
+          }
+          strengthMap[keyStr].total += 1;
+          if (st.status === 'Active') strengthMap[keyStr].active += 1;
+          else strengthMap[keyStr].inactive += 1;
+        });
+
+        let totAct = 0;
+        let totInact = 0;
+        let totAll = 0;
+        const strengthRows = Object.values(strengthMap).map((row) => {
+          totAct += row.active;
+          totInact += row.inactive;
+          totAll += row.total;
+          return (
+            '<tr>' +
+            '<td><strong>' + row.cls + '</strong></td>' +
+            '<td>' + row.sec + '</td>' +
+            '<td style="color:#059669;font-weight:700;">' + row.active + '</td>' +
+            '<td style="color:#dc2626;">' + row.inactive + '</td>' +
+            '<td><strong>' + row.total + '</strong></td>' +
+            '</tr>'
+          );
+        }).join('') || '<tr><td colspan="5">No student strength data available.</td></tr>';
+
+        reportContentHtml =
+          '<h3 style="margin:0 0 10px 0;color:#047857;">2. Student Strength Report (Class & Section Wise)</h3>' +
+          '<table><thead><tr><th>Class</th><th>Section</th><th>Active Students</th><th>Withdrawn / Inactive</th><th>Total Strength</th></tr></thead><tbody>' +
+          strengthRows +
+          '<tr style="background:#f8fafc;font-weight:800;"><td colspan="2">GRAND TOTAL</td><td style="color:#059669;">' + totAct + '</td><td style="color:#dc2626;">' + totInact + '</td><td>' + totAll + '</td></tr>' +
+          '</tbody></table>';
+      } else if (appState.admReportType === 'gender') {
+        const genderMap = {};
+        students.forEach((st) => {
+          const cls = st.class_name || 'Unassigned';
+          if (!genderMap[cls]) {
+            genderMap[cls] = { cls, male: 0, female: 0, other: 0, total: 0 };
+          }
+          genderMap[cls].total += 1;
+          if (st.gender === 'Male') genderMap[cls].male += 1;
+          else if (st.gender === 'Female') genderMap[cls].female += 1;
+          else genderMap[cls].other += 1;
+        });
+
+        let sumMale = 0;
+        let sumFemale = 0;
+        let sumOther = 0;
+        let sumTotal = 0;
+
+        const genderRows = Object.values(genderMap).map((g) => {
+          sumMale += g.male;
+          sumFemale += g.female;
+          sumOther += g.other;
+          sumTotal += g.total;
+          const boysPct = g.total > 0 ? Math.round((g.male / g.total) * 100) : 0;
+          const girlsPct = g.total > 0 ? Math.round((g.female / g.total) * 100) : 0;
+          return (
+            '<tr>' +
+            '<td><strong>' + g.cls + '</strong></td>' +
+            '<td style="color:#1d4ed8;font-weight:700;">' + g.male + '</td>' +
+            '<td style="color:#be185d;font-weight:700;">' + g.female + '</td>' +
+            '<td>' + g.other + '</td>' +
+            '<td><strong>' + g.total + '</strong></td>' +
+            '<td>' + boysPct + '% Boys / ' + girlsPct + '% Girls</td>' +
+            '</tr>'
+          );
+        }).join('') || '<tr><td colspan="6">No gender statistics available.</td></tr>';
+
+        const totBoysPct = sumTotal > 0 ? Math.round((sumMale / sumTotal) * 100) : 0;
+        const totGirlsPct = sumTotal > 0 ? Math.round((sumFemale / sumTotal) * 100) : 0;
+
+        reportContentHtml =
+          '<h3 style="margin:0 0 10px 0;color:#7c3aed;">3. Gender Wise Report (Class Wise Boys & Girls Ratio)</h3>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;">' +
+            '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;"><div style="font-size:11px;font-weight:700;color:#1d4ed8;">TOTAL BOYS (MALE)</div><div style="font-size:22px;font-weight:800;color:#1e3a8a;">' + sumMale + ' (' + totBoysPct + '%)</div></div>' +
+            '<div style="background:#fdf2f8;border:1px solid #fbcfe8;border-radius:8px;padding:10px 14px;"><div style="font-size:11px;font-weight:700;color:#be185d;">TOTAL GIRLS (FEMALE)</div><div style="font-size:22px;font-weight:800;color:#831843;">' + sumFemale + ' (' + totGirlsPct + '%)</div></div>' +
+            '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;"><div style="font-size:11px;font-weight:700;color:#334155;">TOTAL STUDENTS</div><div style="font-size:22px;font-weight:800;color:#0f172a;">' + sumTotal + '</div></div>' +
+          '</div>' +
+          '<table><thead><tr><th>Class</th><th>Boys (Male)</th><th>Girls (Female)</th><th>Other</th><th>Total</th><th>Ratio (%)</th></tr></thead><tbody>' +
+          genderRows +
+          '<tr style="background:#f8fafc;font-weight:800;"><td>GRAND TOTAL</td><td style="color:#1d4ed8;">' + sumMale + '</td><td style="color:#be185d;">' + sumFemale + '</td><td>' + sumOther + '</td><td>' + sumTotal + '</td><td>' + totBoysPct + '% / ' + totGirlsPct + '%</td></tr>' +
+          '</tbody></table>';
+      } else {
+        const reportRows = students.map((st) => {
+          const fam = familyById[st.family_id] || {};
+          const p = parentageByStudentId[st.id] || {};
+          return (
+            '<tr>' +
+            '<td>' + st.student_code + '</td>' +
+            '<td>' + st.admission_no + '</td>' +
+            '<td>' + (fam.family_number || '-') + '</td>' +
+            '<td><strong>' + st.full_name + '</strong></td>' +
+            '<td>' + (p.father_name || '-') + '</td>' +
+            '<td>' + (p.mother_name || '-') + '</td>' +
+            '<td>' + st.class_name + ' - ' + st.section_name + '</td>' +
+            '<td>' + st.status + '</td>' +
+            '</tr>'
+          );
+        }).join('') || '<tr><td colspan="8">No student records available.</td></tr>';
+
+        reportContentHtml =
+          '<h3 style="margin:0 0 10px 0;">All Admitted Students Master Report</h3>' +
+          '<table><thead><tr><th>Student ID</th><th>Adm No</th><th>FN</th><th>Student Name</th><th>Father Name</th><th>Mother Name</th><th>Class</th><th>Status</th></tr></thead><tbody>' + reportRows + '</tbody></table>';
+      }
 
       bodyHtml =
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
+          reportTabs.map((rt) => {
+            const isAct = appState.admReportType === rt.id;
+            return '<button type="button" class="adm-rep-type-btn" data-reptype="' + rt.id + '" style="padding:8px 13px;border-radius:7px;border:1px solid ' + (isAct ? '#0f172a' : '#cbd5e1') + ';background:' + (isAct ? '#0f172a' : '#f8fafc') + ';color:' + (isAct ? '#fff' : '#0f172a') + ';font-weight:700;font-size:12px;cursor:pointer;">' + rt.label + '</button>';
+          }).join('') +
+        '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
-          '<button type="button" id="admPrintBtn" style="background:#0f172a;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Print / Save PDF Report</button>' +
+          '<button type="button" id="admPrintBtn" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Print / Save PDF Report</button>' +
           '<button type="button" id="admCsvBtn" style="background:#059669;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Export Excel (CSV)</button>' +
         '</div>' +
         '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;background:#fff;">' +
-          '<strong>The Learning Zone School</strong> — Adda 143 Murad, Hasilpur | Session: ' + activeSession.session_code +
+          '<strong>The Learning Zone School</strong> — Adda 143 Murad, Hasilpur | Session: ' + activeSession.session_code + ' | Date: ' + new Date().toLocaleDateString('en-GB') +
         '</div>' +
-        '<table><thead><tr><th>Student ID</th><th>Adm No</th><th>FN</th><th>Student Name</th><th>Father Name</th><th>Mother Name</th><th>Class</th><th>Status</th></tr></thead><tbody>' + reportRows + '</tbody></table>';
+        reportContentHtml;
     }
-
     container.innerHTML =
       '<div class="card">' +
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
@@ -1403,7 +1562,12 @@ const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant'
       appState.admFnSearch = document.getElementById('fnProfileInput')?.value || 'FN-001';
       rerenderAdmission();
     });
-
+container.querySelectorAll('.adm-rep-type-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appState.admReportType = btn.getAttribute('data-reptype');
+        rerenderAdmission();
+      });
+    });
     document.getElementById('admPrintBtn')?.addEventListener('click', () => window.print());
 
     document.getElementById('admCsvBtn')?.addEventListener('click', () => {
