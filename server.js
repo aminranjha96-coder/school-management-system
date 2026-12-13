@@ -784,7 +784,655 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
     return;
   }
+if (key === 'admission') {
+    appState.admSubTab = appState.admSubTab || 'dashboard';
+    appState.admRole = appState.admRole || 'Admin';
+    appState.admSearch = appState.admSearch || '';
+    appState.admSessionFilter = appState.admSessionFilter || '';
+    appState.admClassFilter = appState.admClassFilter || '';
+    appState.admStatusFilter = appState.admStatusFilter || '';
+    appState.admFnSearch = appState.admFnSearch || 'FN-001';
 
+    const roleHeader = {
+      headers: {
+        'x-user-role': appState.admRole,
+        'x-user-name': appState.admRole
+      }
+    };
+
+    const ovRes = await fetch('/api/admission/overview', roleHeader);
+    const ov = await ovRes.json();
+
+    if (!ovRes.ok || !ov.ok) {
+      container.innerHTML =
+        '<div class="card error-box"><strong>Admission Module Setup Notice:</strong> ' +
+        (ov.error || 'Please run the Admission SQL schema in Supabase first.') +
+        '</div>';
+      return;
+    }
+
+    const sessions = ov.sessions || [];
+    const seats = ov.seats || [];
+    const families = ov.families || [];
+    const students = ov.students || [];
+    const parentage = ov.parentage || [];
+    const applications = ov.applications || [];
+    const tests = ov.tests || [];
+    const interviews = ov.interviews || [];
+    const documents = ov.documents || [];
+    const feeRecords = ov.feeRecords || [];
+    const feePayments = ov.feePayments || [];
+
+    const activeSession = sessions.find((s) => s.is_current) || sessions[0] || { id: '', session_code: '2026-2027', title: '2026–27' };
+
+    const familyById = {};
+    families.forEach((f) => { familyById[f.id] = f; });
+
+    const parentageByStudentId = {};
+    parentage.forEach((p) => { parentageByStudentId[p.student_id] = p; });
+
+    const feeByAppId = {};
+    feeRecords.forEach((fr) => { feeByAppId[fr.application_id] = fr; });
+
+    const testByAppId = {};
+    tests.forEach((t) => { testByAppId[t.application_id] = t; });
+
+    const intByAppId = {};
+    interviews.forEach((iv) => { intByAppId[iv.application_id] = iv; });
+
+    const subTabs = [
+      { id: 'dashboard', label: '1. Dashboard' },
+      { id: 'sessions', label: '2. Sessions & Seats' },
+      { id: 'families', label: '3. Family (FN) Registry' },
+      { id: 'new_admission', label: '4. New Admission Form' },
+      { id: 'applications', label: '5. Applications & Approval' },
+      { id: 'assessment', label: '6. Test & Interview' },
+      { id: 'fee', label: '7. Admission Fee & Challan' },
+      { id: 'documents', label: '8. Document Checklist' },
+      { id: 'family_profile', label: '9. Family Profile (FN)' },
+      { id: 'reports', label: '10. Reports, Print & ID' }
+    ];
+
+    const q = String(appState.admSearch || '').trim().toLowerCase();
+    const filteredApps = applications.filter((a) => {
+      const fam = familyById[a.family_id] || {};
+      if (appState.admSessionFilter && a.session_id !== appState.admSessionFilter) return false;
+      if (appState.admClassFilter && a.applying_class !== appState.admClassFilter) return false;
+      if (appState.admStatusFilter && a.status !== appState.admStatusFilter) return false;
+      if (!q) return true;
+      const hay = [
+        a.application_no,
+        a.student_full_name,
+        a.student_urdu_name,
+        a.father_name,
+        a.mother_name,
+        a.father_cnic,
+        a.b_form_number,
+        a.father_mobile,
+        fam.family_number
+      ].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+
+    const totalAdmitted = students.length;
+    const totalApps = applications.length;
+    const pendingApps = applications.filter((a) => !['Approved', 'Admission Confirmed', 'Rejected', 'Cancelled'].includes(a.status)).length;
+    const approvedApps = applications.filter((a) => ['Approved', 'Admission Confirmed'].includes(a.status)).length;
+    const rejectedApps = applications.filter((a) => a.status === 'Rejected').length;
+    const waitlistApps = applications.filter((a) => a.status === 'Waiting List').length;
+    const totalFamilies = families.length;
+    const collectedAdmFee = feeRecords.reduce((acc, r) => acc + (Number(r.amount_paid || 0) || 0), 0);
+    const totalSeatCap = seats.reduce((acc, s) => acc + (Number(s.total_seats || 0) || 0), 0);
+    const availableSeats = Math.max(0, totalSeatCap - totalAdmitted);
+
+    const sessionOpts = sessions
+      .map((s) => '<option value="' + s.id + '"' + (appState.admSessionFilter === s.id ? ' selected' : '') + '>' + s.session_code + ' (' + s.status + ')</option>')
+      .join('');
+
+    const classNamesList = ['Play Group', 'Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
+    const sectionNamesList = ['Butterfly', 'Rainbow', 'Dolphin', 'Rose', 'Tulip', 'Marigold', 'Limelight', 'Sapphire', 'Biology', 'Computer'];
+
+    const classFilterOpts = classNamesList
+      .map((c) => '<option value="' + c + '"' + (appState.admClassFilter === c ? ' selected' : '') + '>' + c + '</option>')
+      .join('');
+
+    const statusesList = [
+      'New Inquiry', 'Application Submitted', 'Documents Pending', 'Admission Test Pending',
+      'Interview Pending', 'Under Review', 'Approved', 'Rejected', 'Waiting List',
+      'Admission Confirmed', 'Cancelled'
+    ];
+
+    const statusFilterOpts = statusesList
+      .map((st) => '<option value="' + st + '"' + (appState.admStatusFilter === st ? ' selected' : '') + '>' + st + '</option>')
+      .join('');
+
+    let bodyHtml = '';
+
+    if (appState.admSubTab === 'dashboard') {
+      const classStatsMap = {};
+      students.forEach((st) => {
+        const k = st.class_name || 'Unassigned';
+        classStatsMap[k] = (classStatsMap[k] || 0) + 1;
+      });
+      const classRows = Object.entries(classStatsMap).map(
+        ([clsN, cnt]) => '<tr><td><strong>' + clsN + '</strong></td><td>' + cnt + '</td></tr>'
+      ).join('') || '<tr><td colspan="2">No confirmed students yet.</td></tr>';
+
+      bodyHtml =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px;">' +
+          '<div style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">ADMITTED STUDENTS</div><div style="font-size:26px;font-weight:800;">' + totalAdmitted + '</div></div>' +
+          '<div style="background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">TOTAL APPLICATIONS</div><div style="font-size:26px;font-weight:800;">' + totalApps + '</div></div>' +
+          '<div style="background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">PENDING / REVIEW</div><div style="font-size:26px;font-weight:800;">' + pendingApps + '</div></div>' +
+          '<div style="background:linear-gradient(135deg,#047857,#10b981);color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">APPROVED / CONFIRMED</div><div style="font-size:26px;font-weight:800;">' + approvedApps + '</div></div>' +
+          '<div style="background:linear-gradient(135deg,#be123c,#f43f5e);color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">REJECTED / WAITLIST</div><div style="font-size:26px;font-weight:800;">' + rejectedApps + ' / ' + waitlistApps + '</div></div>' +
+          '<div style="background:linear-gradient(135deg,#6d28d9,#8b5cf6);color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">FAMILIES (FN)</div><div style="font-size:26px;font-weight:800;">' + totalFamilies + '</div></div>' +
+          '<div style="background:linear-gradient(135deg,#b45309,#fbbf24);color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">ADM. FEE COLLECTED</div><div style="font-size:22px;font-weight:800;">PKR ' + collectedAdmFee.toLocaleString() + '</div></div>' +
+          '<div style="background:linear-gradient(135deg,#334155,#64748b);color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">AVAILABLE SEATS</div><div style="font-size:26px;font-weight:800;">' + availableSeats + '</div></div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">' +
+          '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+            '<h4 style="margin-top:0;">Class-Wise Admitted Students</h4>' +
+            '<table><thead><tr><th>Class</th><th>Students</th></tr></thead><tbody>' + classRows + '</tbody></table>' +
+          '</div>' +
+          '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+            '<h4 style="margin-top:0;">Recent Applications (' + filteredApps.length + ')</h4>' +
+            '<table><thead><tr><th>App No</th><th>Student</th><th>FN</th><th>Class</th><th>Status</th></tr></thead><tbody>' +
+            filteredApps.slice(0, 8).map((a) => {
+              const fnCode = (familyById[a.family_id] && familyById[a.family_id].family_number) || '-';
+              return '<tr><td>' + a.application_no + '</td><td><strong>' + a.student_full_name + '</strong></td><td>' + fnCode + '</td><td>' + a.applying_class + ' - ' + a.applying_section + '</td><td>' + a.status + '</td></tr>';
+            }).join('') +
+            '</tbody></table>' +
+          '</div>' +
+        '</div>';
+    }
+
+    if (appState.admSubTab === 'sessions') {
+      const sessionTableRows = sessions.map((s) =>
+        '<tr><td><strong>' + s.session_code + '</strong></td><td>' + s.title + '</td><td>' + s.opening_date + ' to ' + s.closing_date + '</td><td>' + s.status + '</td><td>' + (s.is_current ? 'ACTIVE' : '-') + '</td></tr>'
+      ).join('') || '<tr><td colspan="5">No sessions found.</td></tr>';
+
+      bodyHtml =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">' +
+          '<form id="createSessionForm" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<h4 style="margin:0;">Create / Update Academic Session</h4>' +
+            '<input name="session_code" placeholder="Session Code (e.g. 2026-2027)" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input name="title" placeholder="Title (e.g. Academic Session 2026–27)" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<label style="font-size:12px;">Opening Date <input type="date" name="opening_date" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+            '<label style="font-size:12px;">Closing Date <input type="date" name="closing_date" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+            '<select name="status" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Open">Open</option><option value="Upcoming">Upcoming</option><option value="Closed">Closed</option><option value="Archived">Archived</option></select>' +
+            '<label style="font-size:13px;"><input type="checkbox" name="is_current" checked /> Set as Current Active Session</label>' +
+            '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:9px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Save Session</button>' +
+          '</form>' +
+          '<form id="saveSeatForm" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<h4 style="margin:0;">Class-Wise Seat Capacity</h4>' +
+            '<select name="session_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sessions.map((s) => '<option value="' + s.id + '">' + s.session_code + '</option>').join('') + '</select>' +
+            '<select name="class_name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNamesList.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
+            '<select name="section_name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sectionNamesList.map((sec) => '<option value="' + sec + '">' + sec + '</option>').join('') + '</select>' +
+            '<input type="number" name="total_seats" value="35" min="0" placeholder="Total Seats" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input type="number" name="reserved_seats" value="0" min="0" placeholder="Reserved Seats" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<button type="submit" style="background:#059669;color:#fff;border:none;padding:9px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Save Seat Capacity</button>' +
+          '</form>' +
+        '</div>' +
+        '<div style="margin-top:16px;"><h4>Academic Sessions</h4><table><thead><tr><th>Code</th><th>Title</th><th>Window</th><th>Status</th><th>Current</th></tr></thead><tbody>' + sessionTableRows + '</tbody></table></div>' +
+        '<div style="margin-top:16px;"><h4>Configured Seat Capacities (' + seats.length + ')</h4><table><thead><tr><th>Class</th><th>Section</th><th>Total Seats</th><th>Reserved</th></tr></thead><tbody>' +
+          (seats.map((sc) => '<tr><td>' + sc.class_name + '</td><td>' + sc.section_name + '</td><td>' + sc.total_seats + '</td><td>' + sc.reserved_seats + '</td></tr>').join('') || '<tr><td colspan="4">No seat records configured yet.</td></tr>') +
+        '</tbody></table></div>';
+    }
+
+    if (appState.admSubTab === 'families') {
+      const famRowsHtml = families.map((f) => {
+        const linked = students.filter((st) => st.family_id === f.id);
+        return (
+          '<tr>' +
+          '<td><strong>' + f.family_number + '</strong></td>' +
+          '<td>' + f.household_head_name + '</td>' +
+          '<td>' + f.primary_contact + ' / WA: ' + f.whatsapp_number + '</td>' +
+          '<td>' + f.household_address + '</td>' +
+          '<td>' + linked.length + ' (' + linked.map((x) => x.full_name).join(', ') + ')</td>' +
+          '</tr>'
+        );
+      }).join('') || '<tr><td colspan="5">No families found.</td></tr>';
+
+      bodyHtml =
+        '<form id="createFamilyForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px;">' +
+          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Create New Household Family Number (Auto FN-XXX)</h4></div>' +
+          '<input name="household_head_name" placeholder="Household Head Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="primary_contact" placeholder="Primary Contact *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="secondary_contact" placeholder="Secondary Contact" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="whatsapp_number" placeholder="Family WhatsApp Number *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="household_address" placeholder="Household Address *" required style="grid-column:1/-1;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="guardian_default_name" placeholder="Default Guardian Name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="guardian_default_relation" placeholder="Guardian Relation" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="remarks" placeholder="Family Remarks" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<button type="submit" style="grid-column:1/-1;background:#1d4ed8;color:#fff;border:none;padding:9px 16px;border-radius:6px;font-weight:600;cursor:pointer;max-width:220px;">+ Generate Family Number</button>' +
+        '</form>' +
+        '<h4>Family Number (FN) Master Registry</h4>' +
+        '<table><thead><tr><th>Family No</th><th>Household Head</th><th>Contacts</th><th>Address</th><th>Linked Children</th></tr></thead><tbody>' + famRowsHtml + '</tbody></table>';
+    }
+
+    if (appState.admSubTab === 'new_admission') {
+      const famSelectOpts = families
+        .map((f) => '<option value="' + f.id + '">' + f.family_number + ' — ' + f.household_head_name + ' (' + f.primary_contact + ')</option>')
+        .join('');
+
+      bodyHtml =
+        '<form id="newAdmissionForm" style="display:flex;flex-direction:column;gap:14px;">' +
+          '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+            '<h4 style="margin-top:0;color:#1d4ed8;">A. Student Personal & Family (FN) Information</h4>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
+              '<label style="font-size:12px;">Academic Session *<select name="session_id" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sessions.map((s) => '<option value="' + s.id + '">' + s.session_code + '</option>').join('') + '</select></label>' +
+              '<label style="font-size:12px;">Existing Family (FN) or Leave Blank for New<select name="family_id" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">-- Create New Family (FN-XXX) --</option>' + famSelectOpts + '</select></label>' +
+              '<input name="student_full_name" placeholder="Student Full Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="student_urdu_name" placeholder="Student Name in Urdu (اردو نام)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<select name="gender" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select>' +
+              '<label style="font-size:12px;">Date of Birth *<input type="date" name="dob" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+              '<input name="b_form_number" placeholder="B-Form Number (e.g. 31203-1234567-1)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="birth_certificate_no" placeholder="Birth Certificate Number" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="religion" value="Islam" placeholder="Religion" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="blood_group" placeholder="Blood Group (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="present_address" placeholder="Present Address (Adda 143 Murad, Hasilpur) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="permanent_address" placeholder="Permanent Address" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+            '<h4 style="margin-top:0;color:#047857;">B. Independent Parentage & Guardian Information (Per Child)</h4>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
+              '<input name="father_name" placeholder="Actual Father Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="father_cnic" placeholder="Father CNIC *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="father_mobile" placeholder="Father Mobile Number *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="father_whatsapp" placeholder="Father WhatsApp Number" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="father_occupation" placeholder="Father Occupation" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="father_email" placeholder="Father Email (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="mother_name" placeholder="Actual Mother Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="mother_cnic" placeholder="Mother CNIC (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="mother_mobile" placeholder="Mother Mobile Number" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="mother_occupation" placeholder="Mother Occupation" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="guardian_name" placeholder="Guardian Name (If Different)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="guardian_relation" placeholder="Guardian Relationship" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+            '<h4 style="margin-top:0;color:#7c3aed;">C. Academic & Emergency Information</h4>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
+              '<select name="applying_class" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNamesList.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
+              '<select name="applying_section" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sectionNamesList.map((sec) => '<option value="' + sec + '">' + sec + '</option>').join('') + '</select>' +
+              '<input name="previous_school_name" placeholder="Previous School Name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="previous_class" placeholder="Previous Class" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="previous_marks" placeholder="Previous Marks / Grade" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="emergency_contact_name" placeholder="Emergency Contact Person *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="emergency_relation" placeholder="Emergency Relationship *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="emergency_phone" placeholder="Emergency Contact Number *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" name="test_required" /> Admission Test Required</label>' +
+            '</div>' +
+          '</div>' +
+
+          '<div><button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:11px 22px;border-radius:8px;font-weight:700;cursor:pointer;">Submit Admission Application</button></div>' +
+        '</form>';
+    }
+
+    if (appState.admSubTab === 'applications') {
+      const appRowsHtml = filteredApps.map((a) => {
+        const fnCode = (familyById[a.family_id] && familyById[a.family_id].family_number) || '-';
+        return (
+          '<tr>' +
+          '<td><strong>' + a.application_no + '</strong></td>' +
+          '<td><strong>' + a.student_full_name + '</strong>' + (a.student_urdu_name ? ' (' + a.student_urdu_name + ')' : '') + '</td>' +
+          '<td>' + fnCode + '</td>' +
+          '<td>Father: ' + a.father_name + '<br><small>Mother: ' + a.mother_name + '</small></td>' +
+          '<td>' + a.applying_class + ' - ' + a.applying_section + '</td>' +
+          '<td><strong>' + a.status + '</strong></td>' +
+          '<td style="display:flex;flex-wrap:wrap;gap:4px;">' +
+            '<button type="button" class="adm-status-btn" data-appid="' + a.id + '" data-status="Approved" style="background:#059669;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Approve</button>' +
+            '<button type="button" class="adm-status-btn" data-appid="' + a.id + '" data-status="Rejected" style="background:#dc2626;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Reject</button>' +
+            '<button type="button" class="adm-status-btn" data-appid="' + a.id + '" data-status="Waiting List" style="background:#d97706;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Waitlist</button>' +
+            (a.status !== 'Admission Confirmed'
+              ? '<button type="button" class="adm-confirm-btn" data-appid="' + a.id + '" data-cls="' + a.applying_class + '" data-sec="' + a.applying_section + '" style="background:#1d4ed8;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;">Confirm & Register</button>'
+              : '<span style="color:#059669;font-size:12px;font-weight:700;">Registered</span>') +
+          '</td>' +
+          '</tr>'
+        );
+      }).join('') || '<tr><td colspan="7">No applications match filter.</td></tr>';
+
+      bodyHtml =
+        '<table><thead><tr><th>App No</th><th>Student</th><th>FN</th><th>Parentage</th><th>Class</th><th>Status</th><th>Actions</th></tr></thead><tbody>' + appRowsHtml + '</tbody></table>';
+    }
+
+    if (appState.admSubTab === 'assessment') {
+      const appOpts = applications.map((a) => '<option value="' + a.id + '">' + a.application_no + ' — ' + a.student_full_name + ' (' + a.applying_class + ')</option>').join('');
+      bodyHtml =
+        '<form id="assessmentForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px;">' +
+          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Optional Admission Test & Interview Assessment</h4></div>' +
+          '<select name="application_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + appOpts + '</select>' +
+          '<input name="subjects" value="English, Mathematics, Urdu" placeholder="Subjects" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input type="number" name="total_marks" value="100" placeholder="Total Marks" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input type="number" name="obtained_marks" value="80" placeholder="Obtained Marks" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="examiner_name" placeholder="Examiner / Teacher Name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input name="interviewer_name" value="Ms. Uzma Amin" placeholder="Interviewer" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<select name="final_assessment" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Recommended">Recommended</option><option value="Hold">Hold</option><option value="Not Recommended">Not Recommended</option></select>' +
+          '<input name="interview_remarks" placeholder="Interview & Principal Remarks" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" name="principal_approved" checked /> Principal Approved</label>' +
+          '<button type="submit" style="grid-column:1/-1;background:#1d4ed8;color:#fff;border:none;padding:9px 16px;border-radius:6px;font-weight:600;cursor:pointer;max-width:220px;">Save Assessment</button>' +
+        '</form>' +
+        '<table><thead><tr><th>App No</th><th>Test Marks</th><th>Result</th><th>Interview Assessment</th></tr></thead><tbody>' +
+          (tests.map((t) => {
+            const iv = intByAppId[t.application_id] || {};
+            return '<tr><td>' + t.application_id.slice(0, 8) + '</td><td>' + t.obtained_marks + ' / ' + t.total_marks + '</td><td><strong>' + t.result_status + '</strong></td><td>' + (iv.final_assessment || '-') + '</td></tr>';
+          }).join('') || '<tr><td colspan="4">No test records yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.admSubTab === 'fee') {
+      const appOpts = applications.map((a) => '<option value="' + a.id + '" data-fam="' + a.family_id + '" data-st="' + (a.student_id || '') + '">' + a.application_no + ' — ' + a.student_full_name + '</option>').join('');
+      const feeOpts = feeRecords.map((fr) => '<option value="' + fr.id + '">' + fr.challan_no + ' (Bal: PKR ' + Number(fr.remaining_balance || 0).toLocaleString() + ')</option>').join('');
+
+      bodyHtml =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;margin-bottom:16px;">' +
+          '<form id="feeStructureForm" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+            '<h4 style="grid-column:1/-1;margin:0;">Create / Update Admission Fee Challan</h4>' +
+            '<select id="feeAppSel" name="application_id" style="grid-column:1/-1;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + appOpts + '</select>' +
+            '<input type="number" name="admission_fee" value="2000" placeholder="Admission Fee" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input type="number" name="registration_fee" value="500" placeholder="Registration Fee" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input type="number" name="annual_charges" value="1500" placeholder="Annual Charges" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input type="number" name="security_fee" value="0" placeholder="Security Fee" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input type="number" name="monthly_tuition_fee" value="2500" placeholder="Monthly Tuition" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input type="number" name="sibling_discount" value="0" placeholder="Sibling Discount" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input type="number" name="scholarship_amount" value="0" placeholder="Scholarship" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<button type="submit" style="grid-column:1/-1;background:#1d4ed8;color:#fff;border:none;padding:9px;border-radius:6px;font-weight:600;cursor:pointer;">Generate Challan</button>' +
+          '</form>' +
+          '<form id="feePaymentForm" style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<h4 style="margin:0;">Record Fee Payment & Issue Receipt</h4>' +
+            '<select name="fee_record_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + feeOpts + '</select>' +
+            '<input type="number" name="amount" min="1" placeholder="Amount Paid (PKR) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<select name="payment_method" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Cash">Cash</option><option value="JazzCash">JazzCash</option><option value="EasyPaisa">EasyPaisa</option><option value="RAAST / Bank Transfer">RAAST / Bank Transfer</option><option value="Allied Bank QR">Allied Bank QR</option></select>' +
+            '<input type="date" name="payment_date" value="' + new Date().toISOString().slice(0, 10) + '" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<button type="submit" style="background:#059669;color:#fff;border:none;padding:9px;border-radius:6px;font-weight:600;cursor:pointer;">Save Payment & Receipt</button>' +
+          '</form>' +
+        '</div>' +
+        '<table><thead><tr><th>Challan</th><th>Net Payable</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' +
+          (feeRecords.map((fr) => '<tr><td><strong>' + fr.challan_no + '</strong></td><td>PKR ' + Number(fr.net_payable || 0).toLocaleString() + '</td><td>PKR ' + Number(fr.amount_paid || 0).toLocaleString() + '</td><td><strong>PKR ' + Number(fr.remaining_balance || 0).toLocaleString() + '</strong></td><td>' + fr.fee_status + '</td></tr>').join('') || '<tr><td colspan="5">No admission fee records yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.admSubTab === 'documents') {
+      const appOpts = applications.map((a) => '<option value="' + a.id + '">' + a.application_no + ' — ' + a.student_full_name + '</option>').join('');
+      const docTypes = ['Student Photograph', 'B-Form Copy', 'Father CNIC Copy', 'Mother CNIC Copy', 'Birth Certificate', 'Previous Result Card', 'School Leaving Certificate'];
+
+      bodyHtml =
+        '<form id="docVerifyForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px;">' +
+          '<div style="grid-column:1/-1;"><h4 style="margin:0;">Document Verification & Checklist</h4></div>' +
+          '<select name="application_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + appOpts + '</select>' +
+          '<select name="document_type" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + docTypes.map((d) => '<option value="' + d + '">' + d + '</option>').join('') + '</select>' +
+          '<input name="file_name" placeholder="File Name / Reference" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<select name="verification_status" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Verified">Verified</option><option value="Pending">Pending</option><option value="Missing">Missing</option><option value="Rejected">Rejected</option></select>' +
+          '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:9px;border-radius:6px;font-weight:600;cursor:pointer;">Update Document</button>' +
+        '</form>' +
+        '<table><thead><tr><th>Document Type</th><th>File</th><th>Status</th><th>Verified By</th></tr></thead><tbody>' +
+          (documents.slice(0, 25).map((dc) => '<tr><td><strong>' + dc.document_type + '</strong></td><td>' + (dc.file_name || '-') + '</td><td>' + dc.verification_status + '</td><td>' + (dc.verified_by || '-') + '</td></tr>').join('') || '<tr><td colspan="4">No document entries yet.</td></tr>') +
+        '</tbody></table>';
+    }
+
+    if (appState.admSubTab === 'family_profile') {
+      const targetFn = String(appState.admFnSearch || 'FN-001').trim().toUpperCase();
+      const famObj = families.find((f) => String(f.family_number || '').toUpperCase() === targetFn) || families[0] || null;
+      const linkedStudents = famObj ? students.filter((st) => st.family_id === famObj.id) : [];
+
+      const childRows = linkedStudents.map((st) => {
+        const p = parentageByStudentId[st.id] || {};
+        const appMatch = applications.find((a) => a.student_id === st.id);
+        const fRec = appMatch ? feeByAppId[appMatch.id] : null;
+        return (
+          '<tr>' +
+          '<td><strong>' + st.student_code + '</strong><br><small>' + st.admission_no + '</small></td>' +
+          '<td><strong>' + st.full_name + '</strong> ' + (st.student_urdu_name || st.urdu_name || '') + '</td>' +
+          '<td><strong>' + (p.father_name || '-') + '</strong><br><small>CNIC: ' + (p.father_cnic || '-') + '</small></td>' +
+          '<td>' + (p.mother_name || '-') + '</td>' +
+          '<td>' + st.class_name + ' - ' + st.section_name + '</td>' +
+          '<td>' + st.status + '</td>' +
+          '<td>PKR ' + (fRec ? Number(fRec.remaining_balance || 0).toLocaleString() : '0') + '</td>' +
+          '</tr>'
+        );
+      }).join('') || '<tr><td colspan="7">No students linked to this Family Number.</td></tr>';
+
+      bodyHtml =
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;">' +
+          '<input id="fnProfileInput" value="' + targetFn + '" placeholder="Enter FN-001" style="padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;" />' +
+          '<button type="button" id="fnProfileSearchBtn" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Search Family Number</button>' +
+        '</div>' +
+        (famObj
+          ? '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin-bottom:14px;">' +
+              '<div style="font-size:16px;font-weight:800;color:#0f172a;">Family Number: ' + famObj.family_number + ' — ' + famObj.household_head_name + '</div>' +
+              '<div style="font-size:13px;color:#334155;margin-top:4px;">Address: ' + famObj.household_address + ' | Primary: ' + famObj.primary_contact + ' | WhatsApp: ' + famObj.whatsapp_number + '</div>' +
+            '</div>'
+          : '') +
+        '<table><thead><tr><th>Student ID / Adm</th><th>Student Name</th><th>Actual Father</th><th>Actual Mother</th><th>Class & Section</th><th>Status</th><th>Fee Balance</th></tr></thead><tbody>' + childRows + '</tbody></table>';
+    }
+
+    if (appState.admSubTab === 'reports') {
+      const reportRows = students.map((st) => {
+        const fam = familyById[st.family_id] || {};
+        const p = parentageByStudentId[st.id] || {};
+        return (
+          '<tr>' +
+          '<td>' + st.student_code + '</td>' +
+          '<td>' + st.admission_no + '</td>' +
+          '<td>' + (fam.family_number || '-') + '</td>' +
+          '<td><strong>' + st.full_name + '</strong></td>' +
+          '<td>' + (p.father_name || '-') + '</td>' +
+          '<td>' + (p.mother_name || '-') + '</td>' +
+          '<td>' + st.class_name + ' - ' + st.section_name + '</td>' +
+          '<td>' + st.status + '</td>' +
+          '</tr>'
+        );
+      }).join('') || '<tr><td colspan="8">No student records available.</td></tr>';
+
+      bodyHtml =
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
+          '<button type="button" id="admPrintBtn" style="background:#0f172a;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Print / Save PDF Report</button>' +
+          '<button type="button" id="admCsvBtn" style="background:#059669;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Export Excel (CSV)</button>' +
+        '</div>' +
+        '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:14px;background:#fff;">' +
+          '<strong>The Learning Zone School</strong> — Adda 143 Murad, Hasilpur | Session: ' + activeSession.session_code +
+        '</div>' +
+        '<table><thead><tr><th>Student ID</th><th>Adm No</th><th>FN</th><th>Student Name</th><th>Father Name</th><th>Mother Name</th><th>Class</th><th>Status</th></tr></thead><tbody>' + reportRows + '</tbody></table>';
+    }
+
+    container.innerHTML =
+      '<div class="card">' +
+        '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
+          '<div><h2 style="margin:0;">2. Admission Management Module</h2><small style="color:#475569;">The Learning Zone School — Adda 143 Murad, Hasilpur</small></div>' +
+          '<div style="display:flex;align-items:center;gap:8px;"><label style="font-size:12px;font-weight:700;">Role: <select id="admRoleSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' +
+            Array.from(ADMISSION_ROLES).map((r) => '<option value="' + r + '"' + (appState.admRole === r ? ' selected' : '') + '>' + r + '</option>').join('') +
+          '</select></label></div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;margin-bottom:14px;">' +
+          subTabs.map((t) => {
+            const active = appState.admSubTab === t.id;
+            return '<button type="button" class="adm-subtab-btn" data-subtab="' + t.id + '" style="padding:7px 11px;border-radius:7px;border:1px solid ' + (active ? '#1d4ed8' : '#cbd5e1') + ';background:' + (active ? '#1d4ed8' : '#f8fafc') + ';color:' + (active ? '#fff' : '#0f172a') + ';font-weight:600;font-size:12px;cursor:pointer;">' + t.label + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;background:#f8fafc;padding:10px;border-radius:8px;">' +
+          '<input id="admGlobalSearch" value="' + String(appState.admSearch || '').replace(/"/g, '&quot;') + '" placeholder="Search Name, Father, Mother, CNIC, B-Form, FN, Mobile..." style="flex:1;min-width:220px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<select id="admSessionSel" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Sessions</option>' + sessionOpts + '</select>' +
+          '<select id="admClassSel" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Classes</option>' + classFilterOpts + '</select>' +
+          '<select id="admStatusSel" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Statuses</option>' + statusFilterOpts + '</select>' +
+        '</div>' +
+        '<div id="admActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#1d4ed8;"></div>' +
+        bodyHtml +
+      '</div>';
+
+    const rerenderAdmission = () => window.renderSchoolModule('admission', container, appState);
+    const msgEl = document.getElementById('admActionMsg');
+
+    document.getElementById('admRoleSel')?.addEventListener('change', (e) => {
+      appState.admRole = e.target.value;
+      rerenderAdmission();
+    });
+
+    container.querySelectorAll('.adm-subtab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appState.admSubTab = btn.getAttribute('data-subtab');
+        rerenderAdmission();
+      });
+    });
+
+    document.getElementById('admGlobalSearch')?.addEventListener('change', (e) => {
+      appState.admSearch = e.target.value;
+      rerenderAdmission();
+    });
+    document.getElementById('admSessionSel')?.addEventListener('change', (e) => {
+      appState.admSessionFilter = e.target.value;
+      rerenderAdmission();
+    });
+    document.getElementById('admClassSel')?.addEventListener('change', (e) => {
+      appState.admClassFilter = e.target.value;
+      rerenderAdmission();
+    });
+    document.getElementById('admStatusSel')?.addEventListener('change', (e) => {
+      appState.admStatusFilter = e.target.value;
+      rerenderAdmission();
+    });
+
+    const postAdmission = async (endpoint, payload) => {
+      if (msgEl) { msgEl.style.color = '#334155'; msgEl.textContent = 'Processing...'; }
+      const r = await fetch('/api/admission/' + endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-role': appState.admRole,
+          'x-user-name': appState.admRole
+        },
+        body: JSON.stringify(payload)
+      });
+      const j = await r.json();
+      if (!r.ok || !j.ok) {
+        if (msgEl) { msgEl.style.color = '#dc2626'; msgEl.textContent = 'Error: ' + (j.error || 'Request failed'); }
+        return null;
+      }
+      if (msgEl) { msgEl.style.color = '#059669'; msgEl.textContent = 'Saved successfully!'; }
+      await rerenderAdmission();
+      return j;
+    };
+
+    document.getElementById('createSessionForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await postAdmission('create_session', {
+        session_code: fd.get('session_code'),
+        title: fd.get('title'),
+        opening_date: fd.get('opening_date'),
+        closing_date: fd.get('closing_date'),
+        status: fd.get('status'),
+        is_current: Boolean(fd.get('is_current'))
+      });
+    });
+
+    document.getElementById('saveSeatForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await postAdmission('save_seat_capacity', Object.fromEntries(fd.entries()));
+    });
+
+    document.getElementById('createFamilyForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await postAdmission('save_family', Object.fromEntries(fd.entries()));
+    });
+
+    document.getElementById('newAdmissionForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const dataObj = Object.fromEntries(fd.entries());
+      dataObj.test_required = Boolean(fd.get('test_required'));
+      await postAdmission('submit_application', dataObj);
+    });
+
+    container.querySelectorAll('.adm-status-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await postAdmission('update_status', {
+          application_id: btn.getAttribute('data-appid'),
+          status: btn.getAttribute('data-status')
+        });
+      });
+    });
+
+    container.querySelectorAll('.adm-confirm-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await postAdmission('confirm_admission', {
+          application_id: btn.getAttribute('data-appid'),
+          class_name: btn.getAttribute('data-cls'),
+          section_name: btn.getAttribute('data-sec')
+        });
+      });
+    });
+
+    document.getElementById('assessmentForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const obj = Object.fromEntries(fd.entries());
+      obj.principal_approved = Boolean(fd.get('principal_approved'));
+      await postAdmission('save_assessment', obj);
+    });
+
+    document.getElementById('feeStructureForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const sel = document.getElementById('feeAppSel');
+      const opt = sel && sel.options[sel.selectedIndex];
+      const obj = Object.fromEntries(fd.entries());
+      obj.family_id = opt ? opt.getAttribute('data-fam') : '';
+      obj.student_id = opt ? opt.getAttribute('data-st') : '';
+      await postAdmission('save_fee_record', obj);
+    });
+
+    document.getElementById('feePaymentForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await postAdmission('record_fee_payment', Object.fromEntries(fd.entries()));
+    });
+
+    document.getElementById('docVerifyForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await postAdmission('update_document', Object.fromEntries(fd.entries()));
+    });
+
+    document.getElementById('fnProfileSearchBtn')?.addEventListener('click', () => {
+      appState.admFnSearch = document.getElementById('fnProfileInput')?.value || 'FN-001';
+      rerenderAdmission();
+    });
+
+    document.getElementById('admPrintBtn')?.addEventListener('click', () => window.print());
+
+    document.getElementById('admCsvBtn')?.addEventListener('click', () => {
+      const header = ['Student ID,Admission No,Family No,Student Name,Father Name,Mother Name,Class,Section,Status'];
+      const lines = students.map((st) => {
+        const fam = familyById[st.family_id] || {};
+        const p = parentageByStudentId[st.id] || {};
+        return [
+          st.student_code,
+          st.admission_no,
+          fam.family_number || '',
+          st.full_name,
+          p.father_name || '',
+          p.mother_name || '',
+          st.class_name,
+          st.section_name,
+          st.status
+        ].map((v) => '"' + String(v || '').replace(/"/g, '""') + '"').join(',');
+      });
+      const blob = new Blob([header.concat(lines).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'admission-students-report.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    return;
+  }
   if (key === 'setting') {
     const resSet = await fetch('/api/settings');
     const jsonSet = await resSet.json();
@@ -1015,5 +1663,857 @@ app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(MODULE_RENDERER_JS);
 });
+// ============================================================================
+// ADMISSION MANAGEMENT MODULE BACKEND API (/api/admission/:action)
+// ============================================================================
+const ADMISSION_ROLES = new Set([
+  'Admin',
+  'Principal',
+  'Admission Officer',
+  'Accountant',
+  'Teacher'
+]);
 
+const ROLE_PERMISSIONS = {
+  Admin: ['view', 'create_family', 'create_app', 'update_status', 'assess', 'fee', 'docs', 'confirm', 'session'],
+  Principal: ['view', 'update_status', 'assess', 'confirm', 'session'],
+  'Admission Officer': ['view', 'create_family', 'create_app', 'update_status', 'docs'],
+  Accountant: ['view', 'fee'],
+  Teacher: ['view', 'assess']
+};
+
+function hasAdmissionPerm(role, perm) {
+  const r = ADMISSION_ROLES.has(role) ? role : 'Admin';
+  const list = ROLE_PERMISSIONS[r] || [];
+  return list.includes(perm);
+}
+
+async function writeAdmissionAudit({ actorName, actorRole, actionType, entityName, entityId, details }) {
+  if (!supabase) return;
+  try {
+    await supabase.from('activity_logs').insert({
+      actor_name: actorName || r || 'Admin',
+      actor_role: actorRole || 'Admin',
+      action_type: actionType,
+      entity_name: entityName,
+      entity_id: String(entityId || ''),
+      details: String(details || '')
+    });
+  } catch (_) {}
+}
+
+app.all('/api/admission/:action', async (req, res) => {
+  const action = String(req.params.action || '').trim();
+  const actorRole = String(req.headers['x-user-role'] || req.body?.actor_role || req.query?.role || 'Admin').trim();
+  const actorName = String(req.headers['x-user-name'] || req.body?.actor_name || actorRole).trim();
+
+  if (!supabase) {
+    return res.status(500).json({ ok: false, error: 'Supabase is not configured in environment.' });
+  }
+
+  try {
+    if (action === 'overview' && req.method === 'GET') {
+      const [
+        sessionsRes,
+        seatsRes,
+        familiesRes,
+        studentsRes,
+        parentageRes,
+        appsRes,
+        testsRes,
+        interviewsRes,
+        docsRes,
+        feesRes,
+        paymentsRes,
+        historyRes,
+        enrollmentsRes
+      ] = await Promise.all([
+        supabase.from('academic_sessions').select('*').order('opening_date', { ascending: false }),
+        supabase.from('class_seat_capacity').select('*').order('class_name', { ascending: true }),
+        supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true }),
+        supabase.from('students').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('student_parentage').select('*'),
+        supabase.from('admission_applications').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('admission_tests').select('*'),
+        supabase.from('admission_interviews').select('*'),
+        supabase.from('admission_documents').select('*'),
+        supabase.from('admission_fee_records').select('*').order('created_at', { ascending: false }),
+        supabase.from('admission_fee_payments').select('*').order('created_at', { ascending: false }),
+        supabase.from('admission_status_history').select('*').order('changed_at', { ascending: false }).limit(50),
+        supabase.from('student_enrollments').select('*')
+      ]);
+
+      return res.json({
+        ok: true,
+        sessions: sessionsRes.data || [],
+        seats: seatsRes.data || [],
+        families: familiesRes.data || [],
+        students: studentsRes.data || [],
+        parentage: parentageRes.data || [],
+        applications: appsRes.data || [],
+        tests: testsRes.data || [],
+        interviews: interviewsRes.data || [],
+        documents: docsRes.data || [],
+        feeRecords: feesRes.data || [],
+        feePayments: paymentsRes.data || [],
+        statusHistory: historyRes.data || [],
+        enrollments: enrollmentsRes.data || []
+      });
+    }
+
+    if (action === 'create_session' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'session')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied for session management.' });
+      }
+      const { session_code, title, opening_date, closing_date, status, is_current } = req.body || {};
+      if (!session_code || !title || !opening_date || !closing_date) {
+        return res.status(400).json({ ok: false, error: 'Session code, title, opening date, and closing date are required.' });
+      }
+      if (is_current) {
+        await supabase.from('academic_sessions').update({ is_current: false }).neq('session_code', '');
+      }
+      const { data, error } = await supabase
+        .from('academic_sessions')
+        .upsert(
+          {
+            session_code: String(session_code).trim(),
+            title: String(title).trim(),
+            opening_date,
+            closing_date,
+            status: status || 'Open',
+            is_current: Boolean(is_current),
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'session_code' }
+        )
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      await writeAdmissionAudit({ actorName, actorRole, actionType: 'UPSERT_SESSION', entityName: 'academic_sessions', entityId: data.id, details: data.session_code });
+      return res.json({ ok: true, session: data });
+    }
+
+    if (action === 'save_seat_capacity' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'session')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied for seat capacity.' });
+      }
+      const { session_id, class_name, section_name, total_seats, reserved_seats } = req.body || {};
+      if (!session_id || !class_name || !section_name) {
+        return res.status(400).json({ ok: false, error: 'Session, class, and section are required.' });
+      }
+      const { data, error } = await supabase
+        .from('class_seat_capacity')
+        .upsert(
+          {
+            session_id,
+            class_name: String(class_name).trim(),
+            section_name: String(section_name).trim(),
+            total_seats: Math.max(0, Number(total_seats || 35)),
+            reserved_seats: Math.max(0, Number(reserved_seats || 0))
+          },
+          { onConflict: 'session_id,class_name,section_name' }
+        )
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, seat: data });
+    }
+
+    if (action === 'save_family' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'create_family')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to manage families.' });
+      }
+      const b = req.body || {};
+      if (!b.household_head_name || !b.primary_contact || !b.whatsapp_number || !b.household_address) {
+        return res.status(400).json({ ok: false, error: 'Household head, primary contact, WhatsApp, and address are required.' });
+      }
+      let result;
+      if (b.id) {
+        result = await supabase
+          .from('families')
+          .update({
+            household_head_name: String(b.household_head_name).trim(),
+            primary_contact: String(b.primary_contact).trim(),
+            secondary_contact: String(b.secondary_contact || '').trim() || null,
+            whatsapp_number: String(b.whatsapp_number).trim(),
+            household_address: String(b.household_address).trim(),
+            city: String(b.city || 'Hasilpur').trim(),
+            guardian_default_name: String(b.guardian_default_name || '').trim() || null,
+            guardian_default_relation: String(b.guardian_default_relation || '').trim() || null,
+            guardian_default_cnic: String(b.guardian_default_cnic || '').trim() || null,
+            remarks: String(b.remarks || '').trim() || null,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', b.id)
+          .select()
+          .single();
+      } else {
+        result = await supabase
+          .from('families')
+          .insert({
+            household_head_name: String(b.household_head_name).trim(),
+            primary_contact: String(b.primary_contact).trim(),
+            secondary_contact: String(b.secondary_contact || '').trim() || null,
+            whatsapp_number: String(b.whatsapp_number).trim(),
+            household_address: String(b.household_address).trim(),
+            city: String(b.city || 'Hasilpur').trim(),
+            guardian_default_name: String(b.guardian_default_name || '').trim() || null,
+            guardian_default_relation: String(b.guardian_default_relation || '').trim() || null,
+            guardian_default_cnic: String(b.guardian_default_cnic || '').trim() || null,
+            remarks: String(b.remarks || '').trim() || null
+          })
+          .select()
+          .single();
+      }
+      if (result.error) return res.status(400).json({ ok: false, error: result.error.message });
+      await writeAdmissionAudit({ actorName, actorRole, actionType: b.id ? 'UPDATE_FAMILY' : 'CREATE_FAMILY', entityName: 'families', entityId: result.data.id, details: result.data.family_number });
+      return res.json({ ok: true, family: result.data });
+    }
+
+    if (action === 'submit_application' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'create_app')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to submit admission applications.' });
+      }
+      const b = req.body || {};
+      if (!b.session_id || !b.student_full_name || !b.gender || !b.dob || !b.father_name || !b.father_cnic || !b.father_mobile || !b.mother_name || !b.applying_class || !b.applying_section) {
+        return res.status(400).json({ ok: false, error: 'Please complete required student, parentage, and class fields.' });
+      }
+
+      const cleanBForm = String(b.b_form_number || '').trim() || null;
+
+      // Prevent duplicate B-Form in same session or already active student
+      if (cleanBForm) {
+        const { data: dupApp } = await supabase
+          .from('admission_applications')
+          .select('id, application_no, student_full_name, status')
+          .eq('session_id', b.session_id)
+          .eq('b_form_number', cleanBForm)
+          .eq('is_deleted', false)
+          .maybeSingle();
+        if (dupApp) {
+          return res.status(409).json({
+            ok: false,
+            error: `Duplicate B-Form ${cleanBForm} found in this session under Application ${dupApp.application_no} (${dupApp.student_full_name}).`
+          });
+        }
+      }
+
+      // Resolve Family_ID (either selected family_id, existing family_number, or create new family)
+      let familyId = b.family_id || null;
+      if (!familyId && b.family_number) {
+        const { data: existingFam } = await supabase
+          .from('families')
+          .select('id')
+          .eq('family_number', String(b.family_number).trim())
+          .maybeSingle();
+        if (existingFam) familyId = existingFam.id;
+      }
+
+      if (!familyId) {
+        const { data: newFam, error: famErr } = await supabase
+          .from('families')
+          .insert({
+            household_head_name: String(b.household_head_name || b.father_name).trim(),
+            primary_contact: String(b.primary_contact || b.father_mobile).trim(),
+            secondary_contact: String(b.secondary_contact || b.mother_mobile || '').trim() || null,
+            whatsapp_number: String(b.whatsapp_number || b.father_whatsapp || b.father_mobile).trim(),
+            household_address: String(b.present_address || 'Adda 143 Murad, Hasilpur').trim(),
+            guardian_default_name: String(b.guardian_name || b.father_name).trim(),
+            guardian_default_relation: String(b.guardian_relation || 'Father').trim(),
+            guardian_default_cnic: String(b.guardian_cnic || b.father_cnic).trim(),
+            remarks: String(b.family_remarks || '').trim() || null
+          })
+          .select()
+          .single();
+        if (famErr) return res.status(400).json({ ok: false, error: 'Family error: ' + famErr.message });
+        familyId = newFam.id;
+      }
+
+      // Check if an existing student matches B-Form or Name+DOB for readmission linkage
+      let existingStudentId = null;
+      let isReadmission = false;
+      if (cleanBForm) {
+        const { data: existingSt } = await supabase
+          .from('students')
+          .select('id, student_code, status')
+          .eq('b_form_number', cleanBForm)
+          .eq('is_deleted', false)
+          .maybeSingle();
+        if (existingSt) {
+          if (existingSt.status === 'Active') {
+            return res.status(409).json({
+              ok: false,
+              error: `Student with B-Form ${cleanBForm} is already Active (${existingSt.student_code}).`
+            });
+          }
+          existingStudentId = existingSt.id;
+          isReadmission = true;
+        }
+      }
+
+      const testReq = Boolean(b.test_required);
+      const initialStatus = b.status || (testReq ? 'Admission Test Pending' : 'Application Submitted');
+
+      const { data: appRow, error: appErr } = await supabase
+        .from('admission_applications')
+        .insert({
+          session_id: b.session_id,
+          family_id: familyId,
+          student_id: existingStudentId,
+          application_date: b.application_date || new Date().toISOString().slice(0, 10),
+          student_full_name: String(b.student_full_name).trim(),
+          student_urdu_name: String(b.student_urdu_name || '').trim() || null,
+          gender: b.gender,
+          dob: b.dob,
+          b_form_number: cleanBForm,
+          birth_certificate_no: String(b.birth_certificate_no || '').trim() || null,
+          religion: String(b.religion || 'Islam').trim(),
+          blood_group: String(b.blood_group || '').trim() || null,
+          photo_url: String(b.photo_url || '').trim() || null,
+          present_address: String(b.present_address || 'Adda 143 Murad, Hasilpur').trim(),
+          permanent_address: String(b.permanent_address || b.present_address || 'Adda 143 Murad, Hasilpur').trim(),
+          father_name: String(b.father_name).trim(),
+          father_cnic: String(b.father_cnic).trim(),
+          father_mobile: String(b.father_mobile).trim(),
+          father_whatsapp: String(b.father_whatsapp || b.father_mobile).trim(),
+          father_occupation: String(b.father_occupation || '').trim() || null,
+          father_email: String(b.father_email || '').trim() || null,
+          mother_name: String(b.mother_name).trim(),
+          mother_cnic: String(b.mother_cnic || '').trim() || null,
+          mother_mobile: String(b.mother_mobile || '').trim() || null,
+          mother_occupation: String(b.mother_occupation || '').trim() || null,
+          guardian_name: String(b.guardian_name || '').trim() || null,
+          guardian_relation: String(b.guardian_relation || '').trim() || null,
+          guardian_cnic: String(b.guardian_cnic || '').trim() || null,
+          guardian_mobile: String(b.guardian_mobile || '').trim() || null,
+          emergency_contact_name: String(b.emergency_contact_name || b.father_name).trim(),
+          emergency_relation: String(b.emergency_relation || 'Father').trim(),
+          emergency_phone: String(b.emergency_phone || b.father_mobile).trim(),
+          emergency_alt_phone: String(b.emergency_alt_phone || '').trim() || null,
+          previous_school_name: String(b.previous_school_name || '').trim() || null,
+          previous_school_address: String(b.previous_school_address || '').trim() || null,
+          previous_class: String(b.previous_class || '').trim() || null,
+          previous_board: String(b.previous_board || '').trim() || null,
+          previous_marks: String(b.previous_marks || '').trim() || null,
+          previous_result: String(b.previous_result || '').trim() || null,
+          applying_class: String(b.applying_class).trim(),
+          applying_section: String(b.applying_section).trim(),
+          test_required: testReq,
+          status: initialStatus,
+          is_readmission: isReadmission
+        })
+        .select()
+        .single();
+
+      if (appErr) return res.status(400).json({ ok: false, error: appErr.message });
+
+      await supabase.from('admission_status_history').insert({
+        application_id: appRow.id,
+        old_status: null,
+        new_status: initialStatus,
+        changed_by: actorName,
+        role_name: actorRole,
+        remarks: isReadmission ? 'Readmission application submitted' : 'New admission application submitted'
+      });
+
+      // Seed default document checklist entries
+      const defaultDocs = [
+        'Student Photograph',
+        'B-Form Copy',
+        'Father CNIC Copy',
+        'Mother CNIC Copy',
+        'Birth Certificate',
+        'Previous Result Card',
+        'School Leaving Certificate'
+      ].map((docType) => ({
+        application_id: appRow.id,
+        document_type: docType,
+        is_mandatory: ['Student Photograph', 'B-Form Copy', 'Father CNIC Copy'].includes(docType),
+        verification_status: docType === 'Student Photograph' && appRow.photo_url ? 'Verified' : 'Pending'
+      }));
+      await supabase.from('admission_documents').upsert(defaultDocs, { onConflict: 'application_id,document_type' });
+
+      await writeAdmissionAudit({ actorName, actorRole, actionType: 'SUBMIT_APPLICATION', entityName: 'admission_applications', entityId: appRow.id, details: `${appRow.application_no} - ${appRow.student_full_name}` });
+      return res.json({ ok: true, application: appRow });
+    }
+
+    if (action === 'update_status' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'update_status')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to update application status.' });
+      }
+      const { application_id, status, principal_remarks, rejection_reason } = req.body || {};
+      const { data: currentApp, error: fetchErr } = await supabase
+        .from('admission_applications')
+        .select('*')
+        .eq('id', application_id)
+        .single();
+      if (fetchErr || !currentApp) return res.status(404).json({ ok: false, error: 'Application not found.' });
+
+      const patch = {
+        status,
+        principal_remarks: principal_remarks !== undefined ? principal_remarks : currentApp.principal_remarks,
+        rejection_reason: status === 'Rejected' ? (rejection_reason || 'Not meeting admission criteria') : currentApp.rejection_reason,
+        approval_date: status === 'Approved' ? new Date().toISOString() : currentApp.approval_date,
+        updated_at: new Date().toISOString()
+      };
+
+      const { data: updated, error: updErr } = await supabase
+        .from('admission_applications')
+        .update(patch)
+        .eq('id', application_id)
+        .select()
+        .single();
+      if (updErr) return res.status(400).json({ ok: false, error: updErr.message });
+
+      await supabase.from('admission_status_history').insert({
+        application_id,
+        old_status: currentApp.status,
+        new_status: status,
+        changed_by: actorName,
+        role_name: actorRole,
+        remarks: principal_remarks || rejection_reason || `Status changed to ${status}`
+      });
+
+      await writeAdmissionAudit({ actorName, actorRole, actionType: 'STATUS_CHANGE', entityName: 'admission_applications', entityId: application_id, details: `${currentApp.status} -> ${status}` });
+      return res.json({ ok: true, application: updated });
+    }
+
+    if (action === 'save_assessment' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'assess')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied for test/interview assessment.' });
+      }
+      const b = req.body || {};
+      if (!b.application_id) return res.status(400).json({ ok: false, error: 'Application ID is required.' });
+
+      const totalMarks = Math.max(1, Number(b.total_marks || 100));
+      const obtainedMarks = Math.max(0, Number(b.obtained_marks || 0));
+      const pct = (obtainedMarks / totalMarks) * 100;
+      const computedResult = b.result_status || (pct >= 40 ? 'Passed' : 'Failed');
+
+      const { data: testRow, error: testErr } = await supabase
+        .from('admission_tests')
+        .upsert(
+          {
+            application_id: b.application_id,
+            subjects: String(b.subjects || 'English, Mathematics, Urdu').trim(),
+            total_marks: totalMarks,
+            obtained_marks: obtainedMarks,
+            test_date: b.test_date || new Date().toISOString().slice(0, 10),
+            examiner_name: String(b.examiner_name || actorName).trim(),
+            result_status: computedResult,
+            remarks: String(b.test_remarks || '').trim() || null
+          },
+          { onConflict: 'application_id' }
+        )
+        .select()
+        .single();
+      if (testErr) return res.status(400).json({ ok: false, error: testErr.message });
+
+      const { data: intRow, error: intErr } = await supabase
+        .from('admission_interviews')
+        .upsert(
+          {
+            application_id: b.application_id,
+            interview_date: new Date().toISOString(),
+            interviewer_name: String(b.interviewer_name || 'Ms. Uzma Amin').trim(),
+            interview_remarks: String(b.interview_remarks || '').trim() || null,
+            final_assessment: b.final_assessment || 'Recommended',
+            principal_approved: Boolean(b.principal_approved)
+          },
+          { onConflict: 'application_id' }
+        )
+        .select()
+        .single();
+      if (intErr) return res.status(400).json({ ok: false, error: intErr.message });
+
+      return res.json({ ok: true, test: testRow, interview: intRow });
+    }
+
+    if (action === 'save_fee_record' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'fee')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied for admission fee records.' });
+      }
+      const b = req.body || {};
+      if (!b.application_id || !b.family_id) {
+        return res.status(400).json({ ok: false, error: 'Application and Family IDs are required.' });
+      }
+
+      const admissionFee = Math.max(0, Number(b.admission_fee || 0));
+      const registrationFee = Math.max(0, Number(b.registration_fee || 0));
+      const annualCharges = Math.max(0, Number(b.annual_charges || 0));
+      const securityFee = Math.max(0, Number(b.security_fee || 0));
+      const otherCharges = Math.max(0, Number(b.other_charges || 0));
+      const monthlyTuition = Math.max(0, Number(b.monthly_tuition_fee || 0));
+
+      const familyDiscount = Math.max(0, Number(b.family_discount || 0));
+      const siblingDiscount = Math.max(0, Number(b.sibling_discount || 0));
+      const specialDiscount = Math.max(0, Number(b.special_discount || 0));
+      const scholarshipAmount = Math.max(0, Number(b.scholarship_amount || 0));
+
+      const grossTotal = admissionFee + registrationFee + annualCharges + securityFee + otherCharges + monthlyTuition;
+      const totalDiscounts = familyDiscount + siblingDiscount + specialDiscount + scholarshipAmount;
+      const netPayable = Math.max(0, grossTotal - totalDiscounts);
+
+      const { data: existingFee } = await supabase
+        .from('admission_fee_records')
+        .select('*')
+        .eq('application_id', b.application_id)
+        .maybeSingle();
+
+      const currentPaid = Number(existingFee?.amount_paid || 0);
+      const remaining = Math.max(0, netPayable - currentPaid);
+      const feeStatus = remaining === 0 && netPayable > 0 ? 'Paid' : currentPaid > 0 ? 'Partial' : 'Unpaid';
+
+      const { data: feeRow, error: feeErr } = await supabase
+        .from('admission_fee_records')
+        .upsert(
+          {
+            application_id: b.application_id,
+            student_id: b.student_id || existingFee?.student_id || null,
+            family_id: b.family_id,
+            admission_fee: admissionFee,
+            registration_fee: registrationFee,
+            annual_charges: annualCharges,
+            security_fee: securityFee,
+            other_charges: otherCharges,
+            monthly_tuition_fee: monthlyTuition,
+            family_discount: familyDiscount,
+            sibling_discount: siblingDiscount,
+            special_discount: specialDiscount,
+            scholarship_amount: scholarshipAmount,
+            net_payable: netPayable,
+            amount_paid: currentPaid,
+            remaining_balance: remaining,
+            fee_status: feeStatus,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'application_id' }
+        )
+        .select()
+        .single();
+      if (feeErr) return res.status(400).json({ ok: false, error: feeErr.message });
+      return res.json({ ok: true, feeRecord: feeRow });
+    }
+
+    if (action === 'record_fee_payment' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'fee')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to record fee payments.' });
+      }
+      const b = req.body || {};
+      const payAmt = Number(b.amount || 0);
+      if (!b.fee_record_id || payAmt <= 0) {
+        return res.status(400).json({ ok: false, error: 'Fee record and positive payment amount are required.' });
+      }
+
+      const { data: feeRec, error: getErr } = await supabase
+        .from('admission_fee_records')
+        .select('*')
+        .eq('id', b.fee_record_id)
+        .single();
+      if (getErr || !feeRec) return res.status(404).json({ ok: false, error: 'Admission fee record not found.' });
+
+      const { data: paymentRow, error: payErr } = await supabase
+        .from('admission_fee_payments')
+        .insert({
+          fee_record_id: feeRec.id,
+          student_id: feeRec.student_id || null,
+          amount: payAmt,
+          payment_method: b.payment_method || 'Cash',
+          payment_date: b.payment_date || new Date().toISOString().slice(0, 10),
+          received_by: actorName,
+          remarks: String(b.remarks || '').trim() || null
+        })
+        .select()
+        .single();
+      if (payErr) return res.status(400).json({ ok: false, error: payErr.message });
+
+      const newPaid = Number(feeRec.amount_paid || 0) + payAmt;
+      const newRemaining = Math.max(0, Number(feeRec.net_payable || 0) - newPaid);
+      const newStatus = newRemaining === 0 ? 'Paid' : 'Partial';
+
+      const { data: updatedFee, error: updErr } = await supabase
+        .from('admission_fee_records')
+        .update({
+          amount_paid: newPaid,
+          remaining_balance: newRemaining,
+          fee_status: newStatus,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', feeRec.id)
+        .select()
+        .single();
+      if (updErr) return res.status(400).json({ ok: false, error: updErr.message });
+
+      // Sync with general fee_ledger table if present
+      try {
+        await supabase.from('fee_ledger').insert({
+          student_id: feeRec.student_id || null,
+          family_id: feeRec.family_id,
+          receipt_no: paymentRow.receipt_no,
+          total_amount: Number(feeRec.net_payable || 0),
+          paid_amount: payAmt,
+          payment_method: paymentRow.payment_method,
+          payment_date: paymentRow.payment_date,
+          status: newStatus
+        });
+      } catch (_) {}
+
+      return res.json({ ok: true, payment: paymentRow, feeRecord: updatedFee });
+    }
+
+    if (action === 'update_document' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'docs')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to update documents.' });
+      }
+      const b = req.body || {};
+      if (!b.application_id || !b.document_type) {
+        return res.status(400).json({ ok: false, error: 'Application ID and document type are required.' });
+      }
+      const { data: docRow, error: docErr } = await supabase
+        .from('admission_documents')
+        .upsert(
+          {
+            application_id: b.application_id,
+            document_type: b.document_type,
+            file_name: String(b.file_name || '').trim() || null,
+            file_url: String(b.file_url || '').trim() || null,
+            is_mandatory: b.is_mandatory !== undefined ? Boolean(b.is_mandatory) : true,
+            verification_status: b.verification_status || 'Verified',
+            verified_by: actorName,
+            verified_at: new Date().toISOString()
+          },
+          { onConflict: 'application_id,document_type' }
+        )
+        .select()
+        .single();
+      if (docErr) return res.status(400).json({ ok: false, error: docErr.message });
+      return res.json({ ok: true, document: docRow });
+    }
+
+    if (action === 'confirm_admission' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'confirm')) {
+        return res.status(403).json({ ok: false, error: 'Only Admin or Principal can confirm final admission.' });
+      }
+      const { application_id, class_name, section_name, roll_no } = req.body || {};
+      const { data: appRow, error: appErr } = await supabase
+        .from('admission_applications')
+        .select('*')
+        .eq('id', application_id)
+        .single();
+      if (appErr || !appRow) return res.status(404).json({ ok: false, error: 'Application not found.' });
+
+      const targetClass = String(class_name || appRow.applying_class).trim();
+      const targetSection = String(section_name || appRow.applying_section).trim();
+
+      let studentRecord = null;
+      if (appRow.student_id) {
+        const { data: updSt, error: stUpdErr } = await supabase
+          .from('students')
+          .update({
+            family_id: appRow.family_id,
+            academic_session_id: appRow.session_id,
+            full_name: appRow.student_full_name,
+            urdu_name: appRow.student_urdu_name,
+            gender: appRow.gender,
+            dob: appRow.dob,
+            b_form_number: appRow.b_form_number,
+            birth_certificate_no: appRow.birth_certificate_no,
+            religion: appRow.religion,
+            blood_group: appRow.blood_group,
+            photo_url: appRow.photo_url,
+            present_address: appRow.present_address,
+            permanent_address: appRow.permanent_address,
+            class_name: targetClass,
+            section_name: targetSection,
+            roll_no: roll_no || null,
+            status: 'Active',
+            is_deleted: false,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', appRow.student_id)
+          .select()
+          .single();
+        if (stUpdErr) return res.status(400).json({ ok: false, error: stUpdErr.message });
+        studentRecord = updSt;
+      } else {
+        const { data: insSt, error: stInsErr } = await supabase
+          .from('students')
+          .insert({
+            family_id: appRow.family_id,
+            academic_session_id: appRow.session_id,
+            full_name: appRow.student_full_name,
+            urdu_name: appRow.student_urdu_name,
+            gender: appRow.gender,
+            dob: appRow.dob,
+            b_form_number: appRow.b_form_number,
+            birth_certificate_no: appRow.birth_certificate_no,
+            religion: appRow.religion,
+            blood_group: appRow.blood_group,
+            photo_url: appRow.photo_url,
+            present_address: appRow.present_address,
+            permanent_address: appRow.permanent_address,
+            class_name: targetClass,
+            section_name: targetSection,
+            roll_no: roll_no || null,
+            status: 'Active',
+            emergency_contact_name: appRow.emergency_contact_name,
+            emergency_relation: appRow.emergency_relation,
+            emergency_phone: appRow.emergency_phone,
+            emergency_alt_phone: appRow.emergency_alt_phone
+          })
+          .select()
+          .single();
+        if (stInsErr) return res.status(400).json({ ok: false, error: stInsErr.message });
+        studentRecord = insSt;
+      }
+
+      // Independent Biological Parentage per student
+      await supabase.from('student_parentage').upsert(
+        {
+          student_id: studentRecord.id,
+          father_name: appRow.father_name,
+          father_cnic: appRow.father_cnic,
+          father_mobile: appRow.father_mobile,
+          father_whatsapp: appRow.father_whatsapp || appRow.father_mobile,
+          father_occupation: appRow.father_occupation,
+          father_email: appRow.father_email,
+          mother_name: appRow.mother_name,
+          mother_cnic: appRow.mother_cnic,
+          mother_mobile: appRow.mother_mobile,
+          mother_occupation: appRow.mother_occupation,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: 'student_id' }
+      );
+
+      if (appRow.guardian_name) {
+        await supabase.from('guardians').upsert(
+          {
+            student_id: studentRecord.id,
+            guardian_name: appRow.guardian_name,
+            relationship: appRow.guardian_relation || 'Guardian',
+            guardian_cnic: appRow.guardian_cnic,
+            guardian_mobile: appRow.guardian_mobile || appRow.father_mobile
+          },
+          { onConflict: 'student_id' }
+        );
+      }
+
+      // Enrollment record for session tracking
+      await supabase.from('student_enrollments').upsert(
+        {
+          student_id: studentRecord.id,
+          session_id: appRow.session_id,
+          class_name: targetClass,
+          section_name: targetSection,
+          enrollment_type: appRow.is_readmission ? 'Readmission' : 'New Admission',
+          status: 'Active'
+        },
+        { onConflict: 'student_id,session_id' }
+      );
+
+      // Link fee record & documents to confirmed student_id
+      await supabase
+        .from('admission_fee_records')
+        .update({ student_id: studentRecord.id })
+        .eq('application_id', appRow.id);
+
+      await supabase
+        .from('admission_documents')
+        .update({ student_id: studentRecord.id })
+        .eq('application_id', appRow.id);
+
+      // Ensure an individual admission fee account exists if none created yet
+      const { data: existingFee } = await supabase
+        .from('admission_fee_records')
+        .select('id')
+        .eq('application_id', appRow.id)
+        .maybeSingle();
+      if (!existingFee) {
+        await supabase.from('admission_fee_records').insert({
+          application_id: appRow.id,
+          student_id: studentRecord.id,
+          family_id: appRow.family_id,
+          admission_fee: 2000,
+          registration_fee: 500,
+          annual_charges: 1500,
+          monthly_tuition_fee: 2500,
+          net_payable: 6500,
+          amount_paid: 0,
+          remaining_balance: 6500,
+          fee_status: 'Unpaid'
+        });
+      }
+
+      const { data: confirmedApp } = await supabase
+        .from('admission_applications')
+        .update({
+          student_id: studentRecord.id,
+          applying_class: targetClass,
+          applying_section: targetSection,
+          status: 'Admission Confirmed',
+          confirmation_date: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', appRow.id)
+        .select()
+        .single();
+
+      await supabase.from('admission_status_history').insert({
+        application_id: appRow.id,
+        old_status: appRow.status,
+        new_status: 'Admission Confirmed',
+        changed_by: actorName,
+        role_name: actorRole,
+        remarks: `Confirmed student ${studentRecord.student_code} (${studentRecord.admission_no}) in ${targetClass} - ${targetSection}`
+      });
+
+      await writeAdmissionAudit({
+        actorName,
+        actorRole,
+        actionType: 'CONFIRM_ADMISSION',
+        entityName: 'students',
+        entityId: studentRecord.id,
+        details: `${studentRecord.student_code} / ${studentRecord.admission_no} -> ${appRow.student_full_name}`
+      });
+
+      return res.json({ ok: true, student: studentRecord, application: confirmedApp });
+    }
+
+    if (action === 'update_student_status' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'confirm')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to update student status or allotment.' });
+      }
+      const { student_id, class_name, section_name, status } = req.body || {};
+      if (!student_id) return res.status(400).json({ ok: false, error: 'Student ID is required.' });
+      const patch = { updated_at: new Date().toISOString() };
+      if (class_name) patch.class_name = String(class_name).trim();
+      if (section_name) patch.section_name = String(section_name).trim();
+      if (status) patch.status = status;
+
+      const { data: stRow, error: stErr } = await supabase
+        .from('students')
+        .update(patch)
+        .eq('id', student_id)
+        .select()
+        .single();
+      if (stErr) return res.status(400).json({ ok: false, error: stErr.message });
+
+      await writeAdmissionAudit({
+        actorName,
+        actorRole,
+        actionType: 'UPDATE_STUDENT',
+        entityName: 'students',
+        entityId: student_id,
+        details: `${stRow.student_code} class=${stRow.class_name} section=${stRow.section_name} status=${stRow.status}`
+      });
+      return res.json({ ok: true, student: stRow });
+    }
+
+    return res.status(404).json({ ok: false, error: `Unknown admission action: ${action}` });
+  } catch (err) {
+    console.error('Admission API Error:', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Admission server error' });
+  }
+});
 module.exports = app;
