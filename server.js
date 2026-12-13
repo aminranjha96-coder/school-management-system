@@ -2285,7 +2285,7 @@ if (key === 'fee_collection') {
           '<form id="feeStructForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
             '<h4 style="margin:0;">Set Class & Session Fee Structure</h4>' +
             '<select name="session_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Sessions</option>' + sessions.map((s) => '<option value="' + s.id + '">' + s.session_code + '</option>').join('') + '</select>' +
-            '<select name="class_name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNames.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
+           '<select name="class_name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="All Classes">All Classes</option>' + classNames.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
             '<select name="fee_head_id" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + feeHeads.map((h) => '<option value="' + h.id + '">' + h.name + ' (' + h.charge_type + ')</option>').join('') + '</select>' +
             '<input type="number" step="0.01" name="amount" required placeholder="Amount (PKR) *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
@@ -3895,22 +3895,30 @@ app.post('/api/fee/:action', async (req, res) => {
       if (!className || !feeHeadId || Number.isNaN(amount) || amount < 0) {
         return res.status(400).json({ ok: false, error: 'Class, fee head, and valid amount are required.' });
       }
-      const { data, error } = await sb
-        .from('fee_structures')
-        .insert({
-          session_id: body.session_id || null,
-          class_name: className,
-          fee_head_id: feeHeadId,
-          amount,
-          frequency: body.frequency || 'monthly',
-          effective_date: body.effective_date || new Date().toISOString().slice(0, 10)
-        })
-        .select()
-        .single();
-      if (error) return res.status(400).json({ ok: false, error: error.message });
-      return res.json({ ok: true, structure: data });
-    }
 
+      const schoolClasses = [
+        'Play Group', 'Nursery', 'KG',
+        'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5',
+        'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'
+      ];
+
+      const targetClasses = (body.all_classes || className === '__ALL_CLASSES__' || className === 'All Classes')
+        ? schoolClasses
+        : [className];
+
+      const rows = targetClasses.map((cls) => ({
+        session_id: body.session_id || null,
+        class_name: cls,
+        fee_head_id: feeHeadId,
+        amount,
+        frequency: body.frequency || 'monthly',
+        effective_date: body.effective_date || new Date().toISOString().slice(0, 10)
+      }));
+
+      const { data, error } = await sb.from('fee_structures').insert(rows).select();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, structures: data, structure: data?.[0] || null, created_count: rows.length });
+    }
     if (action === 'generate_monthly_bills') {
       const billingMonth = String(body.billing_month || '').trim();
       const dueDate = String(body.due_date || '').trim();
