@@ -603,6 +603,53 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       allLeaves.length +
       '</p>' +
       '</div>';
+      function renderStudentMonthlyAttendance(student, monthStr, records, holidaysMapOrSet = new Map()) {
+  const [yr, mo] = String(monthStr || '2026-12').split('-').map(Number);
+  const daysInMonth = new Date(yr, mo, 0).getDate();
+  const firstDayWeekday = new Date(yr, mo - 1, 1).getDay();
+  const isHolidayDate = (iso) => {
+    if (!holidaysMapOrSet) return '';
+    if (holidaysMapOrSet instanceof Map) return holidaysMapOrSet.get(iso) || '';
+    if (holidaysMapOrSet instanceof Set) return holidaysMapOrSet.has(iso) ? 'Gazetted Holiday' : '';
+    return holidaysMapOrSet[iso] || '';
+  };
+  const statusMap = {};
+  (records || []).forEach((r) => { statusMap[String(r.attendance_date).slice(0, 10)] = r.status; });
+  const palette = {
+    Present:    { bg: '#dcfce7', border: '#86efac', text: '#166534', code: 'P' },
+    Absent:     { bg: '#fee2e2', border: '#fca5a5', text: '#991b1b', code: 'A' },
+    Late:       { bg: '#fef3c7', border: '#fcd34d', text: '#92400e', code: 'LT' },
+    Leave:      { bg: '#dbeafe', border: '#93c5fd', text: '#1e40af', code: 'L' },
+    'Half Day': { bg: '#f3e8ff', border: '#d8b4fe', text: '#6b21a8', code: 'HD' },
+    Holiday:    { bg: '#ccfbf1', border: '#5eead4', text: '#115e59', code: 'H' },
+    Weekend:    { bg: '#f1f5f9', border: '#cbd5e1', text: '#475569', code: 'W' }
+  };
+  let instructionalDays = 0, presentDays = 0, absentDays = 0, lateDays = 0, leaveDays = 0, halfDays = 0;
+  let calendarCells = '';
+  for (let i = 0; i < firstDayWeekday; i++) calendarCells += '<div style="padding:10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;"></div>';
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dd = String(day).padStart(2, '0'), mm = String(mo).padStart(2, '0');
+    const isoDate = `${yr}-${mm}-${dd}`, dmyDate = `${dd}-${mm}-${yr}`;
+    const weekday = new Date(yr, mo - 1, day).getDay();
+    const isWeekend = weekday === 0 || weekday === 6;
+    const holidayTitle = isHolidayDate(isoDate);
+    let status = statusMap[isoDate] || '', labelText = status || 'Unmarked';
+    if (holidayTitle) { status = 'Holiday'; labelText = holidayTitle; }
+    else if (isWeekend) { status = 'Weekend'; labelText = weekday === 6 ? 'Saturday (Weekend)' : 'Sunday (Weekend)'; }
+    if (!isWeekend && !holidayTitle) instructionalDays++;
+    if (status === 'Present') presentDays++;
+    else if (status === 'Absent') absentDays++;
+    else if (status === 'Late') lateDays++;
+    else if (status === 'Leave') leaveDays++;
+    else if (status === 'Half Day') halfDays++;
+    const stStyle = palette[status] || { bg: '#ffffff', border: '#e2e8f0', text: '#334155', code: '-' };
+    calendarCells += `<div title="${dmyDate} — ${labelText}" style="padding:8px;border:1px solid ${stStyle.border};background:${stStyle.bg};color:${stStyle.text};border-radius:8px;min-height:60px;display:flex;flex-direction:column;justify-content:space-between;"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;"><span>${dd}</span><span style="font-size:11px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,0.8);">${stStyle.code}</span></div><div style="font-size:10.5px;font-weight:600;line-height:1.25;">${labelText}</div></div>`;
+  }
+  const effectivePresent = presentDays + lateDays + (halfDays * 0.5);
+  const attendancePct = instructionalDays > 0 ? ((effectivePresent / instructionalDays) * 100).toFixed(1) : '0.0';
+  const legendHtml = Object.entries(palette).map(([label, cfg]) => `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:${cfg.bg};border:1px solid ${cfg.border};color:${cfg.text};font-size:12px;font-weight:600;"><strong>${cfg.code}</strong> ${label}</span>`).join('');
+  return `<div id="attMonthlyPrintableArea" style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;border-bottom:1px solid #e2e8f0;padding-bottom:12px;"><div><h3 style="margin:0;color:#0f172a;">${student.full_name || 'Student'} — Monthly Attendance Profile</h3><div style="font-size:12px;color:#475569;margin-top:4px;">Family ID: <strong>${student.family_number || '-'}</strong> | Class: <strong>${student.class_name || '-'} ${student.section_name || ''}</strong> | Month: <strong>${String(mo).padStart(2, '0')}-${yr}</strong></div></div><button type="button" id="attMonthlyPrintBtn" class="no-print" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Print / Save PDF</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;"><div style="padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;"><div style="font-size:11px;color:#475569;">Instructional Days</div><div style="font-size:18px;font-weight:800;">${instructionalDays}</div></div><div style="padding:10px;border-radius:8px;background:#dcfce7;border:1px solid #86efac;color:#166534;"><div style="font-size:11px;">Present Days</div><div style="font-size:18px;font-weight:800;">${presentDays}</div></div><div style="padding:10px;border-radius:8px;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;"><div style="font-size:11px;">Absent Days</div><div style="font-size:18px;font-weight:800;">${absentDays}</div></div><div style="padding:10px;border-radius:8px;background:#fef3c7;border:1px solid #fcd34d;color:#92400e;"><div style="font-size:11px;">Late Days</div><div style="font-size:18px;font-weight:800;">${lateDays}</div></div><div style="padding:10px;border-radius:8px;background:#dbeafe;border:1px solid #93c5fd;color:#1e40af;"><div style="font-size:11px;">Leave Days</div><div style="font-size:18px;font-weight:800;">${leaveDays}</div></div><div style="padding:10px;border-radius:8px;background:#f3e8ff;border:1px solid #d8b4fe;color:#6b21a8;"><div style="font-size:11px;">Half Days</div><div style="font-size:18px;font-weight:800;">${halfDays}</div></div><div style="padding:10px;border-radius:8px;background:#0f172a;color:#fff;"><div style="font-size:11px;opacity:0.85;">Attendance %</div><div style="font-size:18px;font-weight:800;">${attendancePct}%</div></div></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">${legendHtml}</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px;font-weight:700;color:#475569;margin-bottom:6px;"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">${calendarCells}</div></div>`;
+}
 const mpBtn = document.createElement('button');
   mpBtn.type = 'button';
   mpBtn.textContent = '9. Student Monthly Attendance';
