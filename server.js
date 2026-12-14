@@ -3798,7 +3798,7 @@ app.all('/api/fee/:action', async (req, res) => {
         supabase.from('students').select('*').eq('is_deleted', false).order('full_name', { ascending: true }),
         supabase.from('student_parentage').select('*'),
 supabase.from('fee_heads').select('*').eq('is_active', true).order('sort_order', { ascending: true }),        
-        supabase.from('class_fee_structures').select('*').order('class_name', { ascending: true }),
+      supabase.from('class_fee_structures').select('*').order('created_at', { ascending: true }),
         supabase.from('student_fee_accounts').select('*'),
         supabase.from('fee_bills').select('*').order('created_at', { ascending: false }),
         supabase.from('fee_payments').select('*').order('created_at', { ascending: false }),
@@ -3850,7 +3850,92 @@ supabase.from('fee_heads').select('*').eq('is_active', true).order('sort_order',
       await writeFeeAudit({ actorName, actorRole, actionType: 'SAVE_FEE_HEAD', entityId: data.id, details: `${data.code} (${data.name})` });
       return res.json({ ok: true, fee_head: data });
     }
+if (action === 'seed_monthly_fee_structures' && req.method === 'POST') {
+  const academicYearId = req.body?.academic_year_id || 'ec8ba4ff-9547-45b8-811c-0193dac98114';
+  const monthlyHeadId = req.body?.fee_head_id || '70718a09-89f7-4370-a2cd-f3a00d357b45';
 
+  const monthlyRates = [
+    { class_id: '7fa357b9-0f1f-49e9-a227-e6ea56f2bb4a', amount: 1400 }, // Play Group
+    { class_id: '6b557c63-9700-4700-abe1-2361bd300966', amount: 1400 }, // Nursery
+    { class_id: 'cf2e7db2-6781-464c-beb6-c18ab9727df9', amount: 1400 }, // Prep
+    { class_id: '3a3fe92e-061b-47b6-a29f-cc59a9dfb6ad', amount: 1400 }, // Grade 1
+    { class_id: 'a3664e14-a998-48fe-8266-7d7b7063ef98', amount: 1500 }, // Grade 2
+    { class_id: '10c62feb-addd-4e93-9b05-b146ec73ea61', amount: 1500 }, // Grade 3
+    { class_id: 'cb7819d7-03e6-4353-acba-ac8eb3fac2f1', amount: 1500 }, // Grade 4
+    { class_id: '5db0cc2c-30ad-46b9-9861-f4dc6331dfca', amount: 1500 }, // Grade 5
+    { class_id: '94f45e7a-0153-444d-aaf5-3445f1257f82', amount: 1600 }, // Grade 6
+    { class_id: 'cca0a951-3085-4eae-a4cf-89a66ffc1ee4', amount: 1700 }, // Grade 7
+    { class_id: '38bceaaf-3687-4e7d-9efa-aad41822a899', amount: 2000 }, // Pre-9th
+    { class_id: 'a0e73e7a-3335-4903-9237-b2eea1bc28b0', amount: 2200 }, // 9th
+    { class_id: 'e592cf82-20aa-4d98-8511-4c751774fe5b', amount: 2200 }  // 10th
+  ];
+
+  for (const item of monthlyRates) {
+    const { data: existing, error: selErr } = await supabase
+      .from('class_fee_structures')
+      .select('id')
+      .eq('class_id', item.class_id)
+      .eq('academic_year_id', academicYearId)
+      .eq('fee_head_id', monthlyHeadId)
+      .limit(1);
+
+    if (selErr) return res.status(400).json({ ok: false, error: selErr.message });
+
+    if (existing && existing.length > 0) {
+      const { error: updErr } = await supabase
+        .from('class_fee_structures')
+        .update({ amount: item.amount })
+        .eq('id', existing[0].id);
+      if (updErr) return res.status(400).json({ ok: false, error: updErr.message });
+    } else {
+      const { error: insErr } = await supabase
+        .from('class_fee_structures')
+        .insert({
+          class_id: item.class_id,
+          academic_year_id: academicYearId,
+          fee_head_id: monthlyHeadId,
+          amount: item.amount
+        });
+      if (insErr) return res.status(400).json({ ok: false, error: insErr.message });
+    }
+  }
+
+  return res.json({ ok: true, message: 'Monthly fee structures saved for all classes.' });
+}
+
+if (action === 'update_class_fee_structure' && req.method === 'POST') {
+  const b = req.body || {};
+  if (!b.id) return res.status(400).json({ ok: false, error: 'ID is required.' });
+
+  const payload = {};
+  if (b.class_id !== undefined) payload.class_id = b.class_id;
+  if (b.academic_year_id !== undefined) payload.academic_year_id = b.academic_year_id;
+  if (b.fee_head_id !== undefined) payload.fee_head_id = b.fee_head_id;
+  if (b.amount !== undefined) payload.amount = Math.max(0, Number(b.amount || 0));
+
+  const { data, error } = await supabase
+    .from('class_fee_structures')
+    .update(payload)
+    .eq('id', b.id)
+    .select()
+    .single();
+
+  if (error) return res.status(400).json({ ok: false, error: error.message });
+  return res.json({ ok: true, fee_structure: data });
+}
+
+if (action === 'delete_class_fee_structure' && req.method === 'POST') {
+  const b = req.body || {};
+  if (!b.id) return res.status(400).json({ ok: false, error: 'ID is required.' });
+
+  const { error } = await supabase
+    .from('class_fee_structures')
+    .delete()
+    .eq('id', b.id);
+
+  if (error) return res.status(400).json({ ok: false, error: error.message });
+  return res.json({ ok: true, deleted_id: b.id });
+}
     if (action === 'toggle_fee_head' && req.method === 'POST') {
       const { id, is_active } = req.body || {};
       if (!id) return res.status(400).json({ ok: false, error: 'Fee head ID required.' });
