@@ -545,8 +545,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       { id: 'staff_leave', label: '5. Staff Leave Requests' },
       { id: 'daily_summary', label: '6. Daily Class/Section Summary Report' },
       { id: 'age_list', label: '7. Age-Wise Student List' },
-      { id: 'strength_report', label: '8. Student Strength Report' },
-      { id: 'monthly_profile', label: '9. Student Monthly Attendance' }
+      { id: 'strength_report', label: '8. Student Strength Report' }
     ];
 
     const selectedClassLabel = appState.attSelectedClass || '';
@@ -603,95 +602,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       allLeaves.length +
       '</p>' +
       '</div>';
-
-    function renderStudentMonthlyAttendance(student, monthStr, records, holidaysMapOrSet = new Map()) {
-      const [yr, mo] = String(monthStr || '2026-12').split('-').map(Number);
-      const daysInMonth = new Date(yr, mo, 0).getDate();
-      const firstDayWeekday = new Date(yr, mo - 1, 1).getDay();
-      const isHolidayDate = (iso) => {
-        if (!holidaysMapOrSet) return '';
-        if (holidaysMapOrSet instanceof Map) return holidaysMapOrSet.get(iso) || '';
-        if (holidaysMapOrSet instanceof Set) return holidaysMapOrSet.has(iso) ? 'Gazetted Holiday' : '';
-        return holidaysMapOrSet[iso] || '';
-      };
-      const statusMap = {};
-      (records || []).forEach((r) => { statusMap[String(r.attendance_date).slice(0, 10)] = r.status; });
-      const palette = {
-        Present:    { bg: '#dcfce7', border: '#86efac', text: '#166534', code: 'P' },
-        Absent:     { bg: '#fee2e2', border: '#fca5a5', text: '#991b1b', code: 'A' },
-        Late:       { bg: '#fef3c7', border: '#fcd34d', text: '#92400e', code: 'LT' },
-        Leave:      { bg: '#dbeafe', border: '#93c5fd', text: '#1e40af', code: 'L' },
-        'Half Day': { bg: '#f3e8ff', border: '#d8b4fe', text: '#6b21a8', code: 'HD' },
-        Holiday:    { bg: '#ccfbf1', border: '#5eead4', text: '#115e59', code: 'H' },
-        Weekend:    { bg: '#f1f5f9', border: '#cbd5e1', text: '#475569', code: 'W' }
-      };
-      let instructionalDays = 0, presentDays = 0, absentDays = 0, lateDays = 0, leaveDays = 0, halfDays = 0;
-      let calendarCells = '';
-      for (let i = 0; i < firstDayWeekday; i++) calendarCells += '<div style="padding:10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;"></div>';
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dd = String(day).padStart(2, '0'), mm = String(mo).padStart(2, '0');
-        const isoDate = `${yr}-${mm}-${dd}`, dmyDate = `${dd}-${mm}-${yr}`;
-        const weekday = new Date(yr, mo - 1, day).getDay();
-        const isWeekend = weekday === 0 || weekday === 6;
-        const holidayTitle = isHolidayDate(isoDate);
-        let status = statusMap[isoDate] || '', labelText = status || 'Unmarked';
-        if (holidayTitle) { status = 'Holiday'; labelText = holidayTitle; }
-        else if (isWeekend) { status = 'Weekend'; labelText = weekday === 6 ? 'Saturday (Weekend)' : 'Sunday (Weekend)'; }
-        if (!isWeekend && !holidayTitle) instructionalDays++;
-        if (status === 'Present') presentDays++;
-        else if (status === 'Absent') absentDays++;
-        else if (status === 'Late') lateDays++;
-        else if (status === 'Leave') leaveDays++;
-        else if (status === 'Half Day') halfDays++;
-        const stStyle = palette[status] || { bg: '#ffffff', border: '#e2e8f0', text: '#334155', code: '-' };
-        calendarCells += `<div title="${dmyDate} — ${labelText}" style="padding:8px;border:1px solid ${stStyle.border};background:${stStyle.bg};color:${stStyle.text};border-radius:8px;min-height:60px;display:flex;flex-direction:column;justify-content:space-between;"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;"><span>${dd}</span><span style="font-size:11px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,0.8);">${stStyle.code}</span></div><div style="font-size:10.5px;font-weight:600;line-height:1.25;">${labelText}</div></div>`;
-      }
-      const effectivePresent = presentDays + lateDays + (halfDays * 0.5);
-      const attendancePct = instructionalDays > 0 ? ((effectivePresent / instructionalDays) * 100).toFixed(1) : '0.0';
-      const legendHtml = Object.entries(palette).map(([label, cfg]) => `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:${cfg.bg};border:1px solid ${cfg.border};color:${cfg.text};font-size:12px;font-weight:600;"><strong>${cfg.code}</strong> ${label}</span>`).join('');
-      return `<div id="attMonthlyPrintableArea" style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;border-bottom:1px solid #e2e8f0;padding-bottom:12px;"><div><h3 style="margin:0;color:#0f172a;">${student.full_name || 'Student'} — Monthly Attendance Profile</h3><div style="font-size:12px;color:#475569;margin-top:4px;">Family ID: <strong>${student.family_number || '-'}</strong> | Class: <strong>${student.class_name || '-'} ${student.section_name || ''}</strong> | Month: <strong>${String(mo).padStart(2, '0')}-${yr}</strong></div></div><button type="button" id="attMonthlyPrintBtn" class="no-print" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Print / Save PDF</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;"><div style="padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;"><div style="font-size:11px;color:#475569;">Instructional Days</div><div style="font-size:18px;font-weight:800;">${instructionalDays}</div></div><div style="padding:10px;border-radius:8px;background:#dcfce7;border:1px solid #86efac;color:#166534;"><div style="font-size:11px;">Present Days</div><div style="font-size:18px;font-weight:800;">${presentDays}</div></div><div style="padding:10px;border-radius:8px;background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;"><div style="font-size:11px;">Absent Days</div><div style="font-size:18px;font-weight:800;">${absentDays}</div></div><div style="padding:10px;border-radius:8px;background:#fef3c7;border:1px solid #fcd34d;color:#92400e;"><div style="font-size:11px;">Late Days</div><div style="font-size:18px;font-weight:800;">${lateDays}</div></div><div style="padding:10px;border-radius:8px;background:#dbeafe;border:1px solid #93c5fd;color:#1e40af;"><div style="font-size:11px;">Leave Days</div><div style="font-size:18px;font-weight:800;">${leaveDays}</div></div><div style="padding:10px;border-radius:8px;background:#f3e8ff;border:1px solid #d8b4fe;color:#6b21a8;"><div style="font-size:11px;">Half Days</div><div style="font-size:18px;font-weight:800;">${halfDays}</div></div><div style="padding:10px;border-radius:8px;background:#0f172a;color:#fff;"><div style="font-size:11px;opacity:0.85;">Attendance %</div><div style="font-size:18px;font-weight:800;">${attendancePct}%</div></div></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">${legendHtml}</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px;font-weight:700;color:#475569;margin-bottom:6px;"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">${calendarCells}</div></div>`;
-    }
-
-    const mpBtn = document.createElement('button');
-    mpBtn.type = 'button';
-    mpBtn.textContent = '9. Student Monthly Attendance';
-    mpBtn.style.cssText = 'padding:7px 11px;border:1px solid #cbd5e1;border-radius:7px;background:#eff6ff;color:#1d4ed8;font-weight:700;cursor:pointer;';
-    mpBtn.addEventListener('click', () => {
-      const curMonth = (appState.attSelectedDate || new Date().toISOString().slice(0, 10)).slice(0, 7);
-      const stOpts = (allStudents || []).map((s, i) =>
-        `<option value="${s.id ?? i}">${s.full_name || 'Student'} (${s.class_name || ''} ${s.section_name || ''})</option>`
-      ).join('');
-      container.innerHTML = `
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-            <h2 style="margin:0;">9. Student Monthly Attendance</h2>
-            <button type="button" id="backToAttMainBtn" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:7px;background:#f8fafc;cursor:pointer;font-weight:600;">Back to Attendance</button>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-            <label>Student: <select id="mpStudentSel">${stOpts}</select></label>
-            <label>Month: <input type="month" id="mpMonthSel" value="${curMonth}" /></label>
-          </div>
-          <div id="mpCalendarHost"></div>
-        </div>
-      `;
-      const drawCalendar = () => {
-        const idx = Number(document.getElementById('mpStudentSel')?.value || 0);
-        const mVal = document.getElementById('mpMonthSel')?.value || curMonth;
-        const st = (allStudents || [])[idx] || { full_name: 'Student' };
-        const stRecs = (allAttendance || []).filter((a) => {
-          const sameSt = String(a.student_id || a.admission_no || a.person_name || '') === String(st.id || st.admission_no || st.full_name || '');
-          return sameSt && String(a.att_date || '').startsWith(mVal);
-        }).map((a) => ({ attendance_date: a.att_date, status: a.status }));
-        document.getElementById('mpCalendarHost').innerHTML = renderStudentMonthlyAttendance(st, mVal, stRecs);
-      };
-      drawCalendar();
-      document.getElementById('mpStudentSel')?.addEventListener('change', drawCalendar);
-      document.getElementById('mpMonthSel')?.addEventListener('change', drawCalendar);
-      document.getElementById('backToAttMainBtn')?.addEventListener('click', () => {
-        window.renderSchoolModule('attendance', container, appState);
-      });
-    });
-    container.querySelector('.card div')?.appendChild(mpBtn);
 
     const classSel = document.getElementById('attClassSel');
     if (classSel && selectedClassLabel) {
@@ -941,6 +851,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const interviews = ov.interviews || [];
     const documents = ov.documents || [];
     const feeRecords = ov.feeRecords || [];
+    const feePayments = ov.feePayments || [];
 
     const activeSession = sessions.find((s) => s.is_current) || sessions[0] || { id: '', session_code: '2026-2027', title: '2026–27' };
 
@@ -955,6 +866,9 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
     const feeByAppId = {};
     feeRecords.forEach((fr) => { feeByAppId[fr.application_id] = fr; });
+
+    const testByAppId = {};
+    tests.forEach((t) => { testByAppId[t.application_id] = t; });
 
     const intByAppId = {};
     interviews.forEach((iv) => { intByAppId[iv.application_id] = iv; });
@@ -1604,7 +1518,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '<div class="no-print" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
           '<div><h2 style="margin:0;">2. Admission Management Module</h2><small style="color:#475569;">The Learning Zone School — Adda 143 Murad, Hasilpur</small></div>' +
           '<div style="display:flex;align-items:center;gap:8px;"><label style="font-size:12px;font-weight:700;">Role: <select id="admRoleSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' +
-            ADMISSION_ROLES.map((r) => '<option value="' + r + '"' + (appState.admRole === r ? ' selected' : '') + '>' + r + '</option>').join('') +
+            Array.from(ADMISSION_ROLES).map((r) => '<option value="' + r + '"' + (appState.admRole === r ? ' selected' : '') + '>' + r + '</option>').join('') +
           '</select></label></div>' +
         '</div>' +
         '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;margin-bottom:14px;">' +
@@ -2041,7 +1955,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         theme_color: themeColorEl.value,
         accent_color: accentColorEl.value
       };
-      if (saveBtnEl) saveBtnEl.style.background = accentColorEl ? accentColorEl.value : '#1d4ed8';
+      if (saveBtnEl) saveBtnEl.style.background = themeColorEl ? accentColorEl.value : '#1d4ed8';
       if (typeof window.applySchoolBranding === 'function') {
         window.applySchoolBranding(tempSettings);
       }
@@ -2147,7 +2061,20 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     return;
   }
 
-  if (key === 'fee_collection') {
+  const moduleTitles = {
+    dashboard: '1. Dashboard',
+    admission: '2. Admission',
+    fee_collection: '4. Fee Collection',
+    exam: '5. Exam',
+    hrm: '6. HRM',
+    timetable: '7. Time Table',
+    accounts: '8. Accounts',
+    staff_allocation: '9. Staff Allocation',
+    whatsapp: '10. WhatsApp',
+    sms_template: '11. SMS Template',
+    setting: '12. Setting'
+  };
+if (key === 'fee_collection') {
     const FEE_ROLES = ['Admin', 'Principal', 'Accountant', 'Admission Officer', 'Teacher'];
     appState.feeRole = appState.feeRole || 'Accountant';
     appState.feeTab = appState.feeTab || 'dashboard';
@@ -2358,7 +2285,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           '<form id="feeStructForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
             '<h4 style="margin:0;">Set Class & Session Fee Structure</h4>' +
             '<select name="session_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Sessions</option>' + sessions.map((s) => '<option value="' + s.id + '">' + s.session_code + '</option>').join('') + '</select>' +
-            '<select name="class_name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="All Classes">All Classes</option>' + classNames.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
+            '<select name="class_name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNames.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
             '<select name="fee_head_id" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + feeHeads.map((h) => '<option value="' + h.id + '">' + h.name + ' (' + h.charge_type + ')</option>').join('') + '</select>' +
             '<input type="number" step="0.01" name="amount" required placeholder="Amount (PKR) *" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
@@ -2377,13 +2304,11 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           ).join('') +
         '</tbody></table>' +
         '<h4 style="margin-top:16px;">Class-Wise Fee Structures (' + feeStructures.length + ')</h4>' +
-        '<table><thead><tr><th>Class</th><th>Fee Head</th><th>Amount</th><th>Frequency</th><th>Effective Date</th><th>Action</th></tr></thead><tbody>' +
-      (feeStructures.map((fs) =>
-        '<tr><td><strong>' + fs.class_name + '</strong></td><td>' + (headById[fs.fee_head_id]?.name || fs.fee_head_id) + '</td><td><strong>' + pkr(fs.amount) + '</strong></td><td>' + fs.frequency + '</td><td>' + fs.effective_date + '</td>' +
-        '<td><button type="button" class="fee-edit-struct-btn" data-id="' + fs.id + '" data-amount="' + fs.amount + '" data-frequency="' + fs.frequency + '" data-date="' + fs.effective_date + '" style="padding:4px 8px;margin-right:4px;cursor:pointer;">Edit</button>' +
-        '<button type="button" class="fee-del-struct-btn" data-id="' + fs.id + '" style="padding:4px 8px;cursor:pointer;">Delete</button></td></tr>'
-      ).join('') || '<tr><td colspan="6">No class fee structures configured yet.</td></tr>') +
-      '</tbody></table>';
+        '<table><thead><tr><th>Class</th><th>Fee Head</th><th>Amount</th><th>Frequency</th><th>Effective Date</th></tr></thead><tbody>' +
+          (feeStructures.map((fs) =>
+            '<tr><td><strong>' + fs.class_name + '</strong></td><td>' + (headById[fs.fee_head_id]?.name || fs.fee_head_id) + '</td><td><strong>' + pkr(fs.amount) + '</strong></td><td>' + fs.frequency + '</td><td>' + fs.effective_date + '</td></tr>'
+          ).join('') || '<tr><td colspan="5">No class fee structures configured yet.</td></tr>') +
+        '</tbody></table>';
     }
 
     if (appState.feeTab === 'generate') {
@@ -2699,11 +2624,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         repRowsHtml = filteredBills.map((b) => {
           const st = studentById[b.student_id] || {};
           const fn = familyById[b.family_id || st.family_id]?.family_number || '-';
-          const rawDt = b.paid_at || b.payment_date || b.created_at || b.due_date || b.billing_month || '';
-          const dtStr = /^\d{4}-\d{2}-\d{2}/.test(String(rawDt))
-            ? String(rawDt).slice(0, 10).split('-').reverse().join('-')
-            : String(rawDt);
-          return '<tr><td>' + b.bill_no + ' (' + dtStr + ')</td><td><strong>' + (st.full_name || '-') + '</strong> [' + fn + '] — ' + b.class_name + ' ' + b.section_name + '</td>' +
+          return '<tr><td>' + b.bill_no + ' (' + b.billing_month + ')</td><td><strong>' + (st.full_name || '-') + '</strong> [' + fn + '] — ' + b.class_name + ' ' + b.section_name + '</td>' +
             '<td>Paid: ' + pkr(b.paid_amount) + ' / Net: ' + pkr(b.net_payable) + '</td><td>Bal: <strong>' + pkr(b.balance_amount) + '</strong> (' + b.status + ')</td></tr>';
         }).join('') || '<tr><td colspan="4">No records match current filter.</td></tr>';
       }
@@ -2809,31 +2730,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       await postFee('save_fee_structure', Object.fromEntries(new FormData(e.target).entries()));
     });
 
-    if (!container.dataset.feeStructBound) {
-      container.dataset.feeStructBound = '1';
-      container.addEventListener('click', async (e) => {
-        const editBtn = e.target.closest('.fee-edit-struct-btn');
-        if (editBtn) {
-          const id = editBtn.dataset.id;
-          const newAmount = prompt('Enter new Amount (PKR):', editBtn.dataset.amount);
-          if (newAmount === null || Number.isNaN(Number(newAmount)) || Number(newAmount) < 0) return;
-          await postFee('update_fee_structure', {
-            id,
-            amount: Number(newAmount),
-            frequency: editBtn.dataset.frequency,
-            effective_date: editBtn.dataset.date
-          });
-          return;
-        }
-
-        const delBtn = e.target.closest('.fee-del-struct-btn');
-        if (delBtn) {
-          if (!confirm('Delete this class fee structure?')) return;
-          await postFee('delete_fee_structure', { id: delBtn.dataset.id });
-        }
-      });
-    }
-
     document.getElementById('genBillsForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -2929,55 +2825,35 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     });
 
     container.querySelectorAll('.fee-rep-btn').forEach((b) => b.addEventListener('click', () => { appState.feeReportKey = b.getAttribute('data-repkey'); rerenderFee(); }));
-    document.getElementById('feeRepPrintBtn')?.addEventListener('click', () => {
-      const area = document.getElementById('feePrintableArea');
-      if (!area) return window.print();
-      const win = window.open('', '_blank', 'width=950,height=700');
-      if (!win) return window.print();
-      win.document.write('<!DOCTYPE html><html><head><title>Fee Report</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a}h4{margin:0 0 12px 0;font-size:18px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left}th{background:#f1f5f9}</style></head><body>' + area.innerHTML + '</body></html>');
-      win.document.close();
-      win.focus();
-      setTimeout(() => { win.print(); win.close(); }, 200);
-    });
+    document.getElementById('feeRepPrintBtn')?.addEventListener('click', () => window.print());
     document.getElementById('feeRepCsvBtn')?.addEventListener('click', () => {
-      const rows = Array.from(document.querySelectorAll('#feePrintableArea table tr')).map((tr) =>
-        Array.from(tr.querySelectorAll('th,td')).map((td) => '"' + String(td.innerText || '').replace(/"/g, '""') + '"').join(',')
-      );
-      const blob = new Blob([rows.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
+      const lines = ['Bill No,Month,Student,Class,Gross,Discount,Prev Due,Net,Paid,Balance,Status'];
+      filteredBills.forEach((b) => {
+        const st = studentById[b.student_id] || {};
+        lines.push([b.bill_no, b.billing_month, st.full_name || '', (b.class_name || '') + ' ' + (b.section_name || ''), b.gross_amount, b.discount_amount, b.previous_arrears, b.net_payable, b.paid_amount, b.balance_amount, b.status].map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','));
+      });
+      const blob = new Blob([lines.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'fee-report-' + appState.feeReportKey + '.csv';
+      a.download = 'fee-report.csv';
       a.click();
       URL.revokeObjectURL(url);
     });
 
     document.getElementById('refundForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      await postFee('reverse_or_refund', Object.fromEntries(new FormData(e.target).entries()));
+      await postFee('cancel_or_refund', Object.fromEntries(new FormData(e.target).entries()));
     });
 
     return;
   }
-
-  const moduleTitles = {
-    dashboard: '1. Dashboard',
-    admission: '2. Admission',
-    fee_collection: '4. Fee Collection',
-    exam: '5. Exam',
-    hrm: '6. HRM',
-    timetable: '7. Time Table',
-    accounts: '8. Accounts',
-    staff_allocation: '9. Staff Allocation',
-    whatsapp: '10. WhatsApp',
-    sms_template: '11. SMS Template',
-    setting: '12. Setting'
-  };
-
+  const title = moduleTitles[key] || key.toUpperCase();
   container.innerHTML =
-    '<div class="card"><h2>' +
-    (moduleTitles[key] || key) +
-    '</h2><p>Module workspace ready.</p></div>';
+    '<div class="card">' +
+    '<h3>' + title + '</h3>' +
+    '<p>Module ready — hum iske forms aur Supabase save/CRUD actions step by step add karenge.</p>' +
+    '</div>';
 };
 `;
 
@@ -2986,11 +2862,1392 @@ app.get('/module-renderer.js', (req, res) => {
   res.send(MODULE_RENDERER_JS);
 });
 
-const PORT = process.env.PORT || 3000;
-if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Server listening on port ${PORT}`);
-  });
+// ============================================================================
+// ADMISSION MANAGEMENT MODULE BACKEND API (/api/admission/:action)
+// ============================================================================
+const ADMISSION_ROLES = new Set([
+  'Admin',
+  'Principal',
+  'Admission Officer',
+  'Accountant',
+  'Teacher'
+]);
+
+const ROLE_PERMISSIONS = {
+  Admin: ['view', 'create_family', 'create_app', 'update_status', 'assess', 'fee', 'docs', 'confirm', 'session'],
+  Principal: ['view', 'update_status', 'assess', 'confirm', 'session'],
+  'Admission Officer': ['view', 'create_family', 'create_app', 'update_status', 'docs'],
+  Accountant: ['view', 'fee'],
+  Teacher: ['view', 'assess']
+};
+
+function hasAdmissionPerm(role, perm) {
+  const r = ADMISSION_ROLES.has(role) ? role : 'Admin';
+  const list = ROLE_PERMISSIONS[r] || [];
+  return list.includes(perm);
 }
 
+async function writeAdmissionAudit({ actorName, actorRole, actionType, entityName, entityId, details }) {
+  if (!supabase) return;
+  try {
+    await supabase.from('activity_logs').insert({
+      actor_name: actorName || actorRole || 'Admin',
+      actor_role: actorRole || 'Admin',
+      action_type: actionType,
+      entity_name: entityName,
+      entity_id: String(entityId || ''),
+      details: String(details || '')
+    });
+  } catch (_) {}
+}
+
+const normalizePkWhatsApp = (raw) => {
+  const cleaned = String(raw || '').trim().replace(/[\s()\-]/g, '');
+  let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
+  if (/^03\d{9}$/.test(digits)) {
+    digits = '92' + digits.slice(1);
+  }
+  return { valid: /^923\d{9}$/.test(digits), value: digits };
+};
+
+app.all('/api/admission/:action', async (req, res) => {
+  const action = String(req.params.action || '').trim();
+  const actorRole = String(req.headers['x-user-role'] || req.body?.actor_role || req.query?.role || 'Admin').trim();
+  const actorName = String(req.headers['x-user-name'] || req.body?.actor_name || actorRole).trim();
+
+  if (!supabase) {
+    return res.status(500).json({ ok: false, error: 'Supabase is not configured in environment.' });
+  }
+
+  try {
+    if (action === 'overview' && req.method === 'GET') {
+      const [
+        sessionsRes,
+        seatsRes,
+        familiesRes,
+        studentsRes,
+        parentageRes,
+        appsRes,
+        testsRes,
+        interviewsRes,
+        docsRes,
+        feesRes,
+        paymentsRes,
+        historyRes,
+        enrollmentsRes
+      ] = await Promise.all([
+        supabase.from('academic_sessions').select('*').order('opening_date', { ascending: false }),
+        supabase.from('class_seat_capacity').select('*').order('class_name', { ascending: true }),
+        supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true }),
+        supabase.from('students').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('student_parentage').select('*'),
+        supabase.from('admission_applications').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('admission_tests').select('*'),
+        supabase.from('admission_interviews').select('*'),
+        supabase.from('admission_documents').select('*'),
+        supabase.from('admission_fee_records').select('*').order('created_at', { ascending: false }),
+        supabase.from('admission_fee_payments').select('*').order('created_at', { ascending: false }),
+        supabase.from('admission_status_history').select('*').order('changed_at', { ascending: false }).limit(50),
+        supabase.from('student_enrollments').select('*')
+      ]);
+
+      return res.json({
+        ok: true,
+        sessions: sessionsRes.data || [],
+        seats: seatsRes.data || [],
+        families: familiesRes.data || [],
+        students: studentsRes.data || [],
+        parentage: parentageRes.data || [],
+        applications: appsRes.data || [],
+        tests: testsRes.data || [],
+        interviews: interviewsRes.data || [],
+        documents: docsRes.data || [],
+        feeRecords: feesRes.data || [],
+        feePayments: paymentsRes.data || [],
+        statusHistory: historyRes.data || [],
+        enrollments: enrollmentsRes.data || []
+      });
+    }
+
+    if (action === 'create_session' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'session')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied for session management.' });
+      }
+      const { session_code, title, opening_date, closing_date, status, is_current } = req.body || {};
+      if (!session_code || !title || !opening_date || !closing_date) {
+        return res.status(400).json({ ok: false, error: 'Session code, title, opening date, and closing date are required.' });
+      }
+      if (is_current) {
+        await supabase.from('academic_sessions').update({ is_current: false }).neq('session_code', '');
+      }
+      const { data, error } = await supabase
+        .from('academic_sessions')
+        .upsert(
+          {
+            session_code: String(session_code).trim(),
+            title: String(title).trim(),
+            opening_date,
+            closing_date,
+            status: status || 'Open',
+            is_current: Boolean(is_current),
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'session_code' }
+        )
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      await writeAdmissionAudit({ actorName, actorRole, actionType: 'UPSERT_SESSION', entityName: 'academic_sessions', entityId: data.id, details: data.session_code });
+      return res.json({ ok: true, session: data });
+    }
+
+    if (action === 'save_seat_capacity' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'session')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied for seat capacity.' });
+      }
+      const { session_id, class_name, section_name, total_seats, reserved_seats } = req.body || {};
+      if (!session_id || !class_name || !section_name) {
+        return res.status(400).json({ ok: false, error: 'Session, class, and section are required.' });
+      }
+      const { data, error } = await supabase
+        .from('class_seat_capacity')
+        .upsert(
+          {
+            session_id,
+            class_name: String(class_name).trim(),
+            section_name: String(section_name).trim(),
+            total_seats: Math.max(0, Number(total_seats || 35)),
+            reserved_seats: Math.max(0, Number(reserved_seats || 0))
+          },
+          { onConflict: 'session_id,class_name,section_name' }
+        )
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, seat: data });
+    }
+
+    if (action === 'save_family' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'create_family')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to manage families.' });
+      }
+      const b = req.body || {};
+      if (!b.household_head_name || !b.primary_contact || !b.whatsapp_number || !b.household_address) {
+        return res.status(400).json({ ok: false, error: 'Household head, primary contact, WhatsApp, and address are required.' });
+      }
+      const famWa = normalizePkWhatsApp(b.whatsapp_number);
+      if (!famWa.valid) {
+        return res.status(400).json({ ok: false, error: 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
+      }
+      b.whatsapp_number = famWa.value;
+
+      let result;
+      if (b.id) {
+        result = await supabase
+          .from('families')
+          .update({
+            household_head_name: String(b.household_head_name).trim(),
+            primary_contact: String(b.primary_contact).trim(),
+            secondary_contact: String(b.secondary_contact || '').trim() || null,
+            whatsapp_number: String(b.whatsapp_number).trim(),
+            household_address: String(b.household_address).trim(),
+            city: String(b.city || 'Hasilpur').trim(),
+            guardian_default_name: String(b.guardian_default_name || '').trim() || null,
+            guardian_default_relation: String(b.guardian_default_relation || '').trim() || null,
+            guardian_default_cnic: String(b.guardian_default_cnic || '').trim() || null,
+            remarks: String(b.remarks || '').trim() || null,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', b.id)
+          .select()
+          .single();
+      } else {
+        result = await supabase
+          .from('families')
+          .insert({
+            household_head_name: String(b.household_head_name).trim(),
+            primary_contact: String(b.primary_contact).trim(),
+            secondary_contact: String(b.secondary_contact || '').trim() || null,
+            whatsapp_number: String(b.whatsapp_number).trim(),
+            household_address: String(b.household_address).trim(),
+            city: String(b.city || 'Hasilpur').trim(),
+            guardian_default_name: String(b.guardian_default_name || '').trim() || null,
+            guardian_default_relation: String(b.guardian_default_relation || '').trim() || null,
+            guardian_default_cnic: String(b.guardian_default_cnic || '').trim() || null,
+            remarks: String(b.remarks || '').trim() || null
+          })
+          .select()
+          .single();
+      }
+      if (result.error) return res.status(400).json({ ok: false, error: result.error.message });
+      await writeAdmissionAudit({ actorName, actorRole, actionType: b.id ? 'UPDATE_FAMILY' : 'CREATE_FAMILY', entityName: 'families', entityId: result.data.id, details: result.data.family_number });
+      return res.json({ ok: true, family: result.data });
+    }
+
+    if (action === 'submit_application' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'create_app')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to submit admission applications.' });
+      }
+      const b = req.body || {};
+      if (!b.session_id || !b.student_full_name || !b.gender || !b.dob || !b.father_name || !b.father_cnic || !b.father_mobile || !b.mother_name || !b.applying_class || !b.applying_section) {
+        return res.status(400).json({ ok: false, error: 'Please complete required student, parentage, and class fields.' });
+      }
+
+      const mobCheck = normalizePkWhatsApp(b.father_mobile);
+      if (!mobCheck.valid) {
+        return res.status(400).json({ ok: false, error: 'Invalid Father Mobile / WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
+      }
+      b.father_mobile = mobCheck.value;
+
+      if (b.father_whatsapp) {
+        const fWaCheck = normalizePkWhatsApp(b.father_whatsapp);
+        if (!fWaCheck.valid) {
+          return res.status(400).json({ ok: false, error: 'Invalid Father WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
+        }
+        b.father_whatsapp = fWaCheck.value;
+      }
+
+      if (b.whatsapp_number) {
+        const appWa = normalizePkWhatsApp(b.whatsapp_number);
+        if (!appWa.valid) {
+          return res.status(400).json({ ok: false, error: 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
+        }
+        b.whatsapp_number = appWa.value;
+      }
+
+      const cleanBForm = String(b.b_form_number || '').trim() || null;
+
+      if (cleanBForm) {
+        const { data: dupApp } = await supabase
+          .from('admission_applications')
+          .select('id, application_no, student_full_name, status')
+          .eq('session_id', b.session_id)
+          .eq('b_form_number', cleanBForm)
+          .eq('is_deleted', false)
+          .maybeSingle();
+        if (dupApp) {
+          return res.status(409).json({
+            ok: false,
+            error: `Duplicate B-Form ${cleanBForm} found in this session under Application ${dupApp.application_no} (${dupApp.student_full_name}).`
+          });
+        }
+      }
+
+      let familyId = b.family_id || null;
+      if (!familyId && b.family_number) {
+        const { data: existingFam } = await supabase
+          .from('families')
+          .select('id')
+          .eq('family_number', String(b.family_number).trim())
+          .maybeSingle();
+        if (existingFam) familyId = existingFam.id;
+      }
+
+      if (!familyId) {
+        const { data: newFam, error: famErr } = await supabase
+          .from('families')
+          .insert({
+            household_head_name: String(b.household_head_name || b.father_name).trim(),
+            primary_contact: String(b.primary_contact || b.father_mobile).trim(),
+            secondary_contact: String(b.secondary_contact || b.mother_mobile || '').trim() || null,
+            whatsapp_number: String(b.whatsapp_number || b.father_whatsapp || b.father_mobile).trim(),
+            household_address: String(b.present_address || 'Adda 143 Murad, Hasilpur').trim(),
+            guardian_default_name: String(b.guardian_name || b.father_name).trim(),
+            guardian_default_relation: String(b.guardian_relation || 'Father').trim(),
+            guardian_default_cnic: String(b.guardian_cnic || b.father_cnic).trim(),
+            remarks: String(b.family_remarks || '').trim() || null
+          })
+          .select()
+          .single();
+        if (famErr) return res.status(400).json({ ok: false, error: 'Family error: ' + famErr.message });
+        familyId = newFam.id;
+      }
+
+      let existingStudentId = null;
+      let isReadmission = false;
+      if (cleanBForm) {
+        const { data: existingSt } = await supabase
+          .from('students')
+          .select('id, student_code, status')
+          .eq('b_form_number', cleanBForm)
+          .eq('is_deleted', false)
+          .maybeSingle();
+        if (existingSt) {
+          if (existingSt.status === 'Active') {
+            return res.status(409).json({
+              ok: false,
+              error: `Student with B-Form ${cleanBForm} is already Active (${existingSt.student_code}).`
+            });
+          }
+          existingStudentId = existingSt.id;
+          isReadmission = true;
+        }
+      }
+
+      const testReq = Boolean(b.test_required);
+      const initialStatus = b.status || (testReq ? 'Admission Test Pending' : 'Application Submitted');
+
+      const { data: appRow, error: appErr } = await supabase
+        .from('admission_applications')
+        .insert({
+          session_id: b.session_id,
+          family_id: familyId,
+          student_id: existingStudentId,
+          application_date: b.application_date || new Date().toISOString().slice(0, 10),
+          student_full_name: String(b.student_full_name).trim(),
+          student_urdu_name: String(b.student_urdu_name || '').trim() || null,
+          gender: b.gender,
+          dob: b.dob,
+          b_form_number: cleanBForm,
+          birth_certificate_no: String(b.birth_certificate_no || '').trim() || null,
+          religion: String(b.religion || 'Islam').trim(),
+          blood_group: String(b.blood_group || '').trim() || null,
+          photo_url: String(b.photo_url || '').trim() || null,
+          present_address: String(b.present_address || 'Adda 143 Murad, Hasilpur').trim(),
+          permanent_address: String(b.permanent_address || b.present_address || 'Adda 143 Murad, Hasilpur').trim(),
+          father_name: String(b.father_name).trim(),
+          father_cnic: String(b.father_cnic).trim(),
+          father_mobile: String(b.father_mobile).trim(),
+          father_whatsapp: String(b.father_whatsapp || b.father_mobile).trim(),
+          father_occupation: String(b.father_occupation || '').trim() || null,
+          father_email: String(b.father_email || '').trim() || null,
+          mother_name: String(b.mother_name).trim(),
+          mother_cnic: String(b.mother_cnic || '').trim() || null,
+          mother_mobile: String(b.mother_mobile || '').trim() || null,
+          mother_occupation: String(b.mother_occupation || '').trim() || null,
+          guardian_name: String(b.guardian_name || '').trim() || null,
+          guardian_relation: String(b.guardian_relation || '').trim() || null,
+          guardian_cnic: String(b.guardian_cnic || '').trim() || null,
+          guardian_mobile: String(b.guardian_mobile || '').trim() || null,
+          emergency_contact_name: String(b.emergency_contact_name || b.father_name).trim(),
+          emergency_relation: String(b.emergency_relation || 'Father').trim(),
+          emergency_phone: String(b.emergency_phone || b.father_mobile).trim(),
+          emergency_alt_phone: String(b.emergency_alt_phone || '').trim() || null,
+          previous_school_name: String(b.previous_school_name || '').trim() || null,
+          previous_school_address: String(b.previous_school_address || '').trim() || null,
+          previous_class: String(b.previous_class || '').trim() || null,
+          previous_board: String(b.previous_board || '').trim() || null,
+          previous_marks: String(b.previous_marks || '').trim() || null,
+          previous_result: String(b.previous_result || '').trim() || null,
+          applying_class: String(b.applying_class).trim(),
+          applying_section: String(b.applying_section).trim(),
+          test_required: testReq,
+          status: initialStatus,
+          is_readmission: isReadmission
+        })
+        .select()
+        .single();
+
+      if (appErr) return res.status(400).json({ ok: false, error: appErr.message });
+
+      await supabase.from('admission_status_history').insert({
+        application_id: appRow.id,
+        old_status: null,
+        new_status: initialStatus,
+        changed_by: actorName,
+        role_name: actorRole,
+        remarks: isReadmission ? 'Readmission application submitted' : 'New admission application submitted'
+      });
+
+      const defaultDocs = [
+        'Student Photograph',
+        'B-Form Copy',
+        'Father CNIC Copy',
+        'Mother CNIC Copy',
+        'Birth Certificate',
+        'Previous Result Card',
+        'School Leaving Certificate'
+      ].map((docType) => ({
+        application_id: appRow.id,
+        document_type: docType,
+        is_mandatory: ['Student Photograph', 'B-Form Copy', 'Father CNIC Copy'].includes(docType),
+        verification_status: docType === 'Student Photograph' && appRow.photo_url ? 'Verified' : 'Pending'
+      }));
+      await supabase.from('admission_documents').upsert(defaultDocs, { onConflict: 'application_id,document_type' });
+
+      await writeAdmissionAudit({ actorName, actorRole, actionType: 'SUBMIT_APPLICATION', entityName: 'admission_applications', entityId: appRow.id, details: `${appRow.application_no} - ${appRow.student_full_name}` });
+      return res.json({ ok: true, application: appRow });
+    }
+
+    if (action === 'update_status' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'update_status')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to update application status.' });
+      }
+      const { application_id, status, principal_remarks, rejection_reason } = req.body || {};
+      const { data: currentApp, error: fetchErr } = await supabase
+        .from('admission_applications')
+        .select('*')
+        .eq('id', application_id)
+        .single();
+      if (fetchErr || !currentApp) return res.status(404).json({ ok: false, error: 'Application not found.' });
+
+      const patch = {
+        status,
+        principal_remarks: principal_remarks !== undefined ? principal_remarks : currentApp.principal_remarks,
+        rejection_reason: status === 'Rejected' ? (rejection_reason || 'Not meeting admission criteria') : currentApp.rejection_reason,
+        approval_date: status === 'Approved' ? new Date().toISOString() : currentApp.approval_date,
+        updated_at: new Date().toISOString()
+      };
+
+      const { data: updated, error: updErr } = await supabase
+        .from('admission_applications')
+        .update(patch)
+        .eq('id', application_id)
+        .select()
+        .single();
+      if (updErr) return res.status(400).json({ ok: false, error: updErr.message });
+
+      await supabase.from('admission_status_history').insert({
+        application_id,
+        old_status: currentApp.status,
+        new_status: status,
+        changed_by: actorName,
+        role_name: actorRole,
+        remarks: principal_remarks || rejection_reason || `Status changed to ${status}`
+      });
+
+      await writeAdmissionAudit({ actorName, actorRole, actionType: 'STATUS_CHANGE', entityName: 'admission_applications', entityId: application_id, details: `${currentApp.status} -> ${status}` });
+      return res.json({ ok: true, application: updated });
+    }
+
+    if (action === 'save_assessment' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'assess')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied for test/interview assessment.' });
+      }
+      const b = req.body || {};
+      if (!b.application_id) return res.status(400).json({ ok: false, error: 'Application ID is required.' });
+
+      const totalMarks = Math.max(1, Number(b.total_marks || 100));
+      const obtainedMarks = Math.max(0, Number(b.obtained_marks || 0));
+      const pct = (obtainedMarks / totalMarks) * 100;
+      const computedResult = b.result_status || (pct >= 40 ? 'Passed' : 'Failed');
+
+      const { data: testRow, error: testErr } = await supabase
+        .from('admission_tests')
+        .upsert(
+          {
+            application_id: b.application_id,
+            subjects: String(b.subjects || 'English, Mathematics, Urdu').trim(),
+            total_marks: totalMarks,
+            obtained_marks: obtainedMarks,
+            test_date: b.test_date || new Date().toISOString().slice(0, 10),
+            examiner_name: String(b.examiner_name || actorName).trim(),
+            result_status: computedResult,
+            remarks: String(b.test_remarks || '').trim() || null
+          },
+          { onConflict: 'application_id' }
+        )
+        .select()
+        .single();
+      if (testErr) return res.status(400).json({ ok: false, error: testErr.message });
+
+      const { data: intRow, error: intErr } = await supabase
+        .from('admission_interviews')
+        .upsert(
+          {
+            application_id: b.application_id,
+            interview_date: new Date().toISOString(),
+            interviewer_name: String(b.interviewer_name || 'Ms. Uzma Amin').trim(),
+            interview_remarks: String(b.interview_remarks || '').trim() || null,
+            final_assessment: b.final_assessment || 'Recommended',
+            principal_approved: Boolean(b.principal_approved)
+          },
+          { onConflict: 'application_id' }
+        )
+        .select()
+        .single();
+      if (intErr) return res.status(400).json({ ok: false, error: intErr.message });
+
+      return res.json({ ok: true, test: testRow, interview: intRow });
+    }
+
+    if (action === 'save_fee_record' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'fee')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied for admission fee records.' });
+      }
+      const b = req.body || {};
+      if (!b.application_id || !b.family_id) {
+        return res.status(400).json({ ok: false, error: 'Application and Family IDs are required.' });
+      }
+
+      const admissionFee = Math.max(0, Number(b.admission_fee || 0));
+      const registrationFee = Math.max(0, Number(b.registration_fee || 0));
+      const annualCharges = Math.max(0, Number(b.annual_charges || 0));
+      const securityFee = Math.max(0, Number(b.security_fee || 0));
+      const otherCharges = Math.max(0, Number(b.other_charges || 0));
+      const monthlyTuition = Math.max(0, Number(b.monthly_tuition_fee || 0));
+
+      const familyDiscount = Math.max(0, Number(b.family_discount || 0));
+      const siblingDiscount = Math.max(0, Number(b.sibling_discount || 0));
+      const specialDiscount = Math.max(0, Number(b.special_discount || 0));
+      const scholarshipAmount = Math.max(0, Number(b.scholarship_amount || 0));
+
+      const grossTotal = admissionFee + registrationFee + annualCharges + securityFee + otherCharges + monthlyTuition;
+      const totalDiscounts = familyDiscount + siblingDiscount + specialDiscount + scholarshipAmount;
+      const netPayable = Math.max(0, grossTotal - totalDiscounts);
+
+      const { data: existingFee } = await supabase
+        .from('admission_fee_records')
+        .select('*')
+        .eq('application_id', b.application_id)
+        .maybeSingle();
+
+      const currentPaid = Number(existingFee?.amount_paid || 0);
+      const remaining = Math.max(0, netPayable - currentPaid);
+      const feeStatus = remaining === 0 && netPayable > 0 ? 'Paid' : currentPaid > 0 ? 'Partial' : 'Unpaid';
+
+      const { data: feeRow, error: feeErr } = await supabase
+        .from('admission_fee_records')
+        .upsert(
+          {
+            application_id: b.application_id,
+            student_id: b.student_id || existingFee?.student_id || null,
+            family_id: b.family_id,
+            admission_fee: admissionFee,
+            registration_fee: registrationFee,
+            annual_charges: annualCharges,
+            security_fee: securityFee,
+            other_charges: otherCharges,
+            monthly_tuition_fee: monthlyTuition,
+            family_discount: familyDiscount,
+            sibling_discount: siblingDiscount,
+            special_discount: specialDiscount,
+            scholarship_amount: scholarshipAmount,
+            net_payable: netPayable,
+            amount_paid: currentPaid,
+            remaining_balance: remaining,
+            fee_status: feeStatus,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'application_id' }
+        )
+        .select()
+        .single();
+      if (feeErr) return res.status(400).json({ ok: false, error: feeErr.message });
+      return res.json({ ok: true, feeRecord: feeRow });
+    }
+
+    if (action === 'record_fee_payment' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'fee')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to record fee payments.' });
+      }
+      const b = req.body || {};
+      const payAmt = Number(b.amount || 0);
+      if (!b.fee_record_id || payAmt <= 0) {
+        return res.status(400).json({ ok: false, error: 'Fee record and positive payment amount are required.' });
+      }
+
+      const { data: feeRec, error: getErr } = await supabase
+        .from('admission_fee_records')
+        .select('*')
+        .eq('id', b.fee_record_id)
+        .single();
+      if (getErr || !feeRec) return res.status(404).json({ ok: false, error: 'Admission fee record not found.' });
+
+      const { data: paymentRow, error: payErr } = await supabase
+        .from('admission_fee_payments')
+        .insert({
+          fee_record_id: feeRec.id,
+          student_id: feeRec.student_id || null,
+          amount: payAmt,
+          payment_method: b.payment_method || 'Cash',
+          payment_date: b.payment_date || new Date().toISOString().slice(0, 10),
+          received_by: actorName,
+          remarks: String(b.remarks || '').trim() || null
+        })
+        .select()
+        .single();
+      if (payErr) return res.status(400).json({ ok: false, error: payErr.message });
+
+      const newPaid = Number(feeRec.amount_paid || 0) + payAmt;
+      const newRemaining = Math.max(0, Number(feeRec.net_payable || 0) - newPaid);
+      const newStatus = newRemaining === 0 ? 'Paid' : 'Partial';
+
+      const { data: updatedFee, error: updErr } = await supabase
+        .from('admission_fee_records')
+        .update({
+          amount_paid: newPaid,
+          remaining_balance: newRemaining,
+          fee_status: newStatus,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', feeRec.id)
+        .select()
+        .single();
+      if (updErr) return res.status(400).json({ ok: false, error: updErr.message });
+
+      try {
+        await supabase.from('fee_ledger').insert({
+          student_id: feeRec.student_id || null,
+          family_id: feeRec.family_id,
+          receipt_no: paymentRow.receipt_no,
+          total_amount: Number(feeRec.net_payable || 0),
+          paid_amount: payAmt,
+          payment_method: paymentRow.payment_method,
+          payment_date: paymentRow.payment_date,
+          status: newStatus
+        });
+      } catch (_) {}
+
+      return res.json({ ok: true, payment: paymentRow, feeRecord: updatedFee });
+    }
+
+    if (action === 'update_document' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'docs')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to update documents.' });
+      }
+      const b = req.body || {};
+      if (!b.application_id || !b.document_type) {
+        return res.status(400).json({ ok: false, error: 'Application ID and document type are required.' });
+      }
+      const { data: docRow, error: docErr } = await supabase
+        .from('admission_documents')
+        .upsert(
+          {
+            application_id: b.application_id,
+            document_type: b.document_type,
+            file_name: String(b.file_name || '').trim() || null,
+            file_url: String(b.file_url || '').trim() || null,
+            is_mandatory: b.is_mandatory !== undefined ? Boolean(b.is_mandatory) : true,
+            verification_status: b.verification_status || 'Verified',
+            verified_by: actorName,
+            verified_at: new Date().toISOString()
+          },
+          { onConflict: 'application_id,document_type' }
+        )
+        .select()
+        .single();
+      if (docErr) return res.status(400).json({ ok: false, error: docErr.message });
+      return res.json({ ok: true, document: docRow });
+    }
+
+    if (action === 'confirm_admission' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'confirm')) {
+        return res.status(403).json({ ok: false, error: 'Only Admin or Principal can confirm final admission.' });
+      }
+      const { application_id, class_name, section_name, roll_no } = req.body || {};
+      const { data: appRow, error: appErr } = await supabase
+        .from('admission_applications')
+        .select('*')
+        .eq('id', application_id)
+        .single();
+      if (appErr || !appRow) return res.status(404).json({ ok: false, error: 'Application not found.' });
+
+      const targetClass = String(class_name || appRow.applying_class).trim();
+      const targetSection = String(section_name || appRow.applying_section).trim();
+
+      let studentRecord = null;
+      if (appRow.student_id) {
+        const { data: updSt, error: stUpdErr } = await supabase
+          .from('students')
+          .update({
+            family_id: appRow.family_id,
+            academic_session_id: appRow.session_id,
+            full_name: appRow.student_full_name,
+            urdu_name: appRow.student_urdu_name,
+            gender: appRow.gender,
+            dob: appRow.dob,
+            b_form_number: appRow.b_form_number,
+            birth_certificate_no: appRow.birth_certificate_no,
+            religion: appRow.religion,
+            blood_group: appRow.blood_group,
+            photo_url: appRow.photo_url,
+            present_address: appRow.present_address,
+            permanent_address: appRow.permanent_address,
+            class_name: targetClass,
+            section_name: targetSection,
+            roll_no: roll_no || null,
+            status: 'Active',
+            is_deleted: false,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', appRow.student_id)
+          .select()
+          .single();
+        if (stUpdErr) return res.status(400).json({ ok: false, error: stUpdErr.message });
+        studentRecord = updSt;
+      } else {
+        const { data: insSt, error: stInsErr } = await supabase
+          .from('students')
+          .insert({
+            family_id: appRow.family_id,
+            academic_session_id: appRow.session_id,
+            full_name: appRow.student_full_name,
+            urdu_name: appRow.student_urdu_name,
+            gender: appRow.gender,
+            dob: appRow.dob,
+            b_form_number: appRow.b_form_number,
+            birth_certificate_no: appRow.birth_certificate_no,
+            religion: appRow.religion,
+            blood_group: appRow.blood_group,
+            photo_url: appRow.photo_url,
+            present_address: appRow.present_address,
+            permanent_address: appRow.permanent_address,
+            class_name: targetClass,
+            section_name: targetSection,
+            roll_no: roll_no || null,
+            status: 'Active',
+            emergency_contact_name: appRow.emergency_contact_name,
+            emergency_relation: appRow.emergency_relation,
+            emergency_phone: appRow.emergency_phone,
+            emergency_alt_phone: appRow.emergency_alt_phone
+          })
+          .select()
+          .single();
+        if (stInsErr) return res.status(400).json({ ok: false, error: stInsErr.message });
+        studentRecord = insSt;
+      }
+
+      await supabase.from('student_parentage').upsert(
+        {
+          student_id: studentRecord.id,
+          father_name: appRow.father_name,
+          father_cnic: appRow.father_cnic,
+          father_mobile: appRow.father_mobile,
+          father_whatsapp: appRow.father_whatsapp || appRow.father_mobile,
+          father_occupation: appRow.father_occupation,
+          father_email: appRow.father_email,
+          mother_name: appRow.mother_name,
+          mother_cnic: appRow.mother_cnic,
+          mother_mobile: appRow.mother_mobile,
+          mother_occupation: appRow.mother_occupation,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: 'student_id' }
+      );
+
+      if (appRow.guardian_name) {
+        await supabase.from('guardians').upsert(
+          {
+            student_id: studentRecord.id,
+            guardian_name: appRow.guardian_name,
+            relationship: appRow.guardian_relation || 'Guardian',
+            guardian_cnic: appRow.guardian_cnic,
+            guardian_mobile: appRow.guardian_mobile || appRow.father_mobile
+          },
+          { onConflict: 'student_id' }
+        );
+      }
+
+      await supabase.from('student_enrollments').upsert(
+        {
+          student_id: studentRecord.id,
+          session_id: appRow.session_id,
+          class_name: targetClass,
+          section_name: targetSection,
+          enrollment_type: appRow.is_readmission ? 'Readmission' : 'New Admission',
+          status: 'Active'
+        },
+        { onConflict: 'student_id,session_id' }
+      );
+
+      await supabase
+        .from('admission_fee_records')
+        .update({ student_id: studentRecord.id })
+        .eq('application_id', appRow.id);
+
+      await supabase
+        .from('admission_documents')
+        .update({ student_id: studentRecord.id })
+        .eq('application_id', appRow.id);
+
+      const { data: existingFee } = await supabase
+        .from('admission_fee_records')
+        .select('id')
+        .eq('application_id', appRow.id)
+        .maybeSingle();
+      if (!existingFee) {
+        await supabase.from('admission_fee_records').insert({
+          application_id: appRow.id,
+          student_id: studentRecord.id,
+          family_id: appRow.family_id,
+          admission_fee: 2000,
+          registration_fee: 500,
+          annual_charges: 1500,
+          monthly_tuition_fee: 2500,
+          net_payable: 6500,
+          amount_paid: 0,
+          remaining_balance: 6500,
+          fee_status: 'Unpaid'
+        });
+      }
+
+      const { data: confirmedApp } = await supabase
+        .from('admission_applications')
+        .update({
+          student_id: studentRecord.id,
+          applying_class: targetClass,
+          applying_section: targetSection,
+          status: 'Admission Confirmed',
+          confirmation_date: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', appRow.id)
+        .select()
+        .single();
+
+      await supabase.from('admission_status_history').insert({
+        application_id: appRow.id,
+        old_status: appRow.status,
+        new_status: 'Admission Confirmed',
+        changed_by: actorName,
+        role_name: actorRole,
+        remarks: `Confirmed student ${studentRecord.student_code} (${studentRecord.admission_no}) in ${targetClass} - ${targetSection}`
+      });
+
+      await writeAdmissionAudit({
+        actorName,
+        actorRole,
+        actionType: 'CONFIRM_ADMISSION',
+        entityName: 'students',
+        entityId: studentRecord.id,
+        details: `${studentRecord.student_code} / ${studentRecord.admission_no} -> ${appRow.student_full_name}`
+      });
+
+      return res.json({ ok: true, student: studentRecord, application: confirmedApp });
+    }
+
+    if (action === 'update_student_status' && req.method === 'POST') {
+      if (!hasAdmissionPerm(actorRole, 'confirm')) {
+        return res.status(403).json({ ok: false, error: 'Permission denied to update student status or allotment.' });
+      }
+      const { student_id, class_name, section_name, status } = req.body || {};
+      if (!student_id) return res.status(400).json({ ok: false, error: 'Student ID is required.' });
+      const patch = { updated_at: new Date().toISOString() };
+      if (class_name) patch.class_name = String(class_name).trim();
+      if (section_name) patch.section_name = String(section_name).trim();
+      if (status) patch.status = status;
+
+      const { data: stRow, error: stErr } = await supabase
+        .from('students')
+        .update(patch)
+        .eq('id', student_id)
+        .select()
+        .single();
+      if (stErr) return res.status(400).json({ ok: false, error: stErr.message });
+
+      await writeAdmissionAudit({
+        actorName,
+        actorRole,
+        actionType: 'UPDATE_STUDENT',
+        entityName: 'students',
+        entityId: student_id,
+        details: `${stRow.student_code} class=${stRow.class_name} section=${stRow.section_name} status=${stRow.status}`
+      });
+      return res.json({ ok: true, student: stRow });
+    }
+
+    return res.status(404).json({ ok: false, error: `Unknown admission action: ${action}` });
+  } catch (err) {
+    console.error('Admission API Error:', err);
+    return res.status(500).json({ ok: false, error: err?.message || 'Admission server error' });
+  }
+});
+
 module.exports = app;
+function getFeeSupabase() {
+  if (typeof supabase !== 'undefined' && supabase) return supabase;
+  throw new Error('Supabase client not found in server.js');
+}
+// ============================================================================
+// FEE MANAGEMENT MODULE BACKEND API (/api/fee/:action)
+// ============================================================================
+function getFeeRole(req) {
+  const raw = String(req.headers['x-user-role'] || req.body?.role || 'Accountant').trim();
+  const allowed = ['Admin', 'Principal', 'Accountant', 'Admission Officer', 'Teacher'];
+  return allowed.includes(raw) ? raw : 'Accountant';
+}
+
+function canWriteFee(role, action) {
+  if (role === 'Admin' || role === 'Principal') return true;
+  if (role === 'Accountant') {
+    return !['save_discount', 'save_adjustment', 'waive_late_fee', 'cancel_or_refund'].includes(action);
+  }
+  if (role === 'Admission Officer') {
+    return ['save_fee_structure', 'generate_monthly_bills'].includes(action);
+  }
+  return false;
+}
+
+async function safeFeeSelect(sb, table, orderCol = null, ascending = false, limit = 500) {
+  try {
+    let q = sb.from(table).select('*').limit(limit);
+    if (orderCol) q = q.order(orderCol, { ascending });
+    const { data, error } = await q;
+    if (error) return [];
+    return Array.isArray(data) ? data : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+async function recalculateStudentFeeAccount(sb, studentId) {
+  if (!studentId) return;
+  const { data: bills } = await sb.from('fee_bills').select('*').eq('student_id', studentId);
+  const { data: allocs } = await sb.from('fee_payment_allocations').select('payment_id, allocated_amount').eq('student_id', studentId);
+  const { data: payments } = await sb.from('fee_payments').select('id, status');
+  const { data: refunds } = await sb.from('fee_refunds').select('refund_amount').eq('student_id', studentId);
+
+  const cancelledPayIds = new Set((payments || []).filter((p) => p.status === 'Cancelled').map((p) => p.id));
+  const totalBilled = (bills || []).reduce((s, b) => s + Number(b.net_payable || 0), 0);
+  const totalDiscount = (bills || []).reduce((s, b) => s + Number(b.discount_amount || 0), 0);
+  const grossPaid = (allocs || [])
+    .filter((a) => !cancelledPayIds.has(a.payment_id))
+    .reduce((s, a) => s + Number(a.allocated_amount || 0), 0);
+  const totalRefunded = (refunds || []).reduce((s, r) => s + Number(r.refund_amount || 0), 0);
+  const totalPaid = Math.max(0, grossPaid - totalRefunded);
+  const outstanding = Math.max(0, totalBilled - totalPaid);
+
+  const status =
+    totalBilled > 0 && outstanding <= 0 ? 'Paid' :
+    totalPaid > 0 && outstanding > 0 ? 'Partially Paid' :
+    totalBilled === 0 && totalPaid > 0 ? 'Advance' : 'Unpaid';
+
+  await sb.from('student_fee_accounts').upsert(
+    {
+      student_id: studentId,
+      total_billed: totalBilled,
+      total_discount: totalDiscount,
+      total_paid: totalPaid,
+      outstanding_balance: outstanding,
+      status,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: 'student_id' }
+  );
+}
+
+app.get('/api/fee/overview', async (req, res) => {
+  try {
+    const sb = getFeeSupabase();
+    const [
+      sessions, families, students, parentage, feeHeads, feeStructures,
+      accounts, bills, payments, allocations, discounts, adjustments, refunds, notifications
+    ] = await Promise.all([
+      safeFeeSelect(sb, 'academic_sessions', 'session_code', false, 50),
+      safeFeeSelect(sb, 'families', 'family_number', true, 1000),
+      safeFeeSelect(sb, 'students', 'full_name', true, 2000),
+      safeFeeSelect(sb, 'student_parentage', null, false, 2000),
+      safeFeeSelect(sb, 'fee_heads', 'sort_order', true, 100),
+      safeFeeSelect(sb, 'fee_structures', 'class_name', true, 500),
+      safeFeeSelect(sb, 'student_fee_accounts', 'updated_at', false, 2000),
+      safeFeeSelect(sb, 'fee_bills', 'created_at', false, 2000),
+      safeFeeSelect(sb, 'fee_payments', 'created_at', false, 2000),
+      safeFeeSelect(sb, 'fee_payment_allocations', null, false, 4000),
+      safeFeeSelect(sb, 'fee_discounts', 'created_at', false, 500),
+      safeFeeSelect(sb, 'fee_adjustments', 'created_at', false, 500),
+      safeFeeSelect(sb, 'fee_refunds', 'created_at', false, 500),
+      safeFeeSelect(sb, 'fee_notification_logs', 'created_at', false, 500)
+    ]);
+
+    return res.json({
+      ok: true,
+      sessions, families, students, parentage, feeHeads, feeStructures,
+      accounts, bills, payments, allocations, discounts, adjustments, refunds, notifications
+    });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message || 'Failed to load fee overview' });
+  }
+});
+
+app.post('/api/fee/:action', async (req, res) => {
+  try {
+    const action = String(req.params.action || '').trim();
+    const role = getFeeRole(req);
+    if (!canWriteFee(role, action)) {
+      return res.status(403).json({ ok: false, error: 'Role "' + role + '" is not permitted for "' + action + '".' });
+    }
+
+    const sb = getFeeSupabase();
+    const body = req.body || {};
+
+    if (action === 'save_fee_head') {
+      const name = String(body.name || '').trim();
+      if (!name) return res.status(400).json({ ok: false, error: 'Fee head name is required.' });
+      const code = String(body.code || name.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase()).slice(0, 32);
+      const chargeType = ['recurring', 'one_time', 'admission_only'].includes(body.charge_type) ? body.charge_type : 'recurring';
+      const defaultAmount = Number(body.default_amount || 0);
+      const isActive = body.is_active !== false;
+
+      const { data, error } = await sb
+        .from('fee_heads')
+        .upsert(
+          { code, name, charge_type: chargeType, is_recurring: chargeType === 'recurring', default_amount: defaultAmount, is_active: isActive },
+          { onConflict: 'code' }
+        )
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, feeHead: data });
+    }
+
+    if (action === 'toggle_fee_head') {
+      if (!body.id) return res.status(400).json({ ok: false, error: 'Fee head id is required.' });
+      const { error } = await sb.from('fee_heads').update({ is_active: Boolean(body.is_active) }).eq('id', body.id);
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true });
+    }
+
+    if (action === 'save_fee_structure') {
+      const className = String(body.class_name || '').trim();
+      const feeHeadId = body.fee_head_id;
+      const amount = Number(body.amount);
+      if (!className || !feeHeadId || Number.isNaN(amount) || amount < 0) {
+        return res.status(400).json({ ok: false, error: 'Class, fee head, and valid amount are required.' });
+      }
+      const { data, error } = await sb
+        .from('fee_structures')
+        .insert({
+          session_id: body.session_id || null,
+          class_name: className,
+          fee_head_id: feeHeadId,
+          amount,
+          frequency: body.frequency || 'monthly',
+          effective_date: body.effective_date || new Date().toISOString().slice(0, 10)
+        })
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, structure: data });
+    }
+
+    if (action === 'generate_monthly_bills') {
+      const billingMonth = String(body.billing_month || '').trim();
+      const dueDate = String(body.due_date || '').trim();
+      if (!billingMonth || !dueDate) {
+        return res.status(400).json({ ok: false, error: 'Billing month and due date are required.' });
+      }
+      const scope = body.scope || 'all';
+      const addCharges = Number(body.additional_charges || 0);
+      const carryForward = body.carry_forward_arrears !== false;
+      const includeInactive = Boolean(body.include_inactive);
+
+      const { data: allStudents, error: stErr } = await sb.from('students').select('*');
+      if (stErr) return res.status(400).json({ ok: false, error: stErr.message });
+
+      const targetStudents = (allStudents || []).filter((s) => {
+        if (!includeInactive && s.status && ['Withdrawn', 'Inactive', 'Left', 'Alumni'].includes(String(s.status))) return false;
+        if (scope === 'class' && body.class_name && s.class_name !== body.class_name) return false;
+        if (scope === 'section' && body.section_name && s.section_name !== body.section_name) return false;
+        if (scope === 'student' && body.student_id && s.id !== body.student_id) return false;
+        return true;
+      });
+
+      const [{ data: existingBills }, { data: structures }, { data: heads }, { data: discounts }, { data: accounts }] = await Promise.all([
+        sb.from('fee_bills').select('id, student_id, billing_month, balance_amount').eq('billing_month', billingMonth),
+        sb.from('fee_structures').select('*'),
+        sb.from('fee_heads').select('*'),
+        sb.from('fee_discounts').select('*'),
+        sb.from('student_fee_accounts').select('*')
+      ]);
+
+      const existingSet = new Set((existingBills || []).map((b) => b.student_id));
+      const headById = {};
+      (heads || []).forEach((h) => { headById[h.id] = h; });
+      const accBySt = {};
+      (accounts || []).forEach((a) => { accBySt[a.student_id] = a; });
+
+      let createdCount = 0;
+      let skippedCount = 0;
+
+      for (const st of targetStudents) {
+        if (existingSet.has(st.id)) {
+          skippedCount += 1;
+          continue;
+        }
+
+        const classStructs = (structures || []).filter(
+          (fs) => fs.class_name === st.class_name && fs.frequency === 'monthly' && (headById[fs.fee_head_id]?.is_active !== false)
+        );
+        const baseMonthly = classStructs.reduce((s, fs) => s + Number(fs.amount || 0), 0);
+        const grossAmount = Math.max(0, baseMonthly + addCharges);
+
+        const stDiscs = (discounts || []).filter((d) => d.student_id === st.id || (st.family_id && d.family_id === st.family_id));
+        let discountAmount = 0;
+        for (const d of stDiscs) {
+          if (d.calc_mode === 'percentage') discountAmount += (grossAmount * Number(d.value || 0)) / 100;
+          else discountAmount += Number(d.value || 0);
+        }
+        discountAmount = Math.min(grossAmount, Math.max(0, Number(discountAmount.toFixed(2))));
+
+        const prevArrears = carryForward ? Math.max(0, Number(accBySt[st.id]?.outstanding_balance || 0)) : 0;
+        const netPayable = Math.max(0, Number((grossAmount - discountAmount + prevArrears).toFixed(2)));
+        const billNo = 'BILL-' + billingMonth.replace('-', '') + '-' + String(st.student_code || st.admission_no || st.id.slice(0, 6)).replace(/[^A-Za-z0-9]/g, '');
+
+        const { error: insErr } = await sb.from('fee_bills').insert({
+          bill_no: billNo,
+          student_id: st.id,
+          family_id: st.family_id || null,
+          class_name: st.class_name || '',
+          section_name: st.section_name || '',
+          billing_month: billingMonth,
+          due_date: dueDate,
+          gross_amount: grossAmount,
+          discount_amount: discountAmount,
+          previous_arrears: prevArrears,
+          late_fee_amount: 0,
+          net_payable: netPayable,
+          paid_amount: 0,
+          balance_amount: netPayable,
+          status: netPayable <= 0 ? 'Paid' : 'Unpaid'
+        });
+
+        if (!insErr) {
+          createdCount += 1;
+          await recalculateStudentFeeAccount(sb, st.id);
+        } else {
+          skippedCount += 1;
+        }
+      }
+
+      return res.json({ ok: true, created_count: createdCount, skipped_count: skippedCount });
+    }
+
+    if (action === 'collect_payment') {
+      const idemKey = String(body.idempotency_key || '').trim();
+      if (idemKey) {
+        const { data: existingPay } = await sb.from('fee_payments').select('*').eq('idempotency_key', idemKey).maybeSingle();
+        if (existingPay) {
+          return res.json({ ok: true, payment: existingPay, duplicate_prevented: true });
+        }
+      }
+
+      const amountReceived = Number(body.amount_received || 0);
+      if (!amountReceived || amountReceived <= 0) {
+        return res.status(400).json({ ok: false, error: 'Amount received must be greater than zero.' });
+      }
+
+      const receiptNo = 'RCP-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
+      const { data: payRow, error: payErr } = await sb
+        .from('fee_payments')
+        .insert({
+          receipt_no: receiptNo,
+          idempotency_key: idemKey || null,
+          family_id: body.family_id || null,
+          payment_date: body.payment_date || new Date().toISOString().slice(0, 10),
+          amount_received: amountReceived,
+          payment_method: body.payment_method || 'Cash',
+          transaction_ref: body.transaction_ref || null,
+          received_by: body.received_by || role,
+          remarks: body.remarks || null,
+          status: 'Posted'
+        })
+        .select()
+        .single();
+
+      if (payErr) return res.status(400).json({ ok: false, error: payErr.message });
+
+      const allocList = Array.isArray(body.allocations) && body.allocations.length
+        ? body.allocations
+        : [{ student_id: body.student_id, bill_id: body.bill_id || null, allocated_amount: amountReceived, allocation_type: body.allocation_type || 'bill_payment' }];
+
+      const touchedStudents = new Set();
+
+      for (const al of allocList) {
+        const stId = al.student_id;
+        const allocAmt = Number(al.allocated_amount || 0);
+        if (!stId || allocAmt <= 0) continue;
+        touchedStudents.add(stId);
+
+        let targetBillId = al.bill_id || null;
+        if (!targetBillId) {
+          const { data: openBills } = await sb
+            .from('fee_bills')
+            .select('*')
+            .eq('student_id', stId)
+            .gt('balance_amount', 0)
+            .order('billing_month', { ascending: true });
+          if (openBills && openBills.length) targetBillId = openBills[0].id;
+        }
+
+        await sb.from('fee_payment_allocations').insert({
+          payment_id: payRow.id,
+          student_id: stId,
+          bill_id: targetBillId,
+          allocated_amount: allocAmt,
+          allocation_type: al.allocation_type || 'bill_payment'
+        });
+
+        if (targetBillId) {
+          const { data: bRow } = await sb.from('fee_bills').select('*').eq('id', targetBillId).maybeSingle();
+          if (bRow) {
+            const newPaid = Number((Number(bRow.paid_amount || 0) + allocAmt).toFixed(2));
+            const newBal = Math.max(0, Number((Number(bRow.net_payable || 0) - newPaid).toFixed(2)));
+            const newStatus = newBal <= 0 ? 'Paid' : 'Partially Paid';
+            await sb.from('fee_bills').update({ paid_amount: newPaid, balance_amount: newBal, status: newStatus }).eq('id', bRow.id);
+          }
+        }
+      }
+
+      for (const sid of touchedStudents) {
+        await recalculateStudentFeeAccount(sb, sid);
+      }
+
+      return res.json({ ok: true, payment: payRow, duplicate_prevented: false });
+    }
+
+    if (action === 'save_discount') {
+      const val = Number(body.value);
+      if (!body.reason || !body.approved_by || Number.isNaN(val) || val <= 0) {
+        return res.status(400).json({ ok: false, error: 'Value, reason, and approver are required.' });
+      }
+      const { data, error } = await sb
+        .from('fee_discounts')
+        .insert({
+          scope: body.scope || 'individual',
+          student_id: body.student_id || null,
+          family_id: body.family_id || null,
+          discount_type: body.discount_type || 'Special Discount',
+          calc_mode: body.calc_mode || 'fixed',
+          value: val,
+          billing_frequency: body.billing_frequency || 'monthly',
+          reason: body.reason,
+          approved_by: body.approved_by,
+          effective_date: body.effective_date || new Date().toISOString().slice(0, 10),
+          expiry_date: body.expiry_date || null,
+          is_active: true
+        })
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, discount: data });
+    }
+
+    if (action === 'save_adjustment') {
+      const amt = Number(body.amount);
+      if (!body.student_id || !body.reason || !body.approved_by || Number.isNaN(amt) || amt <= 0) {
+        return res.status(400).json({ ok: false, error: 'Student, positive amount, reason, and approver are required.' });
+      }
+      const adjType = body.adjustment_type || 'arrears_carryforward';
+      const { data, error } = await sb
+        .from('fee_adjustments')
+        .insert({
+          student_id: body.student_id,
+          bill_id: body.bill_id || null,
+          adjustment_type: adjType,
+          amount: amt,
+          reason: body.reason,
+          approved_by: body.approved_by
+        })
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+
+      if (body.bill_id) {
+        const { data: bRow } = await sb.from('fee_bills').select('*').eq('id', body.bill_id).maybeSingle();
+        if (bRow) {
+          const delta = adjType === 'credit' ? -amt : amt;
+          const nextNet = Math.max(0, Number((Number(bRow.net_payable || 0) + delta).toFixed(2)));
+          const nextBal = Math.max(0, Number((nextNet - Number(bRow.paid_amount || 0)).toFixed(2)));
+          await sb.from('fee_bills').update({ net_payable: nextNet, balance_amount: nextBal, status: nextBal <= 0 ? 'Paid' : 'Partially Paid' }).eq('id', bRow.id);
+        }
+      }
+      await recalculateStudentFeeAccount(sb, body.student_id);
+      return res.json({ ok: true, adjustment: data });
+    }
+
+    if (action === 'apply_late_fee') {
+      const lateAmt = Number(body.late_fee_amount || 0);
+      const graceDays = Number(body.grace_days || 0);
+      if (lateAmt <= 0) return res.status(400).json({ ok: false, error: 'Late fee amount must be greater than zero.' });
+
+      const cutoff = new Date(Date.now() - graceDays * 86400000).toISOString().slice(0, 10);
+      let query = sb.from('fee_bills').select('*').gt('balance_amount', 0).lt('due_date', cutoff);
+      if (body.billing_month) query = query.eq('billing_month', body.billing_month);
+      const { data: overdueBills, error } = await query;
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+
+      let updated = 0;
+      for (const b of (overdueBills || [])) {
+        if (b.late_fee_waived || Number(b.late_fee_amount || 0) > 0) continue;
+        const nextNet = Number((Number(b.net_payable || 0) + lateAmt).toFixed(2));
+        const nextBal = Number((Number(b.balance_amount || 0) + lateAmt).toFixed(2));
+        await sb.from('fee_bills').update({ late_fee_amount: lateAmt, net_payable: nextNet, balance_amount: nextBal, status: 'Overdue' }).eq('id', b.id);
+        await recalculateStudentFeeAccount(sb, b.student_id);
+        updated += 1;
+      }
+      return res.json({ ok: true, updated_count: updated });
+    }
+
+    if (action === 'waive_late_fee') {
+      if (!body.bill_id) return res.status(400).json({ ok: false, error: 'Bill id is required.' });
+      const { data: bRow } = await sb.from('fee_bills').select('*').eq('id', body.bill_id).maybeSingle();
+      if (!bRow) return res.status(404).json({ ok: false, error: 'Bill not found.' });
+      const waiveAmt = Number(bRow.late_fee_amount || 0);
+      const nextNet = Math.max(0, Number((Number(bRow.net_payable || 0) - waiveAmt).toFixed(2)));
+      const nextBal = Math.max(0, Number((Number(bRow.balance_amount || 0) - waiveAmt).toFixed(2)));
+      await sb.from('fee_bills').update({ late_fee_waived: true, net_payable: nextNet, balance_amount: nextBal, status: nextBal <= 0 ? 'Paid' : 'Partially Paid' }).eq('id', bRow.id);
+      await recalculateStudentFeeAccount(sb, bRow.student_id);
+      return res.json({ ok: true });
+    }
+
+    if (action === 'send_notification') {
+      if (!body.recipient_phone || !body.message_body) {
+        return res.status(400).json({ ok: false, error: 'Phone and message body are required.' });
+      }
+      const { data, error } = await sb
+        .from('fee_notification_logs')
+        .insert({
+          student_id: body.student_id || null,
+          family_id: body.family_id || null,
+          recipient_phone: body.recipient_phone,
+          channel: body.channel || 'WhatsApp',
+          notification_type: body.notification_type || 'Fee Reminder',
+          message_body: body.message_body,
+          delivery_status: 'Logged',
+          sent_by: role
+        })
+        .select()
+        .single();
+      if (error) return res.status(400).json({ ok: false, error: error.message });
+      return res.json({ ok: true, notification: data });
+    }
+
+    if (action === 'cancel_or_refund') {
+      if (!body.payment_id || !body.approved_by || !body.reason) {
+        return res.status(400).json({ ok: false, error: 'Payment receipt, approver, and reason are required.' });
+      }
+      const { data: payRow } = await sb.from('fee_payments').select('*').eq('id', body.payment_id).maybeSingle();
+      if (!payRow) return res.status(404).json({ ok: false, error: 'Payment not found.' });
+
+      const { data: allocs } = await sb.from('fee_payment_allocations').select('*').eq('payment_id', payRow.id);
+      const refundAmt = body.mode === 'refund_payment' && Number(body.refund_amount || 0) > 0
+        ? Number(body.refund_amount)
+        : Number(payRow.amount_received || 0);
+
+      const refundNo = 'RFN-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
+      await sb.from('fee_refunds').insert({
+        refund_no: refundNo,
+        payment_id: payRow.id,
+        student_id: allocs?.[0]?.student_id || null,
+        refund_amount: refundAmt,
+        reason: body.reason,
+        approved_by: body.approved_by
+      });
+
+      if (body.mode === 'cancel_receipt') {
+        await sb.from('fee_payments').update({ status: 'Cancelled', cancelled_reason: body.reason }).eq('id', payRow.id);
+        for (const al of (allocs || [])) {
+          if (al.bill_id) {
+            const { data: bRow } = await sb.from('fee_bills').select('*').eq('id', al.bill_id).maybeSingle();
+            if (bRow) {
+              const newPaid = Math.max(0, Number((Number(bRow.paid_amount || 0) - Number(al.allocated_amount || 0)).toFixed(2)));
+              const newBal = Math.max(0, Number((Number(bRow.net_payable || 0) - newPaid).toFixed(2)));
+              await sb.from('fee_bills').update({ paid_amount: newPaid, balance_amount: newBal, status: newPaid <= 0 ? 'Unpaid' : 'Partially Paid' }).eq('id', bRow.id);
+            }
+          }
+        }
+      }
+
+      for (const al of (allocs || [])) {
+        if (al.student_id) await recalculateStudentFeeAccount(sb, al.student_id);
+      }
+
+      return res.json({ ok: true, refund_no: refundNo });
+    }
+
+    return res.status(404).json({ ok: false, error: 'Unknown fee action: ' + action });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message || 'Fee action failed' });
+  }
+});
