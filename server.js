@@ -3808,7 +3808,37 @@ supabase.from('fee_heads').select('*').eq('is_active', true).order('sort_order',
         supabase.from('fee_refunds').select('*').order('created_at', { ascending: false }),
         supabase.from('fee_notifications').select('*').order('created_at', { ascending: false }).limit(100)
       ]);
+const classIdToName = {
+  '7fa357b9-0f1f-49e9-a227-e6ea56f2bb4a': 'Play Group',
+  '6b557c63-9700-4700-abe1-2361bd300966': 'Nursery',
+  'cf2e7db2-6781-464c-beb6-c18ab9727df9': 'Prep',
+  '3a3fe92e-061b-47b6-a29f-cc59a9dfb6ad': 'Grade 1',
+  'a3664e14-a998-48fe-8266-7d7b7063ef98': 'Grade 2',
+  '10c62feb-addd-4e93-9b05-b146ec73ea61': 'Grade 3',
+  'cb7819d7-03e6-4353-acba-ac8eb3fac2f1': 'Grade 4',
+  '5db0cc2c-30ad-46b9-9861-f4dc6331dfca': 'Grade 5',
+  '94f45e7a-0153-444d-aaf5-3445f1257f82': 'Grade 6',
+  'cca0a951-3085-4eae-a4cf-89a66ffc1ee4': 'Grade 7',
+  '38bceaaf-3687-4e7d-9efa-aad41822a899': 'Pre-9th',
+  'a0e73e7a-3335-4903-9237-b2eea1bc28b0': '9th',
+  'e592cf82-20aa-4d98-8511-4c751774fe5b': '10th'
+};
 
+const headsList = headsRes?.data || [];
+const headById = Object.fromEntries(headsList.map((h) => [h.id, h]));
+
+const enrichedStructures = (structRes?.data || []).map((row) => {
+  const head = headById[row.fee_head_id] || {};
+  const classLabel = row.class_name || classIdToName[row.class_id] || row.class_id;
+  return {
+    ...row,
+    class_name: classLabel,
+    className: classLabel,
+    class: classLabel,
+    fee_head_name: head.name || row.fee_head_id,
+    frequency: row.frequency || head.charge_type || 'monthly'
+  };
+});
       return res.json({
         ok: true,
         sessions: sessionsRes.data || [],
@@ -3816,7 +3846,7 @@ supabase.from('fee_heads').select('*').eq('is_active', true).order('sort_order',
         students: studentsRes.data || [],
         parentage: parentageRes.data || [],
         feeHeads: headsRes.data || [],
-        feeStructures: structRes.data || [],
+       feeStructures: enrichedStructures,
         accounts: accRes.data || [],
         bills: billsRes.data || [],
         payments: payRes.data || [],
