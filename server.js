@@ -3948,30 +3948,63 @@ if (action === 'delete_class_fee_structure' && req.method === 'POST') {
       if (error) return res.status(400).json({ ok: false, error: error.message });
       return res.json({ ok: true, fee_head: data });
     }
+if (action === 'save_fee_structure' && req.method === 'POST') {
+  const b = req.body || {};
+  const classNameToId = {
+    'Play Group': '7fa357b9-0f1f-49e9-a227-e6ea56f2bb4a',
+    'Nursery': '6b557c63-9700-4700-abe1-2361bd300966',
+    'Prep': 'cf2e7db2-6781-464c-beb6-c18ab9727df9',
+    'KG': 'cf2e7db2-6781-464c-beb6-c18ab9727df9',
+    'Grade 1': '3a3fe92e-061b-47b6-a29f-cc59a9dfb6ad',
+    'Grade 2': 'a3664e14-a998-48fe-8266-7d7b7063ef98',
+    'Grade 3': '10c62feb-addd-4e93-9b05-b146ec73ea61',
+    'Grade 4': 'cb7819d7-03e6-4353-acba-ac8eb3fac2f1',
+    'Grade 5': '5db0cc2c-30ad-46b9-9861-f4dc6331dfca',
+    'Grade 6': '94f45e7a-0153-444d-aaf5-3445f1257f82',
+    'Grade 7': 'cca0a951-3085-4eae-a4cf-89a66ffc1ee4',
+    'Pre-9th': '38bceaaf-3687-4e7d-9efa-aad41822a899',
+    '9th': 'a0e73e7a-3335-4903-9237-b2eea1bc28b0',
+    'Class 9th': 'a0e73e7a-3335-4903-9237-b2eea1bc28b0',
+    '10th': 'e592cf82-20aa-4d98-8511-4c751774fe5b',
+    'Class 10th': 'e592cf82-20aa-4d98-8511-4c751774fe5b'
+  };
 
-    if (action === 'save_fee_structure' && req.method === 'POST') {
-      const b = req.body || {};
-      if (!b.class_name || !b.fee_head_id || Number(b.amount || 0) < 0) {
-        return res.status(400).json({ ok: false, error: 'Class, fee head, and valid amount are required.' });
-      }
-      const { data, error } = await supabase
-        .from('class_fee_structures')
-        .insert({
-          session_id: b.session_id || null,
-          class_name: String(b.class_name).trim(),
-          fee_head_id: b.fee_head_id,
-          amount: Number(b.amount || 0),
-          frequency: b.frequency || 'monthly',
-          effective_date: b.effective_date || new Date().toISOString().slice(0, 10),
-          is_active: true
-        })
-        .select()
-        .single();
-      if (error) return res.status(400).json({ ok: false, error: error.message });
-      await writeFeeAudit({ actorName, actorRole, actionType: 'SAVE_FEE_STRUCTURE', entityId: data.id, details: `${data.class_name}: ${data.amount}` });
-      return res.json({ ok: true, structure: data });
-    }
+  const resolvedClassId =
+    b.class_id ||
+    classNameToId[String(b.class_name || '').trim()] ||
+    null;
+  const academicYearId =
+    b.academic_year_id ||
+    b.session_id ||
+    'ec8ba4ff-9547-45b8-811c-0193dac98114';
+  const feeHeadId = b.fee_head_id;
+  const amount = Number(b.amount);
 
+  if (!resolvedClassId || !feeHeadId || Number.isNaN(amount) || amount < 0) {
+    return res.status(400).json({ ok: false, error: 'Class, fee head, and valid amount are required.' });
+  }
+
+  const { data, error } = await supabase
+    .from('class_fee_structures')
+    .insert({
+      class_id: resolvedClassId,
+      academic_year_id: academicYearId,
+      fee_head_id: feeHeadId,
+      amount
+    })
+    .select()
+    .single();
+
+  if (error) return res.status(400).json({ ok: false, error: error.message });
+  await writeFeeAudit({
+    actorName,
+    actorRole,
+    actionType: 'SAVE_FEE_STRUCTURE',
+    entityId: data.id,
+    details: `${b.class_name || resolvedClassId}: ${data.amount}`
+  });
+  return res.json({ ok: true, structure: data });
+}
     if (action === 'update_fee_structure' && req.method === 'POST') {
       const b = req.body || {};
       if (!b.id) return res.status(400).json({ ok: false, error: 'Fee structure ID is required.' });
