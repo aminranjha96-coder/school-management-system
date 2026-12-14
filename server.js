@@ -3836,13 +3836,12 @@ app.all('/api/fee/:action', async (req, res) => {
         .from('fee_heads')
         .upsert(
           {
-            code,
-            name: String(b.name).trim(),
-            charge_type: b.charge_type || 'recurring',
-            default_amount: Math.max(0, Number(b.default_amount || 0)),
-            is_active: b.is_active !== false,
-            updated_at: new Date().toISOString()
-          },
+       code,
+       name: String(b.name).trim(),
+       charge_type: b.charge_type || 'recurring',
+       default_amount: Math.max(0, Number(b.default_amount || 0)),
+       is_active: b.is_active !== false
+     },
           { onConflict: 'code' }
         )
         .select()
