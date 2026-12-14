@@ -2854,6 +2854,13 @@ document.getElementById('feeRepPrintBtn')?.addEventListener('click', () => {
   win.document.write('<!DOCTYPE html><html><head><title>Fee Report</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a}h4{margin:0 0 12px 0;font-size:16px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}th{background:#f1f5f9}.no-print,button{display:none!important}</style></head><body>' + area.innerHTML + '<script>window.onload=function(){setTimeout(function(){window.print()},150)};<\/script></body></html>');
   win.document.close();
 });
+  const area = document.getElementById('feePrintableArea');
+  if (!area) return window.print();
+  const win = window.open('', '_blank', 'width=950,height=700');
+  if (!win) return window.print();
+  win.document.write('<!DOCTYPE html><html><head><title>Fee Report</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a}h4{margin:0 0 12px 0;font-size:16px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}th{background:#f1f5f9}.no-print,button{display:none!important}</style></head><body>' + area.innerHTML + '<script>window.onload=function(){setTimeout(function(){window.print()},150)};<\/script></body></html>');
+  win.document.close();
+});
     document.getElementById('docStSelect')?.addEventListener('change', (e) => { appState.feeSelectedStudentId = e.target.value; rerenderFee(); });
     document.getElementById('modeChallanBtn')?.addEventListener('click', () => { appState.feeDocMode = 'challan'; rerenderFee(); });
     document.getElementById('modeReceiptBtn')?.addEventListener('click', () => { appState.feeDocMode = 'receipt'; rerenderFee(); });
