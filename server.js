@@ -2645,53 +2645,7 @@ if (key === 'fee_collection') {
           '<table><thead><tr><th>Reference</th><th>Student / Details</th><th>Amounts</th><th>Balance / Status</th></tr></thead><tbody>' + repRowsHtml + '</tbody></table>' +
         '</div>';
     }
-function openCleanPrintWindow(areaId, docTitle) {
-  const area = document.getElementById(areaId);
-  if (!area) {
-    window.print();
-    return;
-  }
-  const win = window.open('', '_blank', 'width=950,height=700');
-  if (!win) {
-    window.print();
-    return;
-  }
-  win.document.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>${docTitle || 'Print Report'}</title>
-        <style>
-          body { font-family: Arial, sans-serif; padding: 20px; color: #0f172a; }
-          h4 { margin: 0 0 12px 0; font-size: 16px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-          th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 12px; }
-          th { background: #f1f5f9; }
-          button, .no-print { display: none !important; }
-        </style>
-      </head>
-      <body>
-        ${area.innerHTML}
-        <script>
-          window.onload = function () {
-            setTimeout(function () { window.print(); }, 150);
-          };
-        <\/script>
-      </body>
-    </html>
-  `);
-  win.document.close();
-}
 
-document.addEventListener('click', (e) => {
-  if (e.target.closest('#feeRepPrintBtn')) {
-    e.preventDefault();
-    openCleanPrintWindow('feePrintableArea', 'Fee Report');
-  } else if (e.target.closest('#admPrintBtn')) {
-    e.preventDefault();
-    openCleanPrintWindow('admPrintableArea', 'Admission Report');
-  }
-});
     if (appState.feeTab === 'refunds') {
       tabHtml =
         '<form id="refundForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;">' +
@@ -2846,21 +2800,7 @@ document.addEventListener('click', (e) => {
       e.preventDefault();
       await postFee('save_adjustment', Object.fromEntries(new FormData(e.target).entries()));
     });
-document.getElementById('feeRepPrintBtn')?.addEventListener('click', () => {
-  const area = document.getElementById('feePrintableArea');
-  if (!area) return window.print();
-  const win = window.open('', '_blank', 'width=950,height=700');
-  if (!win) return window.print();
-  win.document.write('<!DOCTYPE html><html><head><title>Fee Report</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a}h4{margin:0 0 12px 0;font-size:16px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}th{background:#f1f5f9}.no-print,button{display:none!important}</style></head><body>' + area.innerHTML + '<script>window.onload=function(){setTimeout(function(){window.print()},150)};<\/script></body></html>');
-  win.document.close();
-});
-  const area = document.getElementById('feePrintableArea');
-  if (!area) return window.print();
-  const win = window.open('', '_blank', 'width=950,height=700');
-  if (!win) return window.print();
-  win.document.write('<!DOCTYPE html><html><head><title>Fee Report</title><style>body{font-family:Arial,sans-serif;padding:20px;color:#0f172a}h4{margin:0 0 12px 0;font-size:16px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:12px}th{background:#f1f5f9}.no-print,button{display:none!important}</style></head><body>' + area.innerHTML + '<script>window.onload=function(){setTimeout(function(){window.print()},150)};<\/script></body></html>');
-  win.document.close();
-});
+
     document.getElementById('docStSelect')?.addEventListener('change', (e) => { appState.feeSelectedStudentId = e.target.value; rerenderFee(); });
     document.getElementById('modeChallanBtn')?.addEventListener('click', () => { appState.feeDocMode = 'challan'; rerenderFee(); });
     document.getElementById('modeReceiptBtn')?.addEventListener('click', () => { appState.feeDocMode = 'receipt'; rerenderFee(); });
