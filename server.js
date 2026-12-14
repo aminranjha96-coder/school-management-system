@@ -3797,7 +3797,7 @@ app.all('/api/fee/:action', async (req, res) => {
         supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true }),
         supabase.from('students').select('*').eq('is_deleted', false).order('full_name', { ascending: true }),
         supabase.from('student_parentage').select('*'),
-        supabase.from('fee_heads').select('*').order('created_at', { ascending: true }),
+supabase.from('fee_heads').select('*').eq('is_active', true).order('sort_order', { ascending: true }),        
         supabase.from('class_fee_structures').select('*').order('class_name', { ascending: true }),
         supabase.from('student_fee_accounts').select('*'),
         supabase.from('fee_bills').select('*').order('created_at', { ascending: false }),
