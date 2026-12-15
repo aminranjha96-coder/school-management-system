@@ -853,33 +853,7 @@ const safeClassLabel =
         });
       });
 
-      const tabButtonsHtml =
-        '<button type="button" class="att-subtab-btn" data-att-idx="dash" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
-        (activeSubTab === 'dash' ? '#2563eb' : '#cbd5e1') +
-        ';background:' +
-        (activeSubTab === 'dash' ? '#2563eb' : '#f8fafc') +
-        ';color:' +
-        (activeSubTab === 'dash' ? '#ffffff' : '#334155') +
-        ';">0. Dashboard</button>' +
-        attTabs
-          .map((t, idx) => {
-            const isAct = activeSubTab === String(idx);
-            return (
-              '<button type="button" class="att-subtab-btn" data-att-idx="' +
-              idx +
-              '" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
-              (isAct ? '#2563eb' : '#cbd5e1') +
-              ';background:' +
-              (isAct ? '#2563eb' : '#f8fafc') +
-              ';color:' +
-              (isAct ? '#ffffff' : '#334155') +
-              ';">' +
-              t.label +
-              '</button>'
-            );
-          })
-          .join('');
-
+      
       container.innerHTML =
         '<div class="card" style="padding:18px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
