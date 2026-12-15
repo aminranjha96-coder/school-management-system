@@ -853,34 +853,7 @@ const safeClassLabel =
         });
       });
 
-      
-      container.innerHTML =
-        '<div class="card" style="padding:18px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
-        '<div>' +
-        '<h2 style="margin:0;color:#0f172a;">3. Attendance & Reports Module</h2>' +
-        '<div style="font-size:12px;color:#64748b;">The Learning Zone School — Adda 143 Murad, Hasilpur</div>' +
-        '</div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-        '<button type="button" id="attMarkAllBtn" style="padding:7px 12px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-weight:600;cursor:pointer;">Mark All Present</button>' +
-        '<button type="button" id="attSaveBtn" style="padding:7px 14px;border-radius:7px;border:none;background:#1e3548;color:#fff;font-weight:600;cursor:pointer;">Save Attendance</button>' +
-        '</div>' +
-        '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
-        tabButtonsHtml +
-        '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;padding:10px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">' +
-        '<label>Class & Section: <select id="attClassSel" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Classes</option>' +
-        classOptions +
-        '</select></label>' +
-        '<label>Date: <input type="date" id="attDateSel" value="' +
-        activeDate +
-        '" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
-        '<label>Staff: <select id="attStaffSel" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;">' +
-        staffOptions +
-        '</select></label>' +
-        '</div>' +
-     
+           
       container.querySelectorAll('.att-subtab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           appState.attActiveTab = btn.getAttribute('data-att-idx') || '0';
