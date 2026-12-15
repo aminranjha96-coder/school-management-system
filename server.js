@@ -467,6 +467,20 @@ function buildClassOptions(dbClasses) {
 
   const fallbackSectionsByKey = {
     'prep': ['Butterfly', 'Rainbow', 'Dolphin'],
+    'grade 1': ['Rose', 'Tulip', 'Marigold'],
+    'class 1': ['Rose', 'Tulip', 'Marigold'],
+    'grade 2': ['Rose', 'Tulip', 'Marigold'],
+    'class 2': ['Rose', 'Tulip', 'Marigold'],
+    'grade 3': ['Rose', 'Tulip', 'Marigold'],
+    'class 3': ['Rose', 'Tulip', 'Marigold'],
+    'grade 4': ['Rose', 'Tulip', 'Marigold'],
+    'class 4': ['Rose', 'Tulip', 'Marigold'],
+    'grade 5': ['Limelight', 'Sapphire'],
+    'class 5': ['Limelight', 'Sapphire'],
+    'grade 6': ['Limelight', 'Sapphire'],
+    'class 6': ['Limelight', 'Sapphire'],
+    'grade 7': ['Limelight', 'Sapphire'],
+    'class 7': ['Limelight', 'Sapphire'],
     'pre-9th': ['Biology', 'Computer'],
     '9th': ['Biology', 'Computer'],
     '10th': ['Biology', 'Computer']
@@ -476,7 +490,6 @@ function buildClassOptions(dbClasses) {
     String(val || '')
       .trim()
       .toLowerCase()
-      .replace(/^grade\s+/i, 'class ')
       .replace(/\s+/g, ' ');
 
   const formatted = baseList.flatMap((c) => {
@@ -490,16 +503,27 @@ function buildClassOptions(dbClasses) {
 
     if (!clsRaw || clsRaw === '-') return [];
 
-    // 1. Agar DB row mein section mojood hai
     if (secRaw && secRaw !== '-' && secRaw.toLowerCase() !== 'undefined' && secRaw.toLowerCase() !== 'null') {
       return [clsRaw + ' - ' + secRaw];
     }
 
-    // 2. PRESET_CLASSES se match karein (Grade <-> Class normalize karke)
     const normCls = normalizeClassKey(clsRaw);
+    const extraSecs = fallbackSectionsByKey[normCls];
+    if (extraSecs && extraSecs.length) {
+      return extraSecs.map((sec) => clsRaw + ' - ' + sec);
+    }
+
+    const altKey = normCls.startsWith('grade ')
+      ? normCls.replace(/^grade\s+/, 'class ')
+      : normCls.replace(/^class\s+/, 'grade ');
+    const altSecs = fallbackSectionsByKey[altKey];
+    if (altSecs && altSecs.length) {
+      return altSecs.map((sec) => clsRaw + ' - ' + sec);
+    }
+
     const matchedPresets = (Array.isArray(PRESET_CLASSES) ? PRESET_CLASSES : []).filter((p) => {
       const pCls = normalizeClassKey(p.class_name);
-      return pCls === normCls || String(p.class_name || '').trim().toLowerCase() === clsRaw.toLowerCase();
+      return pCls === normCls || pCls === altKey;
     });
 
     if (matchedPresets.length) {
@@ -507,12 +531,6 @@ function buildClassOptions(dbClasses) {
         .map((p) => String(p.section_name || '').trim())
         .filter(Boolean)
         .map((sec) => clsRaw + ' - ' + sec);
-    }
-
-    // 3. Prep / Pre-9th / 9th / 10th ke liye fallback sections
-    const extraSecs = fallbackSectionsByKey[normCls];
-    if (extraSecs && extraSecs.length) {
-      return extraSecs.map((sec) => clsRaw + ' - ' + sec);
     }
 
     return [clsRaw];
@@ -523,8 +541,7 @@ function buildClassOptions(dbClasses) {
   return uniqueOptions
     .map((label) => '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>')
     .join('');
-}
-function resizeLogoFileToDataUrl(file) {
+}function resizeLogoFileToDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (ev) => {
