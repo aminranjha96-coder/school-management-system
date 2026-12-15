@@ -541,33 +541,7 @@ function buildClassOptions(dbClasses) {
   return uniqueOptions
     .map((label) => '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>')
     .join('');
-    function computeAbsentStreak3Plus(stateObj, refDateStr) {
-  const s = stateObj || {};
-  const threshold = 2; // > 2 days means 3 or more absent days
-
-  // 1. Agar backend/state se pehle hi streak list aayi ho to us ko normalize karein
-  const directList =
-    Array.isArray(s.attAbsentStreak) ? s.attAbsentStreak :
-    Array.isArray(s.absentStreak3Plus) ? s.absentStreak3Plus :
-    Array.isArray(s.chronicAbsentees) ? s.chronicAbsentees : [];
-
-  if (directList.length) {
-    return directList
-      .map((item) => {
-        const days = Number(item.absent_days ?? item.absentDays ?? item.streak ?? item.days ?? 0);
-        return {
-          student_id: item.student_id || item.id || item.admission_no || '',
-          student_name: item.student_name || item.name || item.full_name || 'Student',
-          class_name: item.class_name || item.class || '',
-          section_name: item.section_name || item.section || '',
-          phone: item.phone || item.guardian_phone || item.parent_phone || item.whatsapp || item.mobile || '',
-          absent_days: days,
-          last_absent_date: item.last_absent_date || item.date || refDateStr || ''
-        };
-      })
-      .filter((r) => Number(r.absent_days) > threshold)
-      .sort((a, b) => b.absent_days - a.absent_days);
-  }
+      }
 
   // 2. Warna attendance history records se consecutive absent streak calculate karein
   const historyPool =
