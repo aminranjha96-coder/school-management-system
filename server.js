@@ -4068,7 +4068,119 @@ if (action === 'save_fee_structure' && req.method === 'POST') {
       await writeFeeAudit({ actorName, actorRole, actionType: 'DELETE_FEE_STRUCTURE', entityId: b.id, details: `Deleted structure ${b.id}` });
       return res.json({ ok: true, deletedId: b.id });
     }
+// ==========================================
+// ATTENDANCE & REPORTS MODULE ENDPOINTS
+// ==========================================
 
+if (action === 'get_attendance_bundle') {
+  const targetDate = req.query.date || req.body?.date || new Date().toISOString().slice(0, 10);
+
+  const [studentsRes, familiesRes, staffRes, stuAttRes, staffAttRes, leavesRes] = await Promise.all([
+    supabase.from('students').select('*').eq('is_deleted', false).order('full_name', { ascending: true }),
+    supabase.from('families').select('*').eq('is_deleted', false),
+    supabase.from('staff').select('*').order('full_name', { ascending: true }),
+    supabase.from('student_attendance').select('*').eq('attendance_date', targetDate),
+    supabase.from('staff_attendance').select('*').eq('attendance_date', targetDate),
+    supabase.from('leave_requests').select('*').order('created_at', { ascending: false })
+  ]);
+
+  // Last 7 days attendance for Weekly Trend & 3+ Days Consecutive Absent Tracker
+  const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const { data: recentAtt } = await supabase
+    .from('student_attendance')
+    .select('*')
+    .gte('attendance_date', sevenDaysAgo)
+    .lte('attendance_date', targetDate);
+
+  return res.json({
+    ok: true,
+    date: targetDate,
+    students: studentsRes.data || [],
+    families: familiesRes.data || [],
+    staff: staffRes.data || [],
+    studentAttendance: stuAttRes.data || [],
+    staffAttendance: staffAttRes.data || [],
+    leaves: leavesRes.data || [],
+    recentAttendance: recentAtt || []
+  });
+}
+
+if (action === 'save_student_attendance' && req.method === 'POST') {
+  const { date, records, marked_by } = req.body || {};
+  if (!date || !Array.isArray(records)) {
+    return res.status(400).json({ ok: false, error: 'Date and records array are required.' });
+  }
+
+  const rows = records.map((r) => ({
+    student_id: r.student_id,
+    class_name: r.class_name || '',
+    section_name: r.section_name || '',
+    attendance_date: date,
+    status: r.status || 'Present',
+    remarks: r.remarks || '',
+    marked_by: marked_by || 'Admin',
+    updated_at: new Date().toISOString()
+  }));
+
+  const { error } = await supabase
+    .from('student_attendance')
+    .upsert(rows, { onConflict: 'student_id,attendance_date' });
+
+  if (error) return res.status(400).json({ ok: false, error: error.message });
+  return res.json({ ok: true, message: `Saved attendance for ${rows.length} students.` });
+}
+
+if (action === 'save_staff_attendance' && req.method === 'POST') {
+  const { date, records } = req.body || {};
+  if (!date || !Array.isArray(records)) {
+    return res.status(400).json({ ok: false, error: 'Date and records array are required.' });
+  }
+
+  const rows = records.map((r) => ({
+    staff_id: r.staff_id,
+    attendance_date: date,
+    status: r.status || 'Present',
+    time_in: r.time_in || '',
+    remarks: r.remarks || ''
+  }));
+
+  const { error } = await supabase
+    .from('staff_attendance')
+    .upsert(rows, { onConflict: 'staff_id,attendance_date' });
+
+  if (error) return res.status(400).json({ ok: false, error: error.message });
+  return res.json({ ok: true, message: 'Staff attendance saved.' });
+}
+
+if (action === 'save_leave_request' && req.method === 'POST') {
+  const b = req.body || {};
+  const { error } = await supabase.from('leave_requests').insert({
+    requester_type: b.requester_type || 'student',
+    person_id: b.person_id,
+    person_name: b.person_name || '',
+    class_or_role: b.class_or_role || '',
+    from_date: b.from_date,
+    to_date: b.to_date || b.from_date,
+    reason: b.reason || '',
+    status: 'Pending'
+  });
+
+  if (error) return res.status(400).json({ ok: false, error: error.message });
+  return res.json({ ok: true, message: 'Leave request submitted.' });
+}
+
+if (action === 'update_leave_status' && req.method === 'POST') {
+  const { id, status } = req.body || {};
+  if (!id || !status) return res.status(400).json({ ok: false, error: 'Leave ID and status required.' });
+
+  const { error } = await supabase
+    .from('leave_requests')
+    .update({ status })
+    .eq('id', id);
+
+  if (error) return res.status(400).json({ ok: false, error: error.message });
+  return res.json({ ok: true, message: `Leave marked as ${status}.` });
+}
     if (action === 'generate_monthly_bills' && req.method === 'POST') {
       const b = req.body || {};
       const billingMonth = String(b.billing_month || '').trim();
