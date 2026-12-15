@@ -465,6 +465,20 @@ const PRESET_CLASSES = [
 function buildClassOptions(dbClasses) {
   const baseList = Array.isArray(dbClasses) && dbClasses.length ? dbClasses : PRESET_CLASSES;
 
+  const fallbackSectionsByKey = {
+    'prep': ['Butterfly', 'Rainbow', 'Dolphin'],
+    'pre-9th': ['Biology', 'Computer'],
+    '9th': ['Biology', 'Computer'],
+    '10th': ['Biology', 'Computer']
+  };
+
+  const normalizeClassKey = (val) =>
+    String(val || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^grade\s+/i, 'class ')
+      .replace(/\s+/g, ' ');
+
   const formatted = baseList.flatMap((c) => {
     if (typeof c === 'string') {
       const s = c.trim();
@@ -474,22 +488,34 @@ function buildClassOptions(dbClasses) {
     const clsRaw = String(c.class_name || c.class || c.grade || c.name || c.title || '').trim();
     const secRaw = String(c.section_name || c.section || c.sec || c.section_title || '').trim();
 
-    if (clsRaw && secRaw && secRaw !== '-' && secRaw.toLowerCase() !== 'undefined' && secRaw.toLowerCase() !== 'null') {
+    if (!clsRaw || clsRaw === '-') return [];
+
+    // 1. Agar DB row mein section mojood hai
+    if (secRaw && secRaw !== '-' && secRaw.toLowerCase() !== 'undefined' && secRaw.toLowerCase() !== 'null') {
       return [clsRaw + ' - ' + secRaw];
     }
 
-    // Agar section khali hai to PRESET_CLASSES mein matching class ke sections dhoondein
-    const normCls = clsRaw.toLowerCase().replace(/^grade\s+/i, 'class ');
-    const matchedPresets = PRESET_CLASSES.filter((p) => {
-      const pCls = String(p.class_name || '').toLowerCase();
-      return pCls === clsRaw.toLowerCase() || pCls === normCls;
+    // 2. PRESET_CLASSES se match karein (Grade <-> Class normalize karke)
+    const normCls = normalizeClassKey(clsRaw);
+    const matchedPresets = (Array.isArray(PRESET_CLASSES) ? PRESET_CLASSES : []).filter((p) => {
+      const pCls = normalizeClassKey(p.class_name);
+      return pCls === normCls || String(p.class_name || '').trim().toLowerCase() === clsRaw.toLowerCase();
     });
 
     if (matchedPresets.length) {
-      return matchedPresets.map((p) => clsRaw + ' - ' + p.section_name);
+      return matchedPresets
+        .map((p) => String(p.section_name || '').trim())
+        .filter(Boolean)
+        .map((sec) => clsRaw + ' - ' + sec);
     }
 
-    return clsRaw && clsRaw !== '-' ? [clsRaw] : [];
+    // 3. Prep / Pre-9th / 9th / 10th ke liye fallback sections
+    const extraSecs = fallbackSectionsByKey[normCls];
+    if (extraSecs && extraSecs.length) {
+      return extraSecs.map((sec) => clsRaw + ' - ' + sec);
+    }
+
+    return [clsRaw];
   });
 
   const uniqueOptions = [...new Set(formatted)];
