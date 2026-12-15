@@ -575,12 +575,12 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           .join('')
       : '<tr><td colspan="5">No students found for ' + (selectedClassLabel || 'selected class') + '.</td></tr>';
 
- const safeClassLabel =
+const safeClassLabel =
         selectedClassLabel && !String(selectedClassLabel).includes('undefined')
           ? selectedClassLabel
           : 'All Classes';
       const activeSubTab =
-        typeof appState.attActiveTab !== 'undefined' ? String(appState.attActiveTab) : '0';
+        typeof appState.attActiveTab !== 'undefined' ? String(appState.attActiveTab) : 'dash';
       const activeDate =
         appState.attSelectedDate || new Date().toISOString().slice(0, 10);
       const cleanRowsHtml =
@@ -589,6 +589,32 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           : rowsHtml;
       const leaveCount = Array.isArray(allLeaves) ? allLeaves.length : 0;
 
+      // Live attendance counts from rendered rows or loaded state (if available)
+      const tempRowWrap = document.createElement('tbody');
+      tempRowWrap.innerHTML = cleanRowsHtml || '';
+      const dataRows = [...tempRowWrap.querySelectorAll('tr')].filter(
+        (tr) => !tr.querySelector('td[colspan]')
+      );
+      const loadedStudentCount =
+        Array.isArray(appState.attStudents) && appState.attStudents.length
+          ? appState.attStudents.length
+          : dataRows.length;
+      const markedRowCount = dataRows.filter((tr) => {
+        const sel = tr.querySelector('select');
+        const txt = (sel ? sel.value : tr.textContent || '').trim();
+        return /present|absent|leave|late|^p$|^a$|^l$/i.test(txt);
+      }).length;
+      const liveStatusLabel =
+        loadedStudentCount === 0
+          ? 'Pending'
+          : markedRowCount >= loadedStudentCount
+          ? 'Marked (' + markedRowCount + '/' + loadedStudentCount + ')'
+          : 'Pending (' + markedRowCount + '/' + loadedStudentCount + ')';
+      const activeTabTitle =
+        activeSubTab === 'dash'
+          ? 'Dashboard'
+          : (attTabs[Number(activeSubTab)] && attTabs[Number(activeSubTab)].label) ||
+            'Tab #' + activeSubTab;
       const dashboardHtml =
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:12px;">' +
         '<div style="padding:14px;border-radius:10px;background:#1e3a8a;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">TOTAL LEAVE RECORDS</div><div style="font-size:22px;font-weight:800;margin-top:4px;">' +
@@ -602,8 +628,16 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '</div></div>' +
         '<div style="padding:14px;border-radius:10px;background:#0f766e;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">ACTIVE STAFF</div><div style="font-size:18px;font-weight:800;margin-top:4px;">' +
         (appState.attSelectedStaff || 'All Staff') +
-        '</div></div>' +
-        '<div style="padding:14px;border-radius:10px;background:#2563eb;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">ACTIVE VIEW</div><div style="font-size:18px;font-weight:800;margin-top:4px;">Dashboard</div></div>' +
+        '<div style="padding:14px;border-radius:10px;background:#0284c7;color:#fff;">' +
+        '<div style="font-size:11px;font-weight:700;opacity:0.9;">LIVE ATTENDANCE STATUS</div>' +
+        '<div style="font-size:18px;font-weight:800;margin-top:4px;">' +
+        liveStatusLabel +
+        '</div>' +
+        '<div style="font-size:11px;opacity:0.9;margin-top:3px;">View: ' +
+        activeTabTitle +
+        ' | Students: ' +
+        loadedStudentCount +
+        '</div>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">' +
         '<div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;"><div style="font-size:11px;color:#64748b;font-weight:700;">STATUS CODES</div><div style="font-size:15px;font-weight:800;color:#16a34a;margin-top:2px;">P / A / L / Late</div></div>' +
