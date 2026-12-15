@@ -541,6 +541,132 @@ function buildClassOptions(dbClasses) {
   return uniqueOptions
     .map((label) => '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>')
     .join('');
+    function computeAbsentStreak3Plus(stateObj, refDateStr) {
+  const s = stateObj || {};
+  const threshold = 2; // > 2 days means 3 or more absent days
+
+  // 1. Agar backend/state se pehle hi streak list aayi ho to us ko normalize karein
+  const directList =
+    Array.isArray(s.attAbsentStreak) ? s.attAbsentStreak :
+    Array.isArray(s.absentStreak3Plus) ? s.absentStreak3Plus :
+    Array.isArray(s.chronicAbsentees) ? s.chronicAbsentees : [];
+
+  if (directList.length) {
+    return directList
+      .map((item) => {
+        const days = Number(item.absent_days ?? item.absentDays ?? item.streak ?? item.days ?? 0);
+        return {
+          student_id: item.student_id || item.id || item.admission_no || '',
+          student_name: item.student_name || item.name || item.full_name || 'Student',
+          class_name: item.class_name || item.class || '',
+          section_name: item.section_name || item.section || '',
+          phone: item.phone || item.guardian_phone || item.parent_phone || item.whatsapp || item.mobile || '',
+          absent_days: days,
+          last_absent_date: item.last_absent_date || item.date || refDateStr || ''
+        };
+      })
+      .filter((r) => Number(r.absent_days) > threshold)
+      .sort((a, b) => b.absent_days - a.absent_days);
+  }
+
+  // 2. Warna attendance history records se consecutive absent streak calculate karein
+  const historyPool =
+    Array.isArray(s.attHistory) ? s.attHistory :
+    Array.isArray(s.attendanceHistory) ? s.attendanceHistory :
+    Array.isArray(s.attendanceRecords) ? s.attendanceRecords :
+    Array.isArray(s.attRecords) ? s.attRecords : [];
+
+  if (!historyPool.length) return [];
+
+  const byStudent = new Map();
+  historyPool.forEach((rec) => {
+    const sid = String(rec.student_id || rec.studentId || rec.admission_no || rec.student_name || '').trim();
+    if (!sid) return;
+    if (!byStudent.has(sid)) {
+      byStudent.set(sid, {
+        student_id: rec.student_id || rec.studentId || sid,
+        student_name: rec.student_name || rec.studentName || rec.name || 'Student',
+        class_name: rec.class_name || rec.className || rec.class || '',
+        section_name: rec.section_name || rec.sectionName || rec.section || '',
+        phone: rec.phone || rec.guardian_phone || rec.parent_phone || rec.whatsapp || rec.mobile || '',
+        entries: []
+      });
+    }
+    byStudent.get(sid).entries.push({
+      date: String(rec.date || rec.attendance_date || '').slice(0, 10),
+      status: String(rec.status || rec.att_status || '').trim().toLowerCase()
+    });
+  });
+
+  const results = [];
+  byStudent.forEach((stu) => {
+    const sorted = stu.entries
+      .filter((e) => e.date)
+      .sort((a, b) => b.date.localeCompare(a.date)); // latest date first
+
+    let streak = 0;
+    let lastAbsentDate = '';
+    for (const entry of sorted) {
+      if (refDateStr && entry.date > refDateStr) continue;
+      if (entry.status === 'absent' || entry.status === 'a') {
+        if (!lastAbsentDate) lastAbsentDate = entry.date;
+        streak += 1;
+      } else if (entry.status === 'present' || entry.status === 'p' || entry.status === 'leave' || entry.status === 'l') {
+        break; // streak break ho gaya
+      }
+    }
+
+    if (streak > threshold) {
+      results.push({
+        student_id: stu.student_id,
+        student_name: stu.student_name,
+        class_name: stu.class_name,
+        section_name: stu.section_name,
+        phone: stu.phone,
+        absent_days: streak,
+        last_absent_date: lastAbsentDate || refDateStr || ''
+      });
+    }
+  });
+
+  return results.sort((a, b) => b.absent_days - a.absent_days);
+}
+function normalizePkWhatsAppPhone(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D+/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('92') && digits.length >= 12) return digits;
+  if (digits.startsWith('0') && digits.length === 11) return '92' + digits.slice(1);
+  if (digits.length === 10 && digits.startsWith('3')) return '92' + digits;
+  return digits;
+}
+
+function buildAbsentWhatsAppText(student, schoolName, dateLabel) {
+  const sch = schoolName || 'The Learning Zone School — Adda 143 Murad, Hasilpur';
+  const clsPart = [student.class_name, student.section_name].filter(Boolean).join(' - ') || 'Class';
+  const days = Number(student.absent_days || 3);
+  const dt = student.last_absent_date || dateLabel || '';
+
+  return [
+    '*' + sch + '*',
+    '*Attendance Alert: ' + days + '+ Days Absent*',
+    '',
+    'Assalam-o-Alaikum respected parent/guardian,',
+    'This is to inform you that *' + (student.student_name || 'Student') + '* (' + clsPart + ') has been *absent for ' + days + ' consecutive days*' + (dt ? ' (last recorded: ' + dt + ')' : '') + '.',
+    '',
+    'Kindly contact the school office or submit a leave application if unwell so your child does not miss ongoing classwork.',
+    '',
+    '_براہ کرم بچے کی غیر حاضری کے حوالے سے اسکول آفس سے رابطہ کریں یا درخواست جمع کروائیں۔_'
+  ].join('\n');
+}
+
+function openAbsentWhatsAppAlert(student, schoolName, dateLabel) {
+  const text = buildAbsentWhatsAppText(student, schoolName, dateLabel);
+  const phone = normalizePkWhatsAppPhone(student.phone);
+  const url = phone
+    ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text)
+    : 'https://wa.me/?text=' + encodeURIComponent(text);
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
 }function resizeLogoFileToDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
