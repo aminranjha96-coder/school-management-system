@@ -541,6 +541,7 @@ function buildClassOptions(dbClasses) {
   return uniqueOptions
     .map((label) => '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>')
     .join('');
+    
     function computeAbsentStreak3Plus(stateObj, refDateStr) {
   const s = stateObj || {};
   const threshold = 2; // > 2 days means 3 or more absent days
