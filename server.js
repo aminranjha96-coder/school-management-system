@@ -880,38 +880,7 @@ const safeClassLabel =
         staffOptions +
         '</select></label>' +
         '</div>' +
-        (activeSubTab === 'dash'
-          ? dashboardHtml
-          : '<div style="overflow-x:auto;">' +
-            '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
-            '<thead><tr style="background:#1e3548;color:#fff;"><th style="padding:9px;text-align:left;">#</th><th style="padding:9px;text-align:left;">Adm No</th><th style="padding:9px;text-align:left;">Student Name</th><th style="padding:9px;text-align:left;">Family Code</th><th style="padding:9px;text-align:left;">Status</th></tr></thead>' +
-            '<tbody>' +
-            cleanRowsHtml +
-            '</tbody>' +
-            '</table>' +
-            '</div>') +
-        '<p style="margin-top:10px;font-size:12px;color:#475569;">Leave records loaded: ' +
-        leaveCount +
-        '</p>' +
-        '</div>';
-
-      const classSel = document.getElementById('attClassSel');
-      if (classSel) {
-        if (selectedClassLabel && !String(selectedClassLabel).includes('undefined')) {
-          classSel.value = selectedClassLabel;
-        }
-        classSel.addEventListener('change', (e) => {
-          appState.attSelectedClass = e.target.value;
-          window.renderSchoolModule('attendance', container, appState);
-        });
-      }
-
-      container.querySelectorAll('.att-subtab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          appState.attActiveTab = btn.getAttribute('data-att-idx') || 'dash';
-          window.renderSchoolModule('attendance', container, appState);
-        });
-      });
+     
       container.querySelectorAll('.att-subtab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           appState.attActiveTab = btn.getAttribute('data-att-idx') || '0';
