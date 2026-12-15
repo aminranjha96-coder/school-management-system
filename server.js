@@ -463,26 +463,41 @@ const PRESET_CLASSES = [
 ];
 
 function buildClassOptions(dbClasses) {
-  const rawList = Array.isArray(dbClasses) && dbClasses.length ? dbClasses : PRESET_CLASSES;
-  const cleaned = rawList
-    .map((c) => {
-      if (typeof c === 'string') return c.trim();
-      const cls = String(c.class_name || c.class || c.name || c.title || '').trim();
-      const sec = String(c.section_name || c.section || '').trim();
-      const parts = [cls, sec].filter((p) => p && p !== '-' && p.toLowerCase() !== 'undefined');
-      return parts.join(' - ');
-    })
-    .filter((lbl) => lbl && lbl !== '-');
+  const baseList = Array.isArray(dbClasses) && dbClasses.length ? dbClasses : PRESET_CLASSES;
 
-  const finalList = cleaned.length
-    ? cleaned
-    : PRESET_CLASSES.map((c) => c.class_name + ' - ' + c.section_name);
+  const formatted = baseList.flatMap((c) => {
+    if (typeof c === 'string') {
+      const s = c.trim();
+      return s && s !== '-' ? [s] : [];
+    }
 
-  return finalList
+    const clsRaw = String(c.class_name || c.class || c.grade || c.name || c.title || '').trim();
+    const secRaw = String(c.section_name || c.section || c.sec || c.section_title || '').trim();
+
+    if (clsRaw && secRaw && secRaw !== '-' && secRaw.toLowerCase() !== 'undefined' && secRaw.toLowerCase() !== 'null') {
+      return [clsRaw + ' - ' + secRaw];
+    }
+
+    // Agar section khali hai to PRESET_CLASSES mein matching class ke sections dhoondein
+    const normCls = clsRaw.toLowerCase().replace(/^grade\s+/i, 'class ');
+    const matchedPresets = PRESET_CLASSES.filter((p) => {
+      const pCls = String(p.class_name || '').toLowerCase();
+      return pCls === clsRaw.toLowerCase() || pCls === normCls;
+    });
+
+    if (matchedPresets.length) {
+      return matchedPresets.map((p) => clsRaw + ' - ' + p.section_name);
+    }
+
+    return clsRaw && clsRaw !== '-' ? [clsRaw] : [];
+  });
+
+  const uniqueOptions = [...new Set(formatted)];
+
+  return uniqueOptions
     .map((label) => '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>')
     .join('');
 }
-
 function resizeLogoFileToDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
