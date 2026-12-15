@@ -575,42 +575,149 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           .join('')
       : '<tr><td colspan="5">No students found for ' + (selectedClassLabel || 'selected class') + '.</td></tr>';
 
-    container.innerHTML =
-      '<div class="card">' +
-      '<h2>Attendance & Reports Module</h2>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
-      attTabs
-        .map(
-          (t) =>
-            '<button type="button" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:7px;background:#f8fafc;cursor:pointer;">' +
-            t.label +
-            '</button>'
-        )
-        .join('') +
-      '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">' +
-      '<label>Class & Section: <select id="attClassSel">' + classOptions + '</select></label>' +
-      '<label>Date: <input type="date" id="attDateSel" value="' + appState.attSelectedDate + '" /></label>' +
-      '<label>Staff: <select id="attStaffSel">' + staffOptions + '</select></label>' +
-      '</div>' +
-      '<table>' +
-      '<thead><tr><th>#</th><th>Adm No</th><th>Student Name</th><th>Family Code</th><th>Status</th></tr></thead>' +
-      '<tbody>' + rowsHtml + '</tbody>' +
-      '</table>' +
-      '<p style="margin-top:10px;font-size:12px;color:#475569;">Leave records loaded: ' +
-      allLeaves.length +
-      '</p>' +
-      '</div>';
+  const safeClassLabel =
+        selectedClassLabel && !String(selectedClassLabel).includes('undefined')
+          ? selectedClassLabel
+          : 'All Classes / Select Class';
+      const activeSubTab = appState.attActiveTab || '0';
+      const activeDate =
+        appState.attSelectedDate || new Date().toISOString().slice(0, 10);
 
-    const classSel = document.getElementById('attClassSel');
-    if (classSel && selectedClassLabel) {
-      classSel.value = selectedClassLabel;
-      classSel.addEventListener('change', (e) => {
-        appState.attSelectedClass = e.target.value;
-        window.renderSchoolModule('attendance', container, appState);
+      container.innerHTML =
+        '<div class="card" style="padding:18px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
+        '<div>' +
+        '<h2 style="margin:0;color:#0f172a;">3. Attendance & Reports Module</h2>' +
+        '<div style="font-size:12px;color:#64748b;">The Learning Zone School — Adda 143 Murad, Hasilpur | Active: ' +
+        safeClassLabel +
+        '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" id="attMarkAllBtn" style="padding:7px 12px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-weight:600;cursor:pointer;">Mark All Present</button>' +
+        '<button type="button" id="attSaveBtn" style="padding:7px 14px;border-radius:7px;border:none;background:#1e3548;color:#fff;font-weight:600;cursor:pointer;">Save Attendance</button>' +
+        '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
+        attTabs
+          .map((t, idx) => {
+            const isAct = String(activeSubTab) === String(idx);
+            return (
+              '<button type="button" class="att-subtab-btn" data-att-idx="' +
+              idx +
+              '" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
+              (isAct ? '#1e3548' : '#cbd5e1') +
+              ';background:' +
+              (isAct ? '#1e3548' : '#f8fafc') +
+              ';color:' +
+              (isAct ? '#ffffff' : '#334155') +
+              ';">' +
+              t.label +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:14px;">' +
+        '<div style="padding:12px;border-radius:10px;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;"><div style="font-size:11px;opacity:0.9;">SELECTED VIEW</div><div style="font-size:16px;font-weight:700;margin-top:2px;">' +
+        safeClassLabel +
+        '</div></div>' +
+        '<div style="padding:12px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;"><div style="font-size:11px;opacity:0.9;">ATTENDANCE DATE</div><div style="font-size:16px;font-weight:700;margin-top:2px;">' +
+        activeDate +
+        '</div></div>' +
+        '<div style="padding:12px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;"><div style="font-size:11px;opacity:0.9;">LEAVE RECORDS</div><div style="font-size:16px;font-weight:700;margin-top:2px;">' +
+        (Array.isArray(allLeaves) ? allLeaves.length : 0) +
+        '</div></div>' +
+        '<div style="padding:12px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;"><div style="font-size:11px;opacity:0.9;">ACTIVE TAB</div><div style="font-size:16px;font-weight:700;margin-top:2px;">Tab #' +
+        activeSubTab +
+        '</div></div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;padding:10px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">' +
+        '<label>Class & Section: <select id="attClassSel" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Classes</option>' +
+        classOptions +
+        '</select></label>' +
+        '<label>Date: <input type="date" id="attDateSel" value="' +
+        activeDate +
+        '" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<label>Staff: <select id="attStaffSel" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;">' +
+        staffOptions +
+        '</select></label>' +
+        '</div>' +
+        '<div style="overflow-x:auto;">' +
+        '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+        '<thead><tr style="background:#1e3548;color:#fff;"><th style="padding:9px;text-align:left;">#</th><th style="padding:9px;text-align:left;">Adm No</th><th style="padding:9px;text-align:left;">Student Name</th><th style="padding:9px;text-align:left;">Family Code</th><th style="padding:9px;text-align:left;">Status</th></tr></thead>' +
+        '<tbody>' +
+        rowsHtml +
+        '</tbody>' +
+        '</table>' +
+        '</div>' +
+        '<p style="margin-top:10px;font-size:12px;color:#475569;">Leave records loaded: ' +
+        (Array.isArray(allLeaves) ? allLeaves.length : 0) +
+        '</p>' +
+        '</div>';
+
+      const classSel = document.getElementById('attClassSel');
+      if (classSel) {
+        if (
+          selectedClassLabel &&
+          !String(selectedClassLabel).includes('undefined')
+        ) {
+          classSel.value = selectedClassLabel;
+        }
+        classSel.addEventListener('change', (e) => {
+          appState.attSelectedClass = e.target.value;
+          window.renderSchoolModule('attendance', container, appState);
+        });
+      }
+
+      container.querySelectorAll('.att-subtab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.attActiveTab = btn.getAttribute('data-att-idx') || '0';
+          window.renderSchoolModule('attendance', container, appState);
+        });
       });
-    }
 
+      const markAllBtn = document.getElementById('attMarkAllBtn');
+      if (markAllBtn) {
+        markAllBtn.addEventListener('click', () => {
+          container.querySelectorAll('select, input[type="text"]').forEach((el) => {
+            if (el.tagName === 'SELECT' && el.id !== 'attClassSel' && el.id !== 'attStaffSel') {
+              const presentOpt = [...el.options].find((o) => /present|^p$/i.test(o.value || o.text));
+              if (presentOpt) el.value = presentOpt.value;
+            }
+          });
+        });
+      }
+
+      const saveBtn = document.getElementById('attSaveBtn');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', async () => {
+          const dateVal =
+            (document.getElementById('attDateSel') && document.getElementById('attDateSel').value) ||
+            activeDate;
+          const markedBy =
+            (document.getElementById('attStaffSel') && document.getElementById('attStaffSel').value) ||
+            'Staff';
+          const records = [...container.querySelectorAll('tbody tr[data-student-id], tbody tr')].map((tr) => {
+            const sel = tr.querySelector('select');
+            return {
+              student_id: tr.getAttribute('data-student-id') || tr.getAttribute('data-id') || '',
+              class_name:
+                selectedClassLabel && !String(selectedClassLabel).includes('undefined')
+                  ? selectedClassLabel
+                  : '',
+              status: sel ? sel.value : 'Present'
+            };
+          }).filter((r) => r.student_id);
+
+          const resp = await fetch('/api/school?action=save_student_attendance', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date: dateVal, marked_by: markedBy, records })
+          });
+          const out = await resp.json();
+          alert(out.ok ? out.message : 'Save error: ' + (out.error || 'Failed'));
+        });
+      }
     const dateSel = document.getElementById('attDateSel');
     if (dateSel) {
       dateSel.addEventListener('change', (e) => {
