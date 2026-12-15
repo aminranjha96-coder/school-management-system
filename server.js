@@ -463,12 +463,23 @@ const PRESET_CLASSES = [
 ];
 
 function buildClassOptions(dbClasses) {
-  const list = Array.isArray(dbClasses) && dbClasses.length ? dbClasses : PRESET_CLASSES;
-  return list
+  const rawList = Array.isArray(dbClasses) && dbClasses.length ? dbClasses : PRESET_CLASSES;
+  const cleaned = rawList
     .map((c) => {
-      const label = (c.class_name || '') + ' - ' + (c.section_name || '');
-      return '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>';
+      if (typeof c === 'string') return c.trim();
+      const cls = String(c.class_name || c.class || c.name || c.title || '').trim();
+      const sec = String(c.section_name || c.section || '').trim();
+      const parts = [cls, sec].filter((p) => p && p !== '-' && p.toLowerCase() !== 'undefined');
+      return parts.join(' - ');
     })
+    .filter((lbl) => lbl && lbl !== '-');
+
+  const finalList = cleaned.length
+    ? cleaned
+    : PRESET_CLASSES.map((c) => c.class_name + ' - ' + c.section_name);
+
+  return finalList
+    .map((label) => '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>')
     .join('');
 }
 
