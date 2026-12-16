@@ -1138,19 +1138,28 @@ if (monthlySearchInput) {
 
 const exportCsvBtn = document.getElementById('attExportCsvBtn');
 if (exportCsvBtn) {
-  exportCsvBtn.addEventListener('click', () => {
+  exportCsvBtn.addEventListener('click', function () {
     const rows = Array.isArray(window.__tlzMonthlyExportRows) ? window.__tlzMonthlyExportRows : [];
     const csvLines = [
       ['#', 'Adm No', 'Student', 'Class', 'Present', 'Absent', 'Leave/Late', 'Attendance %'].join(','),
-      ...rows.map((r) =>
-        [r.serial, r.admNo, `"${String(r.name).replace(/"/g, '""')}"`, `"${String(r.classLabel).replace(/"/g, '""')}"`, r.pDays, r.aDays, r.lDays, `${r.attPct}%`].join(',')
-      )
+      ...rows.map(function (r) {
+        return [
+          r.serial,
+          r.admNo,
+          '"' + String(r.name).replace(/"/g, '""') + '"',
+          '"' + String(r.classLabel).replace(/"/g, '""') + '"',
+          r.pDays,
+          r.aDays,
+          r.lDays,
+          r.attPct + '%'
+        ].join(',');
+      })
     ];
     const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `monthly-attendance-${rangeFromClean || 'from'}-to-${rangeToClean || 'to'}.csv`;
+    a.download = 'monthly-attendance-' + (rangeFromClean || 'from') + '-to-' + (rangeToClean || 'to') + '.csv';
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -1158,18 +1167,21 @@ if (exportCsvBtn) {
 
 const printReportBtn = document.getElementById('attPrintReportBtn');
 if (printReportBtn) {
-  printReportBtn.addEventListener('click', () => {
+  printReportBtn.addEventListener('click', function () {
     const wrap = document.getElementById('tlzMonthlyReportWrap');
     if (!wrap) return;
     const win = window.open('', '_blank', 'width=900,height=650');
     if (!win) return;
-    win.document.write(`<html><head><title>Monthly Attendance Report</title><style>body{font-family:sans-serif;padding:16px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:6px 8px;font-size:12px;}</style></head><body>${wrap.innerHTML}</body></html>`);
+    win.document.write(
+      '<html><head><title>Monthly Attendance Report</title><style>body{font-family:sans-serif;padding:16px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:6px 8px;font-size:12px;}</style></head><body>' +
+      wrap.innerHTML +
+      '</body></html>'
+    );
     win.document.close();
     win.focus();
     win.print();
   });
-}
-      const classSel = document.getElementById('attClassSel');
+}      const classSel = document.getElementById('attClassSel');
       if (classSel) {
         if (selectedClassLabel && !String(selectedClassLabel).includes('undefined')) {
           classSel.value = selectedClassLabel;
