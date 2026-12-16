@@ -785,10 +785,10 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">Leave Records: ' +
         leaveCount +
         '</div></div>' +
-     '<div style="padding:12px 14px;border-radius:10px;background:' + (consecutive2Plus.length > 0 ? '#991b1b' : '#1e3a8a') + ';color:#fff;border:2px solid ' + (consecutive2Plus.length > 0 ? '#fca5a5' : '#3b82f6') + ';"><div style="font-size:11px;font-weight:700;opacity:0.95;">2+ DAYS ABSENT ALERT</div><div style="font-size:18px;font-weight:800;margin-top:3px;">' +
-consecutive2Plus.length + ' Students' +
+  '<div style="padding:12px 14px;border-radius:10px;background:' + (twoPlusAbsentList.length > 0 ? '#991b1b' : '#1e3a8a') + ';color:#fff;border:2px solid ' + (twoPlusAbsentList.length > 0 ? '#fca5a5' : '#3b82f6') + ';"><div style="font-size:11px;font-weight:700;opacity:0.95;">2+ DAYS ABSENT ALERT</div><div style="font-size:18px;font-weight:800;margin-top:3px;">' +
+twoPlusAbsentList.length + ' Students' +
 '</div><div style="font-size:11px;opacity:0.95;margin-top:2px;">' +
-(consecutive2Plus.length > 0 ? consecutive2Plus[0].student.full_name + ' (' + consecutive2Plus[0].streak + 'd)' : 'Scope: ' + safeClassLabel) +
+(twoPlusAbsentList.length > 0 ? (twoPlusAbsentList[0].student_name || twoPlusAbsentList[0].full_name || twoPlusAbsentList[0].student?.full_name || 'Student') + ' (' + (twoPlusAbsentList[0].streak || twoPlusAbsentList[0].absent_days || '2+') + 'd)' : 'Scope: ' + safeClassLabel) +
 '</div></div>' +
         '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">' +
         activeTabTitle +
