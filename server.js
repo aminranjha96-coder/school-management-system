@@ -981,14 +981,14 @@ const computedStudentRows = filteredMonthlyStudents.map((st, idx) => {
     attPct,
     html:
     '<tr style="background:' + rowBg + ';">' +
-        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${idx + 1}</td>` +
-        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${st.admission_no || st.adm_no || '-'}</td>` +
-        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;"><strong>${st.full_name || '-'}</strong></td>` +
-        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${[st.class_name, st.section_name].filter(Boolean).join(' - ') || '-'}</td>` +
-        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#15803d;font-weight:700;">${pDays}</td>` +
-        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b91c1c;font-weight:700;">${aDays}</td>` +
-        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b45309;font-weight:700;">${lDays}</td>` +
-        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${pctBadge}</td>` +
+       '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + (idx + 1) + '</td>' +
+       '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + (st.admission_no || st.adm_no || '-') + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;"><strong>' + (st.full_name || '-') + '</strong></td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + ([st.class_name, st.section_name].filter(Boolean).join(' - ') || '-') + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#15803d;font-weight:700;">' + pDays + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b91c1c;font-weight:700;">' + aDays + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b45309;font-weight:700;">' + lDays + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + pctBadge + '</td>' +
       `</tr>`
   };
 });
