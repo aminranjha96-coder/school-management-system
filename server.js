@@ -923,22 +923,120 @@ const monthlyRowsHtml = monthlyStudentList.map((st, idx) => {
     '</tr>'
   );
 }).join('') || '<tr><td colspan="7" style="padding:10px;text-align:center;color:#64748b;">Selected date range mein koi record nahi mila.</td></tr>';
+const searchVal = String(appState.attMonthlySearch || '').trim().toLowerCase();
+const rangeFromClean = String(selFromDate || '').slice(0, 10);
+const rangeToClean = String(selToDate || '').slice(0, 10);
+
+const toDisplayDate = (isoStr) => {
+  const clean = String(isoStr || '').slice(0, 10);
+  const parts = clean.split('-');
+  return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : clean;
+};
+
+const filteredMonthlyStudents = monthlyStudentList.filter((st) => {
+  if (!searchVal) return true;
+  const hay = [st.full_name, st.admission_no, st.adm_no, st.class_name, st.section_name]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return hay.includes(searchVal);
+});
+
+let sumAttPct = 0;
+let markedStudentsCount = 0;
+let lowAttCount = 0;
+
+const computedStudentRows = filteredMonthlyStudents.map((st, idx) => {
+  const stId = String(st.id ?? st.student_id ?? '');
+  const stRecs = rangeRecords.filter((rec) => {
+    const recStuId = String(rec.student_id ?? rec.studentId ?? '');
+    return stId && recStuId === stId;
+  });
+
+  const pDays = stRecs.filter((rec) => String(rec.status || '').toLowerCase() === 'present').length;
+  const aDays = stRecs.filter((rec) => String(rec.status || '').toLowerCase() === 'absent').length;
+  const lDays = stRecs.filter((rec) => ['leave', 'late'].includes(String(rec.status || '').toLowerCase())).length;
+  const markedTotal = pDays + aDays + lDays;
+  const attPct = markedTotal > 0 ? Math.round((pDays / markedTotal) * 100) : 0;
+
+  if (markedTotal > 0) {
+    sumAttPct += attPct;
+    markedStudentsCount += 1;
+    if (attPct < 75) lowAttCount += 1;
+  }
+
+  const isLow = markedTotal > 0 && attPct < 75;
+  const rowBg = isLow ? '#fef2f2' : '#ffffff';
+  const pctBadge = isLow
+    ? `<span style="padding:2px 8px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:700;">${attPct}%</span>`
+    : `<span style="padding:2px 8px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;">${attPct}%</span>`;
+
+  return {
+    serial: idx + 1,
+    admNo: st.admission_no || st.adm_no || '-',
+    name: st.full_name || '-',
+    classLabel: [st.class_name, st.section_name].filter(Boolean).join(' - ') || '-',
+    pDays,
+    aDays,
+    lDays,
+    attPct,
+    html:
+      `<tr style="background:${rowBg};">` +
+        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${idx + 1}</td>` +
+        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${st.admission_no || st.adm_no || '-'}</td>` +
+        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;"><strong>${st.full_name || '-'}</strong></td>` +
+        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${[st.class_name, st.section_name].filter(Boolean).join(' - ') || '-'}</td>` +
+        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#15803d;font-weight:700;">${pDays}</td>` +
+        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b91c1c;font-weight:700;">${aDays}</td>` +
+        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b45309;font-weight:700;">${lDays}</td>` +
+        `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${pctBadge}</td>` +
+      `</tr>`
+  };
+});
+
+window.__tlzMonthlyExportRows = computedStudentRows;
+const avgAttPct = markedStudentsCount > 0 ? Math.round(sumAttPct / markedStudentsCount) : 0;
+
+const monthlyRowsHtml =
+  computedStudentRows.map((r) => r.html).join('') ||
+  '<tr><td colspan="8" style="padding:10px;text-align:center;color:#64748b;">Selected date range ya search ke mutabiq koi record nahi mila.</td></tr>';
 
 const monthlyReportHtml =
-  '<div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;">' +
+  '<div id="tlzMonthlyReportWrap" style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;">' +
     '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
-      '<div style="font-weight:700;font-size:15px;color:#0f172a;">Monthly Attendance Report (' + selFromDate + ' to ' + selToDate + ')</div>' +
+      '<div>' +
+        '<div style="font-weight:700;font-size:15px;color:#0f172a;">Monthly Attendance Report (' + toDisplayDate(rangeFromClean) + ' to ' + toDisplayDate(rangeToClean) + ')</div>' +
+        '<div style="font-size:11px;color:#64748b;">The Learning Zone School — Adda 143 Murad, Hasilpur</div>' +
+      '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' +
+        '<button type="button" class="att-preset-btn" data-preset="this_month" style="padding:4px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#0f172a;font-size:11px;font-weight:600;cursor:pointer;">This Month</button>' +
+        '<button type="button" class="att-preset-btn" data-preset="last_month" style="padding:4px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#0f172a;font-size:11px;font-weight:600;cursor:pointer;">Last Month</button>' +
+        '<button type="button" class="att-preset-btn" data-preset="last_7_days" style="padding:4px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#0f172a;font-size:11px;font-weight:600;cursor:pointer;">Last 7 Days</button>' +
+      '</div>' +
+    '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;">' +
+      '<div style="padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:11px;color:#64748b;">Students Shown</div><div style="font-size:18px;font-weight:700;color:#0f172a;">' + computedStudentRows.length + '</div></div>' +
+      '<div style="padding:10px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;"><div style="font-size:11px;color:#15803d;">Average Attendance</div><div style="font-size:18px;font-weight:700;color:#15803d;">' + avgAttPct + '%</div></div>' +
+      '<div style="padding:10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;"><div style="font-size:11px;color:#b91c1c;">Below 75%</div><div style="font-size:18px;font-weight:700;color:#b91c1c;">' + lowAttCount + '</div></div>' +
+    '</div>' +
+    '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px;">' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
-        '<label style="font-size:12px;font-weight:600;">From: <input type="date" id="attRangeFromInput" value="' + selFromDate + '" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
-        '<label style="font-size:12px;font-weight:600;">To: <input type="date" id="attRangeToInput" value="' + selToDate + '" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<label style="font-size:12px;font-weight:600;">From: <input type="date" id="attRangeFromInput" value="' + rangeFromClean + '" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<label style="font-size:12px;font-weight:600;">To: <input type="date" id="attRangeToInput" value="' + rangeToClean + '" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
         '<button type="button" id="attApplyRangeBtn" style="padding:5px 12px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Apply Range</button>' +
+      '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+        '<input type="text" id="attMonthlySearchInput" value="' + (appState.attMonthlySearch || '') + '" placeholder="Search student / adm no..." style="padding:5px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;" />' +
+        '<button type="button" id="attExportCsvBtn" style="padding:5px 10px;border:1px solid #0f766e;border-radius:6px;background:#f0fdfa;color:#0f766e;font-size:12px;font-weight:700;cursor:pointer;">Export CSV</button>' +
+        '<button type="button" id="attPrintReportBtn" style="padding:5px 10px;border:1px solid #334155;border-radius:6px;background:#f8fafc;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;">Print</button>' +
       '</div>' +
     '</div>' +
     '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;">' +
-      '<thead><tr style="background:#f8fafc;color:#475569;text-align:left;">' +
-        '<th style="padding:7px 8px;">#</th><th style="padding:7px 8px;">Student</th><th style="padding:7px 8px;">Class</th><th style="padding:7px 8px;">Present</th><th style="padding:7px 8px;">Absent</th><th style="padding:7px 8px;">Leave/Late</th><th style="padding:7px 8px;">Attendance %</th>' +
+      '<thead><tr style="background:#1e3548;color:#fff;text-align:left;">' +
+        '<th style="padding:8px;">#</th><th style="padding:8px;">Adm No</th><th style="padding:8px;">Student</th><th style="padding:8px;">Class</th><th style="padding:8px;">Present</th><th style="padding:8px;">Absent</th><th style="padding:8px;">Leave/Late</th><th style="padding:8px;">Attendance %</th>' +
       '</tr></thead><tbody>' + monthlyRowsHtml + '</tbody>' +
     '</table></div>' +
+  '</div>';
   '</div>';
       container.innerHTML =
         '<div class="card" style="padding:18px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;">' +
@@ -983,14 +1081,93 @@ const monthlyReportHtml =
         '</p>' +
         '</div>';
 const applyRangeBtn = document.getElementById('attApplyRangeBtn');
+const reRenderMonthlyTab = () => {
+  appState.attActiveTab = 'monthly';
+  if (typeof window.renderSchoolModule === 'function') {
+    window.renderSchoolModule('attendance', container, appState);
+  }
+};
+
+const applyRangeBtn = document.getElementById('attApplyRangeBtn');
 if (applyRangeBtn) {
   applyRangeBtn.addEventListener('click', () => {
     const fromEl = document.getElementById('attRangeFromInput');
     const toEl = document.getElementById('attRangeToInput');
     appState.attRangeFrom = fromEl ? fromEl.value : '';
     appState.attRangeTo = toEl ? toEl.value : '';
-    appState.attActiveTab = 'monthly';
-    window.renderSchoolModule('attendance', container, appState);
+    reRenderMonthlyTab();
+  });
+}
+
+document.querySelectorAll('.att-preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const preset = btn.getAttribute('data-preset');
+    const baseDate = new Date((rangeToClean || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
+    const fmt = (d) => d.toISOString().slice(0, 10);
+
+    if (preset === 'this_month') {
+      const start = new Date(baseDate.getFullYear(), baseDate.getMonth(), 1);
+      appState.attRangeFrom = fmt(start);
+      appState.attRangeTo = fmt(baseDate);
+    } else if (preset === 'last_month') {
+      const start = new Date(baseDate.getFullYear(), baseDate.getMonth() - 1, 1);
+      const end = new Date(baseDate.getFullYear(), baseDate.getMonth(), 0);
+      appState.attRangeFrom = fmt(start);
+      appState.attRangeTo = fmt(end);
+    } else if (preset === 'last_7_days') {
+      const start = new Date(baseDate);
+      start.setDate(baseDate.getDate() - 6);
+      appState.attRangeFrom = fmt(start);
+      appState.attRangeTo = fmt(baseDate);
+    }
+    reRenderMonthlyTab();
+  });
+});
+
+const monthlySearchInput = document.getElementById('attMonthlySearchInput');
+if (monthlySearchInput) {
+  monthlySearchInput.addEventListener('input', (e) => {
+    appState.attMonthlySearch = e.target.value || '';
+    reRenderMonthlyTab();
+    const restored = document.getElementById('attMonthlySearchInput');
+    if (restored) {
+      restored.focus();
+      restored.setSelectionRange(restored.value.length, restored.value.length);
+    }
+  });
+}
+
+const exportCsvBtn = document.getElementById('attExportCsvBtn');
+if (exportCsvBtn) {
+  exportCsvBtn.addEventListener('click', () => {
+    const rows = Array.isArray(window.__tlzMonthlyExportRows) ? window.__tlzMonthlyExportRows : [];
+    const csvLines = [
+      ['#', 'Adm No', 'Student', 'Class', 'Present', 'Absent', 'Leave/Late', 'Attendance %'].join(','),
+      ...rows.map((r) =>
+        [r.serial, r.admNo, `"${String(r.name).replace(/"/g, '""')}"`, `"${String(r.classLabel).replace(/"/g, '""')}"`, r.pDays, r.aDays, r.lDays, `${r.attPct}%`].join(',')
+      )
+    ];
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `monthly-attendance-${rangeFromClean || 'from'}-to-${rangeToClean || 'to'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+}
+
+const printReportBtn = document.getElementById('attPrintReportBtn');
+if (printReportBtn) {
+  printReportBtn.addEventListener('click', () => {
+    const wrap = document.getElementById('tlzMonthlyReportWrap');
+    if (!wrap) return;
+    const win = window.open('', '_blank', 'width=900,height=650');
+    if (!win) return;
+    win.document.write(`<html><head><title>Monthly Attendance Report</title><style>body{font-family:sans-serif;padding:16px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:6px 8px;font-size:12px;}</style></head><body>${wrap.innerHTML}</body></html>`);
+    win.document.close();
+    win.focus();
+    win.print();
   });
 }
       const classSel = document.getElementById('attClassSel');
