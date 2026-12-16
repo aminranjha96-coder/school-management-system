@@ -1408,21 +1408,29 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const waCleanDigits = normalizeAndValidateWhatsApp(waInfo.phone).normalized;
     const waSendHref = waCleanDigits ? 'https://wa.me/' + waCleanDigits + '?text=' + encodeURIComponent(waMsgPreview) : '#';
 
-    const feeAndChallanBlockHtml =
+  const feeAndChallanBlockHtml =
       '<div id="admFeeChallanPanel" style="margin-top:18px;border:1px solid #cbd5e1;border-radius:10px;padding:14px;background:#f8fafc;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
           '<h4 style="margin:0;color:#0f172a;">2-Admission Fee & Challan (Same Page)</h4>' +
           '<button type="button" id="admPrintChallanBtn" style="background:#0f172a;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Challan</button>' +
         '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px;">' +
-          '<label style="font-size:12px;">Admission Fee (PKR)<input id="admChallanFeeInput" type="number" value="' + appState.admFeeAmount + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px;">' +
+          '<label style="font-size:12px;">1. Admission Fee<input id="admChallanFeeInput" type="number" value="' + Number(appState.admFeeAmount || 3000) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">2. Monthly Fee<input id="admMonthlyFeeInput" type="number" value="' + Number(appState.admMonthlyFee || 0) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">3. Annual Charges<input id="admAnnualChargesInput" type="number" value="' + Number(appState.admAnnualCharges || 0) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">4. Stationary Charges<input id="admStationaryChargesInput" type="number" value="' + Number(appState.admStationaryCharges || 0) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">5. Discount<input id="admDiscountInput" type="number" value="' + Number(appState.admDiscount || 0) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">6. Auto Total (PKR)<input id="admAutoTotalInput" type="text" readonly value="PKR 3,000" style="width:100%;padding:7px;border:1px solid #94a3b8;border-radius:6px;background:#e2e8f0;font-weight:700;color:#0f172a;" /></label>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;">' +
           '<label style="font-size:12px;">Challan No<input id="admChallanNoInput" type="text" value="CHL-' + new Date().getFullYear() + '-' + String(Math.floor(1000 + Math.random() * 9000)) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
           '<label style="font-size:12px;">Due Date (DD-MM-YYYY)<input id="admChallanDueInput" type="text" value="' + todayDDMMYYYY() + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
         '</div>' +
         '<div id="admPrintableArea" style="background:#fff;border:1px dashed #64748b;border-radius:8px;padding:12px;font-size:13px;">' +
           '<strong>The Learning Zone School — Admission Fee Challan</strong><br>' +
           'Student: <span id="challanStName">' + waInfo.student_name + '</span> | Class: <span id="challanStClass">' + waInfo.class_name + ' - ' + waInfo.section_name + '</span><br>' +
-          'Amount Payable: <strong id="challanFeeAmt">PKR ' + Number(appState.admFeeAmount || 0).toLocaleString() + '</strong>' +
+          'Admission: <span id="challanBreakdownAdm">PKR 3,000</span> | Monthly: <span id="challanBreakdownMon">PKR 0</span> | Annual: <span id="challanBreakdownAnn">PKR 0</span> | Stationary: <span id="challanBreakdownStat">PKR 0</span> | Discount: <span id="challanBreakdownDisc">PKR 0</span><br>' +
+          'Net Total Payable: <strong id="challanFeeAmt">PKR 3,000</strong>' +
         '</div>' +
       '</div>';
 
@@ -1596,14 +1604,45 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       });
     }
 
-    const feeInput = document.getElementById('admChallanFeeInput');
-    if (feeInput) {
-      feeInput.addEventListener('input', () => {
-        appState.admFeeAmount = Number(feeInput.value || 0);
-        const amtSpan = document.getElementById('challanFeeAmt');
-        if (amtSpan) amtSpan.textContent = 'PKR ' + appState.admFeeAmount.toLocaleString();
-      });
-    }
+    const recalculateChallan = () => {
+      const adm = Number(document.getElementById('admChallanFeeInput')?.value || 0) || 0;
+      const mon = Number(document.getElementById('admMonthlyFeeInput')?.value || 0) || 0;
+      const ann = Number(document.getElementById('admAnnualChargesInput')?.value || 0) || 0;
+      const stat = Number(document.getElementById('admStationaryChargesInput')?.value || 0) || 0;
+      const disc = Number(document.getElementById('admDiscountInput')?.value || 0) || 0;
+      const total = Math.max(0, adm + mon + ann + stat - disc);
+
+      appState.admFeeAmount = adm;
+      appState.admMonthlyFee = mon;
+      appState.admAnnualCharges = ann;
+      appState.admStationaryCharges = stat;
+      appState.admDiscount = disc;
+
+      const totalFormatted = 'PKR ' + total.toLocaleString();
+      const autoTotalEl = document.getElementById('admAutoTotalInput');
+      if (autoTotalEl) autoTotalEl.value = totalFormatted;
+
+      const amtSpan = document.getElementById('challanFeeAmt');
+      if (amtSpan) amtSpan.textContent = totalFormatted;
+
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = 'PKR ' + Number(val || 0).toLocaleString();
+      };
+      setTxt('challanBreakdownAdm', adm);
+      setTxt('challanBreakdownMon', mon);
+      setTxt('challanBreakdownAnn', ann);
+      setTxt('challanBreakdownStat', stat);
+      setTxt('challanBreakdownDisc', disc);
+    };
+
+    ['admChallanFeeInput', 'admMonthlyFeeInput', 'admAnnualChargesInput', 'admStationaryChargesInput', 'admDiscountInput'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', recalculateChallan);
+    });
+    recalculateChallan();
+
+    document.getElementById('admPrintChallanBtn')?.addEventListener('click', () => window.print());
+    document.getElementById('admPrintIdBtn')?.addEventListener('click', () => window.print());
 
     document.getElementById('admPrintChallanBtn')?.addEventListener('click', () => window.print());
     document.getElementById('admPrintIdBtn')?.addEventListener('click', () => window.print());
