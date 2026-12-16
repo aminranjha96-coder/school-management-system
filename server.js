@@ -785,13 +785,11 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">Leave Records: ' +
         leaveCount +
         '</div></div>' +
-        '<div style="padding:12px 14px;border-radius:10px;background:#1e3a8a;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">SELECTED SCOPE</div><div style="font-size:16px;font-weight:800;margin-top:4px;">' +
-        safeClassLabel +
-        '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">Date: ' +
-        activeDate +
-        '</div></div>' +
-        '<div style="padding:12px 14px;border-radius:10px;background:#0284c7;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">LIVE ATTENDANCE STATUS</div><div style="font-size:16px;font-weight:800;margin-top:4px;">' +
-        liveStatusLabel +
+     '<div style="padding:12px 14px;border-radius:10px;background:' + (consecutive2Plus.length > 0 ? '#991b1b' : '#1e3a8a') + ';color:#fff;border:2px solid ' + (consecutive2Plus.length > 0 ? '#fca5a5' : '#3b82f6') + ';"><div style="font-size:11px;font-weight:700;opacity:0.95;">2+ DAYS ABSENT ALERT</div><div style="font-size:18px;font-weight:800;margin-top:3px;">' +
+consecutive2Plus.length + ' Students' +
+'</div><div style="font-size:11px;opacity:0.95;margin-top:2px;">' +
+(consecutive2Plus.length > 0 ? consecutive2Plus[0].student.full_name + ' (' + consecutive2Plus[0].streak + 'd)' : 'Scope: ' + safeClassLabel) +
+'</div></div>' +
         '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">' +
         activeTabTitle +
         '</div></div>' +
@@ -2489,7 +2487,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const adjustments = ov.adjustments || [];
     const refunds = ov.refunds || [];
     const notifications = ov.notifications || [];
-
+const alertHistory = ov.alertHistory || ov.notifications || [];
     const familyById = {};
     families.forEach((f) => { familyById[f.id] = f; });
     const studentById = {};
