@@ -463,12 +463,83 @@ const PRESET_CLASSES = [
 ];
 
 function buildClassOptions(dbClasses) {
-  const list = Array.isArray(dbClasses) && dbClasses.length ? dbClasses : PRESET_CLASSES;
-  return list
-    .map((c) => {
-      const label = (c.class_name || '') + ' - ' + (c.section_name || '');
-      return '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>';
-    })
+  const baseList = Array.isArray(dbClasses) && dbClasses.length ? dbClasses : PRESET_CLASSES;
+
+  const fallbackSectionsByKey = {
+    'prep': ['Butterfly', 'Rainbow', 'Dolphin'],
+    'grade 1': ['Rose', 'Tulip', 'Marigold'],
+    'class 1': ['Rose', 'Tulip', 'Marigold'],
+    'grade 2': ['Rose', 'Tulip', 'Marigold'],
+    'class 2': ['Rose', 'Tulip', 'Marigold'],
+    'grade 3': ['Rose', 'Tulip', 'Marigold'],
+    'class 3': ['Rose', 'Tulip', 'Marigold'],
+    'grade 4': ['Rose', 'Tulip', 'Marigold'],
+    'class 4': ['Rose', 'Tulip', 'Marigold'],
+    'grade 5': ['Limelight', 'Sapphire'],
+    'class 5': ['Limelight', 'Sapphire'],
+    'grade 6': ['Limelight', 'Sapphire'],
+    'class 6': ['Limelight', 'Sapphire'],
+    'grade 7': ['Limelight', 'Sapphire'],
+    'class 7': ['Limelight', 'Sapphire'],
+    'pre-9th': ['Biology', 'Computer'],
+    '9th': ['Biology', 'Computer'],
+    '10th': ['Biology', 'Computer']
+  };
+
+  const normalizeClassKey = (val) =>
+    String(val || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+
+  const formatted = baseList.flatMap((c) => {
+    if (typeof c === 'string') {
+      const s = c.trim();
+      return s && s !== '-' ? [s] : [];
+    }
+
+    const clsRaw = String(c.class_name || c.class || c.grade || c.name || c.title || '').trim();
+    const secRaw = String(c.section_name || c.section || c.sec || c.section_title || '').trim();
+
+    if (!clsRaw || clsRaw === '-') return [];
+
+    if (secRaw && secRaw !== '-' && secRaw.toLowerCase() !== 'undefined' && secRaw.toLowerCase() !== 'null') {
+      return [clsRaw + ' - ' + secRaw];
+    }
+
+    const normCls = normalizeClassKey(clsRaw);
+    const extraSecs = fallbackSectionsByKey[normCls];
+    if (extraSecs && extraSecs.length) {
+      return extraSecs.map((sec) => clsRaw + ' - ' + sec);
+    }
+
+    const altKey = normCls.startsWith('grade ')
+      ? normCls.replace(/^grade\s+/, 'class ')
+      : normCls.replace(/^class\s+/, 'grade ');
+    const altSecs = fallbackSectionsByKey[altKey];
+    if (altSecs && altSecs.length) {
+      return altSecs.map((sec) => clsRaw + ' - ' + sec);
+    }
+
+    const matchedPresets = (Array.isArray(PRESET_CLASSES) ? PRESET_CLASSES : []).filter((p) => {
+      const pCls = normalizeClassKey(p.class_name);
+      return pCls === normCls || pCls === altKey;
+    });
+
+    if (matchedPresets.length) {
+      return matchedPresets
+        .map((p) => String(p.section_name || '').trim())
+        .filter(Boolean)
+        .map((sec) => clsRaw + ' - ' + sec);
+    }
+
+    return [clsRaw];
+  });
+
+  const uniqueOptions = [...new Set(formatted)];
+
+  return uniqueOptions
+    .map((label) => '<option value="' + label.replace(/"/g, '&quot;') + '">' + label + '</option>')
     .join('');
 }
 
