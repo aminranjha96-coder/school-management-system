@@ -1335,7 +1335,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         : s;
     };
 
-    const buildBilingualWhatsAppText = (info) => {
+   const buildBilingualWhatsAppText = (info) => {
       const stName = info.student_name || 'Student';
       const stUrdu = info.student_urdu_name ? ' (' + info.student_urdu_name + ')' : '';
       const cls = info.class_name || 'Class';
@@ -1343,20 +1343,21 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       const dob = formatToDDMMYYYY(info.dob);
       const doa = formatToDDMMYYYY(info.doa || new Date().toISOString().slice(0, 10));
 
-      return (
-        'Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!\n' +
-        'Admission Confirmation:\n' +
-        '• Student Name: ' + stName + stUrdu + '\n' +
-        '• Class: ' + cls + ' | Section: ' + sec + '\n' +
-        '• Date of Birth (DOB): ' + dob + '\n' +
-        '• Date of Admission (DOA): ' + doa + '\n\n' +
-        'دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!\n' +
-        'داخلے کی تصدیق:\n' +
-        '• طالب علم کا نام: ' + (info.student_urdu_name || stName) + ' (' + stName + ')\n' +
-        '• کلاس: ' + cls + ' | سیکشن: ' + sec + '\n' +
-        '• تاریخِ پیدائش (DOB): ' + dob + '\n' +
+      return [
+        'Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!',
+        'Admission Confirmation:',
+        '• Student Name: ' + stName + stUrdu,
+        '• Class: ' + cls + ' | Section: ' + sec,
+        '• Date of Birth (DOB): ' + dob,
+        '• Date of Admission (DOA): ' + doa,
+        '',
+        'دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!',
+        'داخلے کی تصدیق:',
+        '• طالب علم کا نام: ' + (info.student_urdu_name || stName) + ' (' + stName + ')',
+        '• کلاس: ' + cls + ' | سیکشن: ' + sec,
+        '• تاریخِ پیدائش (DOB): ' + dob,
         '• تاریخِ داخلہ (DOA): ' + doa
-      );
+      ].join('\\n');
     };
     const ovRes = await fetch('/api/admission/overview', {
       headers: { 'x-user-role': appState.admRole, 'x-user-name': appState.admRole }
