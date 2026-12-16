@@ -407,7 +407,8 @@ app.get('/', (req, res) => {
   <script src="/module-renderer.js"></script>
 </body>
 </html>`);
-});const MODULE_RENDERER_JS = `
+});
+const MODULE_RENDERER_JS = `
 const PRESET_CLASSES = [
   { class_name: 'Play Group', section_name: 'Butterfly' },
   { class_name: 'Play Group', section_name: 'Rainbow' },
@@ -1603,7 +1604,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(MODULE_RENDERER_JS);
-});// ============================================================================
+});
+// ============================================================================
 // ATTENDANCE & REPORTS BACKEND API (/api/attendance/:action)
 // ============================================================================
 app.all('/api/attendance/:action', async (req, res) => {
