@@ -1229,10 +1229,14 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const normalizeAndValidateWhatsApp = (rawVal) => {
       const cleaned = String(rawVal || '').trim().replace(/[\s()\-]/g, '');
       let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
-      if (/^03\d{9}$/.test(digits)) digits = '92' + digits.slice(1);
-      return { isValid: /^923\d{9}$/.test(digits), normalized: digits };
+      if (/^03\d{9}$/.test(digits)) {
+        digits = '92' + digits.slice(1);
+      }
+      return {
+        isValid: /^923\d{9}$/.test(digits),
+        normalized: digits
+      };
     };
-
     const transliterateEnglishToUrdu = (engName) => {
       const text = String(engName || '').trim();
       if (!text) return '';
@@ -1513,7 +1517,10 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
               '<input name="father_name" placeholder="Father Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="father_cnic" placeholder="Father CNIC (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="father_mobile" placeholder="Father Mobile (03XXXXXXXXX) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+          '<input id="admFatherWaInput" name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<small id="admFatherWaStatus" style="font-size:11px;color:#475569;">Optional: if empty, Father Mobile will be used for WhatsApp.</small>' +
+        '</div>' +
               '<input name="mother_name" placeholder="Mother Name (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="mother_mobile" placeholder="Mother Mobile (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
             '</div>' +
@@ -1686,6 +1693,50 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       return j;
     };
 
+   const waInput = document.getElementById('admFatherWaInput');
+    const waStatusEl = document.getElementById('admFatherWaStatus');
+    const validateFatherWaField = () => {
+      if (!waInput || !waStatusEl) return true;
+      const raw = String(waInput.value || '').trim();
+      if (!raw) {
+        waInput.style.borderColor = '#cbd5e1';
+        waStatusEl.style.color = '#475569';
+        waStatusEl.textContent = 'Optional: if empty, Father Mobile will be used for WhatsApp.';
+        return true;
+      }
+      const chk = normalizeAndValidateWhatsApp(raw);
+      if (chk.isValid) {
+        waInput.style.borderColor = '#16a34a';
+        waStatusEl.style.color = '#15803d';
+        waStatusEl.textContent = 'Valid WhatsApp: +' + chk.normalized;
+        return true;
+      }
+      waInput.style.borderColor = '#dc2626';
+      waStatusEl.style.color = '#dc2626';
+      waStatusEl.textContent = 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.';
+      return false;
+    };
+    waInput?.addEventListener('input', validateFatherWaField);
+
+    const waEditPhoneEl = document.getElementById('waEditPhone');
+    const validateComposerPhone = () => {
+      if (!waEditPhoneEl) return true;
+      const chk = normalizeAndValidateWhatsApp(waEditPhoneEl.value);
+      waEditPhoneEl.style.borderColor = chk.isValid ? '#16a34a' : '#dc2626';
+      return chk.isValid;
+    };
+    waEditPhoneEl?.addEventListener('input', () => {
+      validateComposerPhone();
+      syncWhatsAppComposer();
+    });
+
+    document.getElementById('admWaDirectLink')?.addEventListener('click', (e) => {
+      if (!validateComposerPhone()) {
+        e.preventDefault();
+        alert('Invalid WhatsApp number in message box. Use 03XXXXXXXXX or 923XXXXXXXXX.');
+      }
+    });
+
     document.getElementById('newAdmissionForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const dataObj = Object.fromEntries(new FormData(e.target).entries());
@@ -1694,10 +1745,65 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         alert('Invalid Father Mobile number. Use 03XXXXXXXXX or 923XXXXXXXXX.');
         return;
       }
+      if (!validateFatherWaField()) {
+        alert('Invalid Father WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.');
+        return;
+      }
       dataObj.father_mobile = mobChk.normalized;
-      const waSrc = dataObj.father_whatsapp ? normalizeAndValidateWhatsApp(dataObj.father_whatsapp) : mobChk;
-      dataObj.father_whatsapp = waSrc.isValid ? waSrc.normalized : mobChk.normalized;
-      if (!dataObj.student_urdu_name) {
+      const waSrc = String(dataObj.father_whatsapp || '').trim()
+        ? normalizeAndValidateWhatsApp(dataObj.father_whatsapp)
+        : mobChk;
+      dataObj.father_whatsapp = waSrc.normalized;
+      const chk = normalizeAndValidateWhatsApp(raw);
+      if (chk.isValid) {
+        waInput.style.borderColor = '#16a34a';
+        waStatusEl.style.color = '#15803d';
+        waStatusEl.textContent = 'Valid WhatsApp: +' + chk.normalized;
+        return true;
+      }
+      waInput.style.borderColor = '#dc2626';
+      waStatusEl.style.color = '#dc2626';
+      waStatusEl.textContent = 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.';
+      return false;
+    };
+    waInput?.addEventListener('input', validateFatherWaField);
+
+    const waEditPhoneEl = document.getElementById('waEditPhone');
+    const validateComposerPhone = () => {
+      if (!waEditPhoneEl) return true;
+      const chk = normalizeAndValidateWhatsApp(waEditPhoneEl.value);
+      waEditPhoneEl.style.borderColor = chk.isValid ? '#16a34a' : '#dc2626';
+      return chk.isValid;
+    };
+    waEditPhoneEl?.addEventListener('input', () => {
+      validateComposerPhone();
+      syncWhatsAppComposer();
+    });
+
+    document.getElementById('admWaDirectLink')?.addEventListener('click', (e) => {
+      if (!validateComposerPhone()) {
+        e.preventDefault();
+        alert('Invalid WhatsApp number in message box. Use 03XXXXXXXXX or 923XXXXXXXXX.');
+      }
+    });
+
+    document.getElementById('newAdmissionForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const dataObj = Object.fromEntries(new FormData(e.target).entries());
+      const mobChk = normalizeAndValidateWhatsApp(dataObj.father_mobile);
+      if (!mobChk.isValid) {
+        alert('Invalid Father Mobile number. Use 03XXXXXXXXX or 923XXXXXXXXX.');
+        return;
+      }
+      if (!validateFatherWaField()) {
+        alert('Invalid Father WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.');
+        return;
+      }
+      dataObj.father_mobile = mobChk.normalized;
+      const waSrc = String(dataObj.father_whatsapp || '').trim()
+        ? normalizeAndValidateWhatsApp(dataObj.father_whatsapp)
+        : mobChk;
+      dataObj.father_whatsapp = waSrc.normalized;      if (!dataObj.student_urdu_name) {
         dataObj.student_urdu_name = transliterateEnglishToUrdu(dataObj.student_full_name);
       }
 
