@@ -722,7 +722,13 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       const rawText =
         'Assalam-o-Alaikum, ' + stName + ' (' + stClass + ') has been absent for ' +
         daysOff + ' consecutive days (' + absentHistory + '). Please contact the school. — The Learning Zone School';
-
+const alertLogMeta = encodeURIComponent(JSON.stringify({
+  student: stName,
+  className: stClass,
+  days: daysOff,
+  history: absentHistory,
+  phone: rawPhone || 'N/A'
+}));
       const waUrl = waPhone ? 'https://wa.me/' + waPhone + '?text=' + encodeURIComponent(rawText) : '#';
       const smsUrl = rawPhone ? 'sms:' + rawPhone + '?body=' + encodeURIComponent(rawText) : '#';
 
@@ -736,8 +742,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
             '<div style="font-size:11px;color:#475569;margin-top:2px;">History: ' + absentHistory + '</div>' +
           '</td>' +
           '<td style="padding:7px 8px;border-bottom:1px solid #fecaca;white-space:nowrap;">' +
-            '<a href="' + waUrl + '" target="_blank" rel="noopener" style="display:inline-block;background:#16a34a;color:#fff;padding:4px 8px;border-radius:5px;text-decoration:none;font-size:11px;font-weight:700;margin-right:4px;">WhatsApp</a>' +
-            '<a href="' + smsUrl + '" style="display:inline-block;background:#0284c7;color:#fff;padding:4px 8px;border-radius:5px;text-decoration:none;font-size:11px;font-weight:700;">SMS</a>' +
+            '<a href="' + waUrl + '" target="_blank" rel="noopener" class="tlz-alert-log-trigger" data-channel="WhatsApp" data-meta="' + alertLogMeta + '" style="display:inline-block;background:#16a34a;color:#fff;padding:4px 8px;border-radius:5px;text-decoration:none;font-size:11px;font-weight:700;margin-right:4px;">WhatsApp</a>' +
+'<a href="' + smsUrl + '" class="tlz-alert-log-trigger" data-channel="SMS" data-meta="' + alertLogMeta + '" style="display:inline-block;background:#0284c7;color:#fff;padding:4px 8px;border-radius:5px;text-decoration:none;font-size:11px;font-weight:700;">SMS</a>' +
           '</td>' +
         '</tr>'
       );
@@ -751,7 +757,21 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           safeClassLabel +
           '): Students absent for more than 2 days are required to submit a leave/reason update to the administration.'
       );
+const savedAlertLogs = (() => {
+  try { return JSON.parse(localStorage.getItem('tlz_absent_alert_logs') || '[]'); }
+  catch (_) { return []; }
+})();
 
+const alertLogRowsHtml = savedAlertLogs.slice(0, 15).map((lg, i) =>
+  '<tr>' +
+    '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">' + (i + 1) + '</td>' +
+    '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">' + (lg.time || '-') + '</td>' +
+    '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;"><strong>' + (lg.student || '-') + '</strong> <small>(' + (lg.className || '') + ')</small></td>' +
+    '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;"><span style="background:#e2e8f0;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700;">' + (lg.channel || 'Alert') + '</span></td>' +
+    '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">' + (lg.phone || '-') + '</td>' +
+    '<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;">' + (lg.days || 2) + 'd (' + (lg.history || '') + ')</td>' +
+  '</tr>'
+).join('') || '<tr><td colspan="6" style="padding:8px;text-align:center;color:#64748b;">Abhi tak koi WhatsApp/SMS alert log nahi hua.</td></tr>';
       const dashboardHtml =
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;align-items:stretch;">' +
         '<div style="padding:12px 14px;border-radius:10px;background:#15803d;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">PRESENT TODAY</div><div style="font-size:20px;font-weight:800;margin-top:3px;">' +
@@ -795,7 +815,7 @@ twoPlusAbsentList.length + ' Students' +
         defaultWaText +
         '" target="_blank" rel="noopener" style="padding:5px 10px;border-radius:6px;background:#16a34a;color:#fff;text-decoration:none;font-size:11px;font-weight:700;">Send WhatsApp Notice</a>' +
         '</div>' +
-'<div style="font-size:12px;color:#64748b;margin-bottom:8px;">Students absent for 2 or more consecutive days (with absent dates history) can be alerted via WhatsApp or SMS.</div>' +        '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f8fafc;color:#475569;text-align:left;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">#</th><th style="padding:6px;">Student</th><th style="padding:6px;">Class</th><th style="padding:6px;">Absent</th><th style="padding:6px;">Action</th></tr></thead><tbody>' +
+'<div style="font-size:12px;color:#64748b;margin-bottom:8px;">Students absent for 2 or more consecutive days (with absent dates history) can be alerted via WhatsApp or SMS.</div>' + '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f8fafc;color:#475569;text-align:left;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">#</th><th style="padding:6px;">Student</th><th style="padding:6px;">Class</th><th style="padding:6px;">Absent</th><th style="padding:6px;">Action</th></tr></thead><tbody>' +
         twoPlusRowsHtml +
         '</tbody></table></div>' +
         '</div>' +
@@ -819,7 +839,15 @@ twoPlusAbsentList.length + ' Students' +
         '</td></tr></tbody>' +
         '</table>' +
         '</div>' +
-        '</div>';
+        '</div>' +
+'<div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;margin-top:12px;">' +
+  '<div style="font-weight:700;font-size:14px;color:#0f172a;margin-bottom:6px;">WhatsApp / SMS Alert Log History</div>' +
+  '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+    '<thead><tr style="background:#f8fafc;color:#475569;text-align:left;">' +
+      '<th style="padding:6px 8px;">#</th><th style="padding:6px 8px;">Date/Time</th><th style="padding:6px 8px;">Student</th><th style="padding:6px 8px;">Channel</th><th style="padding:6px 8px;">Phone</th><th style="padding:6px 8px;">Absent Info</th>' +
+    '</tr></thead><tbody>' + alertLogRowsHtml + '</tbody>' +
+  '</table></div>' +
+'</div>';
 
       const tabButtonsHtml =
         '<button type="button" class="att-subtab-btn" data-att-idx="dash" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
@@ -846,8 +874,65 @@ twoPlusAbsentList.length + ' Students' +
               '</button>'
             );
           })
-          .join('');
+          .join('')+.join('') +
+'<button type="button" class="att-subtab-btn" data-att-idx="monthly" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
+(activeSubTab === 'monthly' ? '#2563eb' : '#cbd5e1') +
+';background:' +
+(activeSubTab === 'monthly' ? '#2563eb' : '#f8fafc') +
+';color:' +
+(activeSubTab === 'monthly' ? '#ffffff' : '#334155') +
+';">Monthly Attendance Report</button>';
+const defaultFromDate = activeDate.slice(0, 8) + '01';
+const defaultToDate = activeDate;
+const selFromDate = appState.attRangeFrom || defaultFromDate;
+const selToDate = appState.attRangeTo || defaultToDate;
 
+const rangePool = (typeof recentAtt !== 'undefined' && Array.isArray(recentAtt) && recentAtt.length)
+  ? recentAtt
+  : (typeof stuAttRows !== 'undefined' && Array.isArray(stuAttRows) ? stuAttRows : []);
+
+const rangeRecords = rangePool.filter((rec) => {
+  const dt = String(rec.attendance_date || '');
+  return (!selFromDate || dt >= selFromDate) && (!selToDate || dt <= selToDate);
+});
+
+const monthlyRowsHtml = (filteredStudents || []).map((st, idx) => {
+  const stRecs = rangeRecords.filter((rec) => String(rec.student_id) === String(st.id));
+  const pDays = stRecs.filter((rec) => String(rec.status || '').toLowerCase() === 'present').length;
+  const aDays = stRecs.filter((rec) => String(rec.status || '').toLowerCase() === 'absent').length;
+  const lDays = stRecs.filter((rec) => ['leave', 'late'].includes(String(rec.status || '').toLowerCase())).length;
+  const markedTotal = pDays + aDays + lDays;
+  const attPct = markedTotal > 0 ? Math.round((pDays / markedTotal) * 100) : 0;
+
+  return (
+    '<tr>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + (idx + 1) + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;"><strong>' + (st.full_name || '-') + '</strong></td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + ([st.class_name, st.section_name].filter(Boolean).join(' - ') || '-') + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#15803d;font-weight:700;">' + pDays + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b91c1c;font-weight:700;">' + aDays + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b45309;font-weight:700;">' + lDays + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">' + attPct + '%</td>' +
+    '</tr>'
+  );
+}).join('') || '<tr><td colspan="7" style="padding:10px;text-align:center;color:#64748b;">Selected date range mein koi record nahi mila.</td></tr>';
+
+const monthlyReportHtml =
+  '<div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;">' +
+    '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
+      '<div style="font-weight:700;font-size:15px;color:#0f172a;">Monthly Attendance Report (' + selFromDate + ' to ' + selToDate + ')</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+        '<label style="font-size:12px;font-weight:600;">From: <input type="date" id="attRangeFromInput" value="' + selFromDate + '" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<label style="font-size:12px;font-weight:600;">To: <input type="date" id="attRangeToInput" value="' + selToDate + '" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<button type="button" id="attApplyRangeBtn" style="padding:5px 12px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Apply Range</button>' +
+      '</div>' +
+    '</div>' +
+    '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+      '<thead><tr style="background:#f8fafc;color:#475569;text-align:left;">' +
+        '<th style="padding:7px 8px;">#</th><th style="padding:7px 8px;">Student</th><th style="padding:7px 8px;">Class</th><th style="padding:7px 8px;">Present</th><th style="padding:7px 8px;">Absent</th><th style="padding:7px 8px;">Leave/Late</th><th style="padding:7px 8px;">Attendance %</th>' +
+      '</tr></thead><tbody>' + monthlyRowsHtml + '</tbody>' +
+    '</table></div>' +
+  '</div>';
       container.innerHTML =
         '<div class="card" style="padding:18px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
@@ -875,20 +960,32 @@ twoPlusAbsentList.length + ' Students' +
         '</select></label>' +
         '</div>' +
         (activeSubTab === 'dash'
-          ? dashboardHtml
-          : '<div style="overflow-x:auto;">' +
-            '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
-            '<thead><tr style="background:#1e3548;color:#fff;"><th style="padding:9px;text-align:left;">#</th><th style="padding:9px;text-align:left;">Adm No</th><th style="padding:9px;text-align:left;">Student Name</th><th style="padding:9px;text-align:left;">Family Code</th><th style="padding:9px;text-align:left;">Status</th></tr></thead>' +
-            '<tbody>' +
-            cleanRowsHtml +
-            '</tbody>' +
-            '</table>' +
-            '</div>') +
+  ? dashboardHtml
+  : (activeSubTab === 'monthly'
+    ? monthlyReportHtml
+    : '<div style="overflow-x:auto;">' +
+      '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+      '<thead><tr style="background:#1e3548;color:#fff;"><th style="padding:9px;text-align:left;">#</th><th style="padding:9px;text-align:left;">Adm No</th><th style="padding:9px;text-align:left;">Student Name</th><th style="padding:9px;text-align:left;">Family Code</th><th style="padding:9px;text-align:left;">Status</th></tr></thead>' +
+      '<tbody>' +
+      cleanRowsHtml +
+      '</tbody>' +
+      '</table>' +
+      '</div>')) +
         '<p style="margin-top:10px;font-size:12px;color:#475569;">Leave records loaded: ' +
         leaveCount +
         '</p>' +
         '</div>';
-
+const applyRangeBtn = document.getElementById('attApplyRangeBtn');
+if (applyRangeBtn) {
+  applyRangeBtn.addEventListener('click', () => {
+    const fromEl = document.getElementById('attRangeFromInput');
+    const toEl = document.getElementById('attRangeToInput');
+    appState.attRangeFrom = fromEl ? fromEl.value : '';
+    appState.attRangeTo = toEl ? toEl.value : '';
+    appState.attActiveTab = 'monthly';
+    window.renderSchoolModule('attendance', container, appState);
+  });
+}
       const classSel = document.getElementById('attClassSel');
       if (classSel) {
         if (selectedClassLabel && !String(selectedClassLabel).includes('undefined')) {
@@ -913,7 +1010,20 @@ twoPlusAbsentList.length + ' Students' +
           window.renderSchoolModule('attendance', container, appState);
         });
       });
-
+container.querySelectorAll('.tlz-alert-log-trigger').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    try {
+      const meta = JSON.parse(decodeURIComponent(btn.getAttribute('data-meta') || '{}'));
+      const logItem = Object.assign({}, meta, {
+        channel: btn.getAttribute('data-channel') || 'Alert',
+        time: new Date().toLocaleString('en-GB')
+      });
+      const existing = JSON.parse(localStorage.getItem('tlz_absent_alert_logs') || '[]');
+      existing.unshift(logItem);
+      localStorage.setItem('tlz_absent_alert_logs', JSON.stringify(existing.slice(0, 100)));
+    } catch (_) {}
+  });
+});
       const markAllBtn = document.getElementById('attMarkAllBtn');
       if (markAllBtn) {
         markAllBtn.addEventListener('click', () => {
