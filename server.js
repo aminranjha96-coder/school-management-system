@@ -1149,7 +1149,7 @@ if (exportCsvBtn) {
           '"' + String(r.name).replace(/"/g, '""') + '"',
           '"' + String(r.classLabel).replace(/"/g, '""') + '"',
           r.pDays,
-          r.aDays,
+        r.aDays,
           r.lDays,
           r.attPct + '%'
         ].join(',');
@@ -1180,10 +1180,11 @@ if (printReportBtn) {
     win.document.close();
     win.focus();
     win.print();
+ });
   });
-}      const classSel = document.getElementById('attClassSel');
-      if (classSel) {
-        if (selectedClassLabel && !String(selectedClassLabel).includes('undefined')) {
+}
+
+const classSel = document.getElementById('attClassSel');        if (selectedClassLabel && !String(selectedClassLabel).includes('undefined')) {
           classSel.value = selectedClassLabel;
         }
         classSel.addEventListener('change', (e) => {
