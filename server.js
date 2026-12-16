@@ -575,7 +575,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           .join('')
       : '<tr><td colspan="5">No students found for ' + (selectedClassLabel || 'selected class') + '.</td></tr>';
 
-  const safeClassLabel =
+ const safeClassLabel =
         selectedClassLabel && !String(selectedClassLabel).includes('undefined')
           ? selectedClassLabel
           : 'All Classes';
@@ -583,96 +583,275 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         typeof appState.attActiveTab !== 'undefined' ? String(appState.attActiveTab) : 'dash';
       const activeDate =
         appState.attSelectedDate || new Date().toISOString().slice(0, 10);
+      const activeStaff = appState.attSelectedStaff || 'All Staff';
       const cleanRowsHtml =
         typeof rowsHtml === 'string' && rowsHtml.includes('undefined - undefined')
           ? '<tr><td colspan="5" style="padding:14px;text-align:center;color:#64748b;">Select a Class & Section above to load students for attendance marking.</td></tr>'
           : rowsHtml;
       const leaveCount = Array.isArray(allLeaves) ? allLeaves.length : 0;
 
-      // Live attendance counts from rendered rows or loaded state (if available)
       const tempRowWrap = document.createElement('tbody');
       tempRowWrap.innerHTML = cleanRowsHtml || '';
       const dataRows = [...tempRowWrap.querySelectorAll('tr')].filter(
         (tr) => !tr.querySelector('td[colspan]')
       );
+
+      let presentCount = 0;
+      let absentCount = 0;
+      let leaveStatusCount = 0;
+      let lateCount = 0;
+
+      dataRows.forEach((tr) => {
+        const sel = tr.querySelector('select');
+        const val = String(sel ? sel.value : tr.textContent || '').trim().toLowerCase();
+        if (/^p$|^present$/i.test(val) || val.includes('present')) presentCount++;
+        else if (/^a$|^absent$/i.test(val) || val.includes('absent')) absentCount++;
+        else if (/^l$|^leave$/i.test(val) || val.includes('leave')) leaveStatusCount++;
+        else if (/late/i.test(val)) lateCount++;
+      });
+
+      const markedRowCount = presentCount + absentCount + leaveStatusCount + lateCount;
       const loadedStudentCount =
         Array.isArray(appState.attStudents) && appState.attStudents.length
           ? appState.attStudents.length
           : dataRows.length;
-      const markedRowCount = dataRows.filter((tr) => {
-        const sel = tr.querySelector('select');
-        const txt = (sel ? sel.value : tr.textContent || '').trim();
-        return /present|absent|leave|late|^p$|^a$|^l$/i.test(txt);
-      }).length;
+
       const liveStatusLabel =
         loadedStudentCount === 0
-          ? 'Pending'
+          ? 'Pending (0)'
           : markedRowCount >= loadedStudentCount
           ? 'Marked (' + markedRowCount + '/' + loadedStudentCount + ')'
           : 'Pending (' + markedRowCount + '/' + loadedStudentCount + ')';
+
       const activeTabTitle =
         activeSubTab === 'dash'
-          ? 'Dashboard'
+          ? '0. Dashboard'
           : (attTabs[Number(activeSubTab)] && attTabs[Number(activeSubTab)].label) ||
             'Tab #' + activeSubTab;
 
+      // Students absent for more than 2 days (3+ days)
+      const twoPlusAbsentList = Array.isArray(appState.attAbsentStreak)
+        ? appState.attAbsentStreak.filter((item) => Number(item.absent_days || item.days || 0) > 2)
+        : [];
+
+      const twoPlusRowsHtml = twoPlusAbsentList.length
+        ? twoPlusAbsentList
+            .map((st, idx) => {
+              const stName = st.student_name || st.full_name || st.name || 'Student';
+              const stClass = st.class_name || safeClassLabel;
+              const daysOff = Number(st.absent_days || st.days || 3);
+              const rawPhone = String(st.phone || st.whatsapp || st.parent_phone || '').replace(
+                /[^\d]/g,
+                ''
+              );
+              const waPhone = rawPhone.startsWith('03')
+                ? '92' + rawPhone.slice(1)
+                : rawPhone;
+              const waMsg = encodeURIComponent(
+                'Assalam-o-Alaikum, ' +
+                  stName +
+                  ' (' +
+                  stClass +
+                  ') has been absent for ' +
+                  daysOff +
+                  ' days as of ' +
+                  activeDate +
+                  ' at The Learning Zone School (Adda 143 Murad, Hasilpur). Please contact the school office.'
+              );
+              const waUrl = waPhone
+                ? 'https://wa.me/' + waPhone + '?text=' + waMsg
+                : 'https://wa.me/?text=' + waMsg;
+
+              return (
+                '<tr style="border-bottom:1px solid #f1f5f9;">' +
+                '<td style="padding:7px;">' +
+                (idx + 1) +
+                '</td>' +
+                '<td style="padding:7px;font-weight:600;">' +
+                stName +
+                '</td>' +
+                '<td style="padding:7px;">' +
+                stClass +
+                '</td>' +
+                '<td style="padding:7px;color:#dc2626;font-weight:700;">' +
+                daysOff +
+                ' Days</td>' +
+                '<td style="padding:7px;"><a href="' +
+                waUrl +
+                '" target="_blank" rel="noopener" style="display:inline-block;padding:4px 9px;border-radius:6px;background:#16a34a;color:#fff;text-decoration:none;font-size:11px;font-weight:700;">WhatsApp Alert</a></td>' +
+                '</tr>'
+              );
+            })
+            .join('')
+        : '<tr><td colspan="5" style="padding:10px;color:#64748b;text-align:center;">No students with > 2 days absent loaded for ' +
+          activeDate +
+          '. Quick alert ready below.</td></tr>';
+
+      const defaultWaText = encodeURIComponent(
+        'Assalam-o-Alaikum, Attendance Notice from The Learning Zone School (Adda 143 Murad, Hasilpur) for ' +
+          activeDate +
+          ' (' +
+          safeClassLabel +
+          '): Students absent for more than 2 days are required to submit a leave/reason update to the administration.'
+      );
+
       const dashboardHtml =
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:12px;">' +
-        '<div style="padding:14px;border-radius:10px;background:#1e3a8a;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">TOTAL LEAVE RECORDS</div><div style="font-size:22px;font-weight:800;margin-top:4px;">' +
-        leaveCount +
-        '</div></div>' +
-        '<div style="padding:14px;border-radius:10px;background:#15803d;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">SELECTED SCOPE</div><div style="font-size:18px;font-weight:800;margin-top:4px;">' +
-        safeClassLabel +
-        '</div></div>' +
-        '<div style="padding:14px;border-radius:10px;background:#b91c1c;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">ATTENDANCE DATE</div><div style="font-size:18px;font-weight:800;margin-top:4px;">' +
-        activeDate +
-        '</div></div>' +
-        '<div style="padding:14px;border-radius:10px;background:#0f766e;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">ACTIVE STAFF</div><div style="font-size:18px;font-weight:800;margin-top:4px;">' +
-       '<div style="padding:14px;border-radius:10px;background:#0284c7;color:#fff;">' +
-        '<div style="font-size:11px;font-weight:700;opacity:0.9;">LIVE ATTENDANCE STATUS</div>' +
-        '<div style="font-size:18px;font-weight:800;margin-top:4px;">' +
-        liveStatusLabel +
-        '</div>' +
-        '<div style="font-size:11px;opacity:0.9;margin-top:3px;">View: ' +
-        activeTabTitle +
-        ' | Students: ' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;align-items:stretch;">' +
+        '<div style="padding:12px 14px;border-radius:10px;background:#15803d;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">PRESENT TODAY</div><div style="font-size:20px;font-weight:800;margin-top:3px;">' +
+        presentCount +
+        '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">Loaded: ' +
         loadedStudentCount +
-        '</div>' +
-        '</div>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">' +
-        '<div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;"><div style="font-size:11px;color:#64748b;font-weight:700;">STATUS CODES</div><div style="font-size:15px;font-weight:800;color:#16a34a;margin-top:2px;">P / A / L / Late</div></div>' +
-        '<div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;"><div style="font-size:11px;color:#64748b;font-weight:700;">LEAVE REQUESTS</div><div style="font-size:15px;font-weight:800;color:#dc2626;margin-top:2px;">' +
+        '</div></div>' +
+        '<div style="padding:12px 14px;border-radius:10px;background:#b91c1c;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">ABSENT TODAY</div><div style="font-size:20px;font-weight:800;margin-top:3px;">' +
+        absentCount +
+        '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">>2 Days Flagged: ' +
+        twoPlusAbsentList.length +
+        '</div></div>' +
+        '<div style="padding:12px 14px;border-radius:10px;background:#d97706;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">LEAVE / LATE</div><div style="font-size:20px;font-weight:800;margin-top:3px;">' +
+        leaveStatusCount +
+        ' / ' +
+        lateCount +
+        '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">Leave Records: ' +
         leaveCount +
         '</div></div>' +
-        '<div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;"><div style="font-size:11px;color:#64748b;font-weight:700;">SESSION</div><div style="font-size:15px;font-weight:800;color:#1e3a8a;margin-top:2px;">2026-2027</div></div>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:14px;">' +
-        '<div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;">' +
-        '<div style="font-weight:700;font-size:14px;margin-bottom:8px;color:#0f172a;">Daily Attendance & Leave Overview</div>' +
-        '<div style="font-size:12px;color:#475569;margin-bottom:8px;">Date: <strong>' +
-        activeDate +
-        '</strong> | Scope: <strong>' +
+        '<div style="padding:12px 14px;border-radius:10px;background:#1e3a8a;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">SELECTED SCOPE</div><div style="font-size:16px;font-weight:800;margin-top:4px;">' +
         safeClassLabel +
-        '</strong></div>' +
-        '<div style="height:10px;background:#fee2e2;border-radius:999px;overflow:hidden;"><div style="width:85%;height:100%;background:#16a34a;"></div></div>' +
-        '<div style="font-size:12px;color:#64748b;margin-top:6px;">Use Section-Wise Student Attendance tab to mark & save daily records.</div>' +
+        '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">Date: ' +
+        activeDate +
+        '</div></div>' +
+        '<div style="padding:12px 14px;border-radius:10px;background:#0284c7;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:0.9;">LIVE ATTENDANCE STATUS</div><div style="font-size:16px;font-weight:800;margin-top:4px;">' +
+        liveStatusLabel +
+        '</div><div style="font-size:11px;opacity:0.9;margin-top:2px;">' +
+        activeTabTitle +
+        '</div></div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">' +
+        '<span style="font-size:12px;font-weight:700;color:#334155;margin-right:4px;">Quick Jump:</span>' +
+        '<button type="button" class="att-subtab-btn" data-att-idx="0" style="padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;font-weight:600;cursor:pointer;">Mark Student Attendance</button>' +
+        '<button type="button" class="att-subtab-btn" data-att-idx="1" style="padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;font-weight:600;cursor:pointer;">Absent Tracker</button>' +
+        '<button type="button" class="att-subtab-btn" data-att-idx="2" style="padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;font-weight:600;cursor:pointer;">Staff Attendance</button>' +
+        '<button type="button" class="att-subtab-btn" data-att-idx="5" style="padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;font-weight:600;cursor:pointer;">Daily Summary</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:12px;align-items:start;">' +
+        '<div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
+        '<div style="font-weight:700;font-size:14px;color:#0f172a;">Absent > 2 Days — WhatsApp Alert</div>' +
+        '<a href="https://wa.me/?text=' +
+        defaultWaText +
+        '" target="_blank" rel="noopener" style="padding:5px 10px;border-radius:6px;background:#16a34a;color:#fff;text-decoration:none;font-size:11px;font-weight:700;">Send WhatsApp Notice</a>' +
+        '</div>' +
+        '<div style="font-size:12px;color:#64748b;margin-bottom:8px;">Students absent for more than 2 days (3+ days) can be messaged directly on WhatsApp.</div>' +
+        '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f8fafc;color:#475569;text-align:left;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">#</th><th style="padding:6px;">Student</th><th style="padding:6px;">Class</th><th style="padding:6px;">Absent</th><th style="padding:6px;">Action</th></tr></thead><tbody>' +
+        twoPlusRowsHtml +
+        '</tbody></table></div>' +
         '</div>' +
         '<div style="padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;">' +
         '<div style="font-weight:700;font-size:14px;margin-bottom:8px;color:#0f172a;">Daily Summary Snapshot</div>' +
+        '<div style="font-size:12px;color:#475569;margin-bottom:8px;">Staff: <strong>' +
+        activeStaff +
+        '</strong> | Session: <strong>2026-2027</strong></div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
-        '<thead><tr style="border-bottom:1px solid #e2e8f0;color:#475569;text-align:left;"><th style="padding:6px;">Date</th><th style="padding:6px;">Class</th><th style="padding:6px;">Leaves</th><th style="padding:6px;">State</th></tr></thead>' +
+        '<thead><tr style="border-bottom:1px solid #e2e8f0;color:#475569;text-align:left;"><th style="padding:6px;">Date</th><th style="padding:6px;">Class</th><th style="padding:6px;">Present / Absent</th><th style="padding:6px;">Leaves</th></tr></thead>' +
         '<tbody><tr><td style="padding:6px;font-weight:700;">' +
         activeDate +
         '</td><td style="padding:6px;">' +
         safeClassLabel +
-        '</td><td style="padding:6px;color:#16a34a;font-weight:700;">' +
+        '</td><td style="padding:6px;font-weight:700;"><span style="color:#16a34a;">' +
+        presentCount +
+        '</span> / <span style="color:#dc2626;">' +
+        absentCount +
+        '</span></td><td style="padding:6px;font-weight:700;color:#d97706;">' +
         leaveCount +
-        '</td><td style="padding:6px;color:#2563eb;font-weight:700;">Ready</td></tr></tbody>' +
+        '</td></tr></tbody>' +
         '</table>' +
         '</div>' +
         '</div>';
 
+      const tabButtonsHtml =
+        '<button type="button" class="att-subtab-btn" data-att-idx="dash" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
+        (activeSubTab === 'dash' ? '#2563eb' : '#cbd5e1') +
+        ';background:' +
+        (activeSubTab === 'dash' ? '#2563eb' : '#f8fafc') +
+        ';color:' +
+        (activeSubTab === 'dash' ? '#ffffff' : '#334155') +
+        ';">0. Dashboard</button>' +
+        attTabs
+          .map((t, idx) => {
+            const isAct = activeSubTab === String(idx);
+            return (
+              '<button type="button" class="att-subtab-btn" data-att-idx="' +
+              idx +
+              '" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
+              (isAct ? '#2563eb' : '#cbd5e1') +
+              ';background:' +
+              (isAct ? '#2563eb' : '#f8fafc') +
+              ';color:' +
+              (isAct ? '#ffffff' : '#334155') +
+              ';">' +
+              t.label +
+              '</button>'
+            );
+          })
+          .join('');
+
+      container.innerHTML =
+        '<div class="card" style="padding:18px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
+        '<div>' +
+        '<h2 style="margin:0;color:#0f172a;">3. Attendance & Reports Module</h2>' +
+        '<div style="font-size:12px;color:#64748b;">The Learning Zone School — Adda 143 Murad, Hasilpur</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" id="attMarkAllBtn" style="padding:7px 12px;border-radius:7px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-weight:600;cursor:pointer;">Mark All Present</button>' +
+        '<button type="button" id="attSaveBtn" style="padding:7px 14px;border-radius:7px;border:none;background:#1e3548;color:#fff;font-weight:600;cursor:pointer;">Save Attendance</button>' +
+        '</div>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
+        tabButtonsHtml +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;padding:10px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">' +
+        '<label>Class & Section: <select id="attClassSel" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Classes</option>' +
+        classOptions +
+        '</select></label>' +
+        '<label>Date: <input type="date" id="attDateSel" value="' +
+        activeDate +
+        '" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<label>Staff: <select id="attStaffSel" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;">' +
+        staffOptions +
+        '</select></label>' +
+        '</div>' +
+        (activeSubTab === 'dash'
+          ? dashboardHtml
+          : '<div style="overflow-x:auto;">' +
+            '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+            '<thead><tr style="background:#1e3548;color:#fff;"><th style="padding:9px;text-align:left;">#</th><th style="padding:9px;text-align:left;">Adm No</th><th style="padding:9px;text-align:left;">Student Name</th><th style="padding:9px;text-align:left;">Family Code</th><th style="padding:9px;text-align:left;">Status</th></tr></thead>' +
+            '<tbody>' +
+            cleanRowsHtml +
+            '</tbody>' +
+            '</table>' +
+            '</div>') +
+        '<p style="margin-top:10px;font-size:12px;color:#475569;">Leave records loaded: ' +
+        leaveCount +
+        '</p>' +
+        '</div>';
+
+      const classSel = document.getElementById('attClassSel');
+      if (classSel) {
+        if (selectedClassLabel && !String(selectedClassLabel).includes('undefined')) {
+          classSel.value = selectedClassLabel;
+        }
+        classSel.addEventListener('change', (e) => {
+          appState.attSelectedClass = e.target.value;
+          window.renderSchoolModule('attendance', container, appState);
+        });
+      }
+
+      container.querySelectorAll('.att-subtab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.attActiveTab = btn.getAttribute('data-att-idx') || 'dash';
+          window.renderSchoolModule('attendance', container, appState);
+        });
+      });
       const tabButtonsHtml =
         '<button type="button" class="att-subtab-btn" data-att-idx="dash" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
         (activeSubTab === 'dash' ? '#2563eb' : '#cbd5e1') +
