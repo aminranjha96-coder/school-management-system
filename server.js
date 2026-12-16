@@ -980,7 +980,7 @@ const computedStudentRows = filteredMonthlyStudents.map((st, idx) => {
     lDays,
     attPct,
     html:
-      `<tr style="background:${rowBg};">` +
+    '<tr style="background:' + rowBg + ';">' +
         `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${idx + 1}</td>` +
         `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">${st.admission_no || st.adm_no || '-'}</td>` +
         `<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;"><strong>${st.full_name || '-'}</strong></td>` +
