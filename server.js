@@ -874,7 +874,7 @@ twoPlusAbsentList.length + ' Students' +
               '</button>'
             );
           })
-          .join('')+.join('') +
+         .join('') +
 '<button type="button" class="att-subtab-btn" data-att-idx="monthly" style="padding:7px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;border:1px solid ' +
 (activeSubTab === 'monthly' ? '#2563eb' : '#cbd5e1') +
 ';background:' +
