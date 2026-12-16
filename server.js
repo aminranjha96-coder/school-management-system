@@ -930,7 +930,7 @@ const rangeToClean = String(selToDate || '').slice(0, 10);
 const toDisplayDate = (isoStr) => {
   const clean = String(isoStr || '').slice(0, 10);
   const parts = clean.split('-');
-  return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : clean;
+return parts.length === 3 ? (parts[2] + '-' + parts[1] + '-' + parts[0]) : clean;
 };
 
 const filteredMonthlyStudents = monthlyStudentList.filter((st) => {
