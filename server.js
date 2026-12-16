@@ -706,57 +706,43 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         : [];
 
       const twoPlusRowsHtml = twoPlusAbsentList.length
-        ? twoPlusAbsentList
-            .map((st, idx) => {
-              const stName = st.student_name || st.full_name || st.name || 'Student';
-              const stClass = st.class_name || safeClassLabel;
-              const daysOff = Number(st.absent_days || st.days || 3);
-              const rawPhone = String(st.phone || st.whatsapp || st.parent_phone || '').replace(
-                /[^\d]/g,
-                ''
-              );
-              const waPhone = rawPhone.startsWith('03')
-                ? '92' + rawPhone.slice(1)
-                : rawPhone;
-              const waMsg = encodeURIComponent(
-                'Assalam-o-Alaikum, ' +
-                  stName +
-                  ' (' +
-                  stClass +
-                  ') has been absent for ' +
-                  daysOff +
-                  ' days as of ' +
-                  activeDate +
-                  ' at The Learning Zone School (Adda 143 Murad, Hasilpur). Please contact the school office.'
-              );
-              const waUrl = waPhone
-                ? 'https://wa.me/' + waPhone + '?text=' + waMsg
-                : 'https://wa.me/?text=' + waMsg;
+  ? twoPlusAbsentList.map((st, idx) => {
+      const stName = st.student_name || st.full_name || st.name || 'Student';
+      const stClass = st.class_name || safeClassLabel;
+      const daysOff = Number(st.absent_days || st.streak || st.days || 2);
+      const absentHistory = Array.isArray(st.absent_dates)
+        ? st.absent_dates.join(', ')
+        : (st.dates_history || st.last_absent_dates || ('Consecutive ' + daysOff + ' days'));
 
-              return (
-                '<tr style="border-bottom:1px solid #f1f5f9;">' +
-                '<td style="padding:7px;">' +
-                (idx + 1) +
-                '</td>' +
-                '<td style="padding:7px;font-weight:600;">' +
-                stName +
-                '</td>' +
-                '<td style="padding:7px;">' +
-                stClass +
-                '</td>' +
-                '<td style="padding:7px;color:#dc2626;font-weight:700;">' +
-                daysOff +
-                ' Days</td>' +
-                '<td style="padding:7px;"><a href="' +
-                waUrl +
-                '" target="_blank" rel="noopener" style="display:inline-block;padding:4px 9px;border-radius:6px;background:#16a34a;color:#fff;text-decoration:none;font-size:11px;font-weight:700;">WhatsApp Alert</a></td>' +
-                '</tr>'
-              );
-            })
-            .join('')
-        : '<tr><td colspan="5" style="padding:10px;color:#64748b;text-align:center;">No students with > 2 days absent loaded for ' +
-          activeDate +
-          '. Quick alert ready below.</td></tr>';
+      const rawPhone = String(st.phone || st.whatsapp || st.parent_phone || '').replace(/[^\d]/g, '');
+      const waPhone = rawPhone.startsWith('03')
+        ? '92' + rawPhone.slice(1)
+        : rawPhone;
+
+      const rawText =
+        'Assalam-o-Alaikum, ' + stName + ' (' + stClass + ') has been absent for ' +
+        daysOff + ' consecutive days (' + absentHistory + '). Please contact the school. — The Learning Zone School';
+
+      const waUrl = waPhone ? 'https://wa.me/' + waPhone + '?text=' + encodeURIComponent(rawText) : '#';
+      const smsUrl = rawPhone ? 'sms:' + rawPhone + '?body=' + encodeURIComponent(rawText) : '#';
+
+      return (
+        '<tr style="background:#fef2f2;">' +
+          '<td style="padding:7px 8px;border-bottom:1px solid #fecaca;">' + (idx + 1) + '</td>' +
+          '<td style="padding:7px 8px;border-bottom:1px solid #fecaca;"><strong>' + stName + '</strong></td>' +
+          '<td style="padding:7px 8px;border-bottom:1px solid #fecaca;">' + stClass + '</td>' +
+          '<td style="padding:7px 8px;border-bottom:1px solid #fecaca;">' +
+            '<span style="background:#dc2626;color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">' + daysOff + ' Days</span>' +
+            '<div style="font-size:11px;color:#475569;margin-top:2px;">History: ' + absentHistory + '</div>' +
+          '</td>' +
+          '<td style="padding:7px 8px;border-bottom:1px solid #fecaca;white-space:nowrap;">' +
+            '<a href="' + waUrl + '" target="_blank" rel="noopener" style="display:inline-block;background:#16a34a;color:#fff;padding:4px 8px;border-radius:5px;text-decoration:none;font-size:11px;font-weight:700;margin-right:4px;">WhatsApp</a>' +
+            '<a href="' + smsUrl + '" style="display:inline-block;background:#0284c7;color:#fff;padding:4px 8px;border-radius:5px;text-decoration:none;font-size:11px;font-weight:700;">SMS</a>' +
+          '</td>' +
+        '</tr>'
+      );
+    }).join('')
+  : '<tr><td colspan="5" style="padding:10px;text-align:center;color:#64748b;">No students with 2+ consecutive days absent loaded for ' + activeDate + '.</td></tr>';
 
       const defaultWaText = encodeURIComponent(
         'Assalam-o-Alaikum, Attendance Notice from The Learning Zone School (Adda 143 Murad, Hasilpur) for ' +
@@ -809,8 +795,7 @@ twoPlusAbsentList.length + ' Students' +
         defaultWaText +
         '" target="_blank" rel="noopener" style="padding:5px 10px;border-radius:6px;background:#16a34a;color:#fff;text-decoration:none;font-size:11px;font-weight:700;">Send WhatsApp Notice</a>' +
         '</div>' +
-        '<div style="font-size:12px;color:#64748b;margin-bottom:8px;">Students absent for more than 2 days (3+ days) can be messaged directly on WhatsApp.</div>' +
-        '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f8fafc;color:#475569;text-align:left;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">#</th><th style="padding:6px;">Student</th><th style="padding:6px;">Class</th><th style="padding:6px;">Absent</th><th style="padding:6px;">Action</th></tr></thead><tbody>' +
+'<div style="font-size:12px;color:#64748b;margin-bottom:8px;">Students absent for 2 or more consecutive days (with absent dates history) can be alerted via WhatsApp or SMS.</div>' +        '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f8fafc;color:#475569;text-align:left;border-bottom:1px solid #e2e8f0;"><th style="padding:6px;">#</th><th style="padding:6px;">Student</th><th style="padding:6px;">Class</th><th style="padding:6px;">Absent</th><th style="padding:6px;">Action</th></tr></thead><tbody>' +
         twoPlusRowsHtml +
         '</tbody></table></div>' +
         '</div>' +
