@@ -575,12 +575,12 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           .join('')
       : '<tr><td colspan="5">No students found for ' + (selectedClassLabel || 'selected class') + '.</td></tr>';
 
-   const safeClassLabel =
+  const safeClassLabel =
         selectedClassLabel && !String(selectedClassLabel).includes('undefined')
           ? selectedClassLabel
           : 'All Classes';
       const activeSubTab =
-        typeof appState.attActiveTab !== 'undefined' ? String(appState.attActiveTab) : '0';
+        typeof appState.attActiveTab !== 'undefined' ? String(appState.attActiveTab) : 'dash';
       const activeDate =
         appState.attSelectedDate || new Date().toISOString().slice(0, 10);
       const cleanRowsHtml =
@@ -588,6 +588,33 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           ? '<tr><td colspan="5" style="padding:14px;text-align:center;color:#64748b;">Select a Class & Section above to load students for attendance marking.</td></tr>'
           : rowsHtml;
       const leaveCount = Array.isArray(allLeaves) ? allLeaves.length : 0;
+
+      // Live attendance counts from rendered rows or loaded state (if available)
+      const tempRowWrap = document.createElement('tbody');
+      tempRowWrap.innerHTML = cleanRowsHtml || '';
+      const dataRows = [...tempRowWrap.querySelectorAll('tr')].filter(
+        (tr) => !tr.querySelector('td[colspan]')
+      );
+      const loadedStudentCount =
+        Array.isArray(appState.attStudents) && appState.attStudents.length
+          ? appState.attStudents.length
+          : dataRows.length;
+      const markedRowCount = dataRows.filter((tr) => {
+        const sel = tr.querySelector('select');
+        const txt = (sel ? sel.value : tr.textContent || '').trim();
+        return /present|absent|leave|late|^p$|^a$|^l$/i.test(txt);
+      }).length;
+      const liveStatusLabel =
+        loadedStudentCount === 0
+          ? 'Pending'
+          : markedRowCount >= loadedStudentCount
+          ? 'Marked (' + markedRowCount + '/' + loadedStudentCount + ')'
+          : 'Pending (' + markedRowCount + '/' + loadedStudentCount + ')';
+      const activeTabTitle =
+        activeSubTab === 'dash'
+          ? 'Dashboard'
+          : (attTabs[Number(activeSubTab)] && attTabs[Number(activeSubTab)].label) ||
+            'Tab #' + activeSubTab;
 
       const dashboardHtml =
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:12px;">' +
