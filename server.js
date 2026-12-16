@@ -1087,7 +1087,7 @@ const reRenderMonthlyTab = () => {
   }
 };
 
-const applyRangeBtn = document.getElementById('attApplyRangeBtn');
+applyRangeBtn = document.getElementById('attApplyRangeBtn');
 if (applyRangeBtn) {
   applyRangeBtn.addEventListener('click', () => {
     const fromEl = document.getElementById('attRangeFromInput');
