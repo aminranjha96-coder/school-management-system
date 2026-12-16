@@ -988,8 +988,8 @@ const computedStudentRows = filteredMonthlyStudents.map((st, idx) => {
       '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#15803d;font-weight:700;">' + pDays + '</td>' +
       '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b91c1c;font-weight:700;">' + aDays + '</td>' +
       '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b45309;font-weight:700;">' + lDays + '</td>' +
-      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + pctBadge + '</td>' +
-      `</tr>`
+     '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + pctBadge + '</td>' +
+      '</tr>'
   };
 });
 
