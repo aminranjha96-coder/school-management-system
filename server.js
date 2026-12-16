@@ -967,10 +967,9 @@ const computedStudentRows = filteredMonthlyStudents.map((st, idx) => {
 
   const isLow = markedTotal > 0 && attPct < 75;
   const rowBg = isLow ? '#fef2f2' : '#ffffff';
-  const pctBadge = isLow
-    ? `<span style="padding:2px 8px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:700;">${attPct}%</span>`
-    : `<span style="padding:2px 8px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;">${attPct}%</span>`;
-
+ const pctBadge = isLow
+    ? '<span style="padding:2px 8px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:700;">' + attPct + '%</span>'
+    : '<span style="padding:2px 8px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;">' + attPct + '%</span>';
   return {
     serial: idx + 1,
     admNo: st.admission_no || st.adm_no || '-',
