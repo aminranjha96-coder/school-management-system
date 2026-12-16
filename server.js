@@ -1215,24 +1215,146 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     return;
   }
 
-  // ==========================================================================
-  // 2. ADMISSION MODULE (Clean & Verified)
+// ==========================================================================
+  // 2. ADMISSION MODULE (Reordered, Same-Page Challan, Auto Urdu, Bilingual WA)
   // ==========================================================================
   if (key === 'admission') {
     const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant', 'Teacher'];
-    appState.admSubTab = appState.admSubTab || 'dashboard';
+    appState.admSubTab = appState.admSubTab || 'new_admission';
     appState.admRole = appState.admRole || 'Admin';
-    appState.admSearch = appState.admSearch || '';
-    appState.admSessionFilter = appState.admSessionFilter || '';
-    appState.admClassFilter = appState.admClassFilter || '';
-    appState.admStatusFilter = appState.admStatusFilter || '';
     appState.admFnSearch = appState.admFnSearch || 'FN-001';
+    appState.admFeeAmount = appState.admFeeAmount || 3000;
+    appState.admWaStudent = appState.admWaStudent || null;
 
     const normalizeAndValidateWhatsApp = (rawVal) => {
-      const cleaned = String(rawVal || '').trim().replace(/[\\s()\\-]/g, '');
+      const cleaned = String(rawVal || '').trim().replace(/[\s()\-]/g, '');
       let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
-      if (/^03\\d{9}$/.test(digits)) digits = '92' + digits.slice(1);
-      return { isValid: /^923\\d{9}$/.test(digits), normalized: digits };
+      if (/^03\d{9}$/.test(digits)) digits = '92' + digits.slice(1);
+      return { isValid: /^923\d{9}$/.test(digits), normalized: digits };
+    };
+
+    const transliterateEnglishToUrdu = (engName) => {
+      const text = String(engName || '').trim();
+      if (!text) return '';
+      const words = text.split(/\s+/);
+      const tokenMap = [
+        ['muhammad', 'محمد'],
+        ['mohammad', 'محمد'],
+        ['ahmad', 'احمد'],
+        ['ahmed', 'احمد'],
+        ['ali', 'علی'],
+        ['fatima', 'فاطمہ'],
+        ['ayesha', 'عائشہ'],
+        ['aisha', 'عائشہ'],
+        ['zainab', 'زینب'],
+        ['hassan', 'حسن'],
+        ['husain', 'حسین'],
+        ['hussain', 'حسین'],
+        ['umar', 'عمر'],
+        ['usman', 'عثمان'],
+        ['bilal', 'بلال'],
+        ['hamza', 'حمزہ'],
+        ['abdullah', 'عبداللہ'],
+        ['abdul', 'عبد'],
+        ['khan', 'خان'],
+        ['amin', 'امین'],
+        ['uzma', 'عظمیٰ'],
+        ['malik', 'ملک'],
+        ['sheikh', 'شیخ'],
+        ['butt', 'بٹ'],
+        ['rao', 'راؤ'],
+        ['ch', 'چ'],
+        ['sh', 'ش'],
+        ['kh', 'خ'],
+        ['gh', 'غ'],
+        ['ph', 'ف'],
+        ['th', 'تھ'],
+        ['aa', 'آ'],
+        ['ee', 'ی'],
+        ['oo', 'و'],
+        ['a', 'ا'],
+        ['b', 'ب'],
+        ['c', 'ک'],
+        ['d', 'د'],
+        ['e', 'اے'],
+        ['f', 'ف'],
+        ['g', 'گ'],
+        ['h', 'ہ'],
+        ['i', 'اے'],
+        ['j', 'ج'],
+        ['k', 'ک'],
+        ['l', 'ل'],
+        ['m', 'م'],
+        ['n', 'ن'],
+        ['o', 'او'],
+        ['p', 'پ'],
+        ['q', 'ق'],
+        ['r', 'ر'],
+        ['s', 'س'],
+        ['t', 'ت'],
+        ['u', 'یو'],
+        ['v', 'و'],
+        ['w', 'و'],
+        ['x', 'ایکس'],
+        ['y', 'ی'],
+        ['z', 'ز']
+      ];
+
+      return words
+        .map((w) => {
+          let lower = w.toLowerCase();
+          let out = '';
+          let i = 0;
+          while (i < lower.length) {
+            let matched = null;
+            for (const [keyToken, urToken] of tokenMap) {
+              if (lower.startsWith(keyToken, i)) {
+                matched = { keyToken, urToken };
+                break;
+              }
+            }
+            if (matched) {
+              out += matched.urToken;
+              i += matched.keyToken.length;
+            } else {
+              out += lower[i];
+              i += 1;
+            }
+          }
+          return out;
+        })
+        .join(' ');
+    };
+
+    const formatToDDMMYYYY = (val) => {
+      if (!val) return todayDDMMYYYY();
+      const s = String(val).slice(0, 10);
+      const parts = s.split('-');
+      return parts.length === 3 && parts[0].length === 4 ? `${parts[2]}-${parts[1]}-${parts[0]}` : s;
+    };
+
+    const buildBilingualWhatsAppText = (info) => {
+      const stName = info.student_name || 'Student';
+      const stUrdu = info.student_urdu_name ? ` (${info.student_urdu_name})` : '';
+      const cls = info.class_name || 'Class';
+      const sec = info.section_name || 'Section';
+      const dob = formatToDDMMYYYY(info.dob);
+      const doa = formatToDDMMYYYY(info.doa || new Date().toISOString().slice(0, 10));
+
+      return (
+        `Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!\n` +
+        `Admission Confirmation:\n` +
+        `• Student Name: ${stName}${stUrdu}\n` +
+        `• Class: ${cls} | Section: ${sec}\n` +
+        `• Date of Birth (DOB): ${dob}\n` +
+        `• Date of Admission (DOA): ${doa}\n\n` +
+        `دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!\n` +
+        `داخلے کی تصدیق:\n` +
+        `• طالب علم کا نام: ${stUrdu || stName} (${stName})\n` +
+        `• کلاس: ${cls} | سیکشن: ${sec}\n` +
+        `• تاریخِ پیدائش (DOB): ${dob}\n` +
+        `• تاریخِ داخلہ (DOA): ${doa}`
+      );
     };
 
     const ovRes = await fetch('/api/admission/overview', {
@@ -1248,43 +1370,77 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       return;
     }
 
-    const { sessions = [], seats = [], families = [], students = [], parentage = [], applications = [], tests = [], interviews = [], documents = [], feeRecords = [] } = ov;
+    const { sessions = [], seats = [], families = [], students = [], parentage = [], applications = [], tests = [], interviews = [], feeRecords = [] } = ov;
     const activeSession = sessions.find((s) => s.is_current) || sessions[0] || { id: '', session_code: '2026-2027' };
     const familyById = Object.fromEntries(families.map((f) => [f.id, f]));
-    const studentById = Object.fromEntries(students.map((st) => [st.id, st]));
     const parentageByStudentId = Object.fromEntries(parentage.map((p) => [p.student_id, p]));
-    const feeByAppId = Object.fromEntries(feeRecords.map((fr) => [fr.application_id, fr]));
-    const intByAppId = Object.fromEntries(interviews.map((iv) => [iv.application_id, iv]));
 
     const subTabs = [
-      { id: 'dashboard', label: '1. Dashboard' },
-      { id: 'sessions', label: '2. Sessions & Seats' },
-      { id: 'families', label: '3. Family (FN) Registry' },
-      { id: 'new_admission', label: '4. New Admission Form' },
-      { id: 'applications', label: '5. Applications & Approval' },
-      { id: 'assessment', label: '6. Test & Interview' },
-      { id: 'fee', label: '7. Admission Fee & Challan' },
-      { id: 'documents', label: '8. Document Checklist' },
-      { id: 'family_profile', label: '9. Family Profile (FN)' },
-      { id: 'reports', label: '10. Reports, Print & ID' }
+      { id: 'dashboard', label: 'Dashboard' },
+      { id: 'new_admission', label: '1-New Admission' },
+      { id: 'fee_challan', label: '2-Admission Fee and Challan' },
+      { id: 'family_reg', label: '3-Family(FN) registeration' },
+      { id: 'sessions_seats', label: '4-Session and Seats' },
+      { id: 'family_profile', label: '5-Family Profile' },
+      { id: 'test_interview', label: '6-Test and Interview' },
+      { id: 'reports_print_id', label: '7-Report Print, ID' }
     ];
-
-    const q = String(appState.admSearch || '').trim().toLowerCase();
-    const filteredApps = applications.filter((a) => {
-      const fam = familyById[a.family_id] || {};
-      if (appState.admSessionFilter && a.session_id !== appState.admSessionFilter) return false;
-      if (appState.admClassFilter && a.applying_class !== appState.admClassFilter) return false;
-      if (appState.admStatusFilter && a.status !== appState.admStatusFilter) return false;
-      if (!q) return true;
-      return [a.application_no, a.student_full_name, a.father_name, a.mother_name, a.father_cnic, a.b_form_number, a.father_mobile, fam.family_number]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
 
     const classNamesList = ['Play Group', 'Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
     const sectionNamesList = ['Butterfly', 'Rainbow', 'Dolphin', 'Rose', 'Tulip', 'Marigold', 'Limelight', 'Sapphire', 'Biology', 'Computer'];
-    const statusesList = ['New Inquiry', 'Application Submitted', 'Documents Pending', 'Admission Test Pending', 'Interview Pending', 'Under Review', 'Approved', 'Rejected', 'Waiting List', 'Admission Confirmed', 'Cancelled'];
+
+    const famSelectOpts = families
+      .map((f) => '<option value="' + f.id + '">' + f.family_number + ' — ' + f.household_head_name + ' (' + f.primary_contact + ')</option>')
+      .join('');
+
+    const waInfo = appState.admWaStudent || {
+      student_name: students[0]?.full_name || applications[0]?.student_full_name || 'Sample Student',
+      student_urdu_name: students[0]?.urdu_name || applications[0]?.student_urdu_name || '',
+      class_name: students[0]?.class_name || applications[0]?.applying_class || 'Play Group',
+      section_name: students[0]?.section_name || applications[0]?.applying_section || 'Butterfly',
+      dob: students[0]?.dob || applications[0]?.dob || new Date().toISOString().slice(0, 10),
+      doa: students[0]?.admission_date || new Date().toISOString().slice(0, 10),
+      phone: parentage[0]?.father_whatsapp || parentage[0]?.father_mobile || applications[0]?.father_whatsapp || ''
+    };
+    const waMsgPreview = buildBilingualWhatsAppText(waInfo);
+    const waCleanDigits = normalizeAndValidateWhatsApp(waInfo.phone).normalized;
+    const waSendHref = waCleanDigits ? 'https://wa.me/' + waCleanDigits + '?text=' + encodeURIComponent(waMsgPreview) : '#';
+
+    const feeAndChallanBlockHtml =
+      '<div id="admFeeChallanPanel" style="margin-top:18px;border:1px solid #cbd5e1;border-radius:10px;padding:14px;background:#f8fafc;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+          '<h4 style="margin:0;color:#0f172a;">2-Admission Fee & Challan (Same Page)</h4>' +
+          '<button type="button" id="admPrintChallanBtn" style="background:#0f172a;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Challan</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px;">' +
+          '<label style="font-size:12px;">Admission Fee (PKR)<input id="admChallanFeeInput" type="number" value="' + appState.admFeeAmount + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Challan No<input id="admChallanNoInput" type="text" value="CHL-' + new Date().getFullYear() + '-' + String(Math.floor(1000 + Math.random() * 9000)) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Due Date (DD-MM-YYYY)<input id="admChallanDueInput" type="text" value="' + todayDDMMYYYY() + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '</div>' +
+        '<div id="admPrintableArea" style="background:#fff;border:1px dashed #64748b;border-radius:8px;padding:12px;font-size:13px;">' +
+          '<strong>The Learning Zone School — Admission Fee Challan</strong><br>' +
+          'Student: <span id="challanStName">' + waInfo.student_name + '</span> | Class: <span id="challanStClass">' + waInfo.class_name + ' - ' + waInfo.section_name + '</span><br>' +
+          'Amount Payable: <strong id="challanFeeAmt">PKR ' + Number(appState.admFeeAmount || 0).toLocaleString() + '</strong>' +
+        '</div>' +
+      '</div>';
+
+    const whatsAppBilingualBoxHtml =
+      '<div style="margin-top:16px;border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:14px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+          '<strong style="color:#15803d;">WhatsApp Welcome & Admission Confirmation (Urdu + English)</strong>' +
+          '<a id="admWaDirectLink" href="' + waSendHref + '" target="_blank" rel="noopener" style="background:#16a34a;color:#fff;padding:6px 12px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:700;">Send on WhatsApp</a>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:8px;">' +
+          '<input id="waEditName" value="' + String(waInfo.student_name || '').replace(/"/g, '&quot;') + '" placeholder="Student Name" style="padding:6px;border:1px solid #86efac;border-radius:6px;font-size:12px;" />' +
+          '<input id="waEditUrdu" value="' + String(waInfo.student_urdu_name || '').replace(/"/g, '&quot;') + '" placeholder="Urdu Name" style="padding:6px;border:1px solid #86efac;border-radius:6px;font-size:12px;" />' +
+          '<input id="waEditClass" value="' + String(waInfo.class_name || '').replace(/"/g, '&quot;') + '" placeholder="Class" style="padding:6px;border:1px solid #86efac;border-radius:6px;font-size:12px;" />' +
+          '<input id="waEditSection" value="' + String(waInfo.section_name || '').replace(/"/g, '&quot;') + '" placeholder="Section" style="padding:6px;border:1px solid #86efac;border-radius:6px;font-size:12px;" />' +
+          '<input id="waEditDob" type="date" value="' + String(waInfo.dob || '').slice(0, 10) + '" style="padding:6px;border:1px solid #86efac;border-radius:6px;font-size:12px;" />' +
+          '<input id="waEditDoa" type="date" value="' + String(waInfo.doa || '').slice(0, 10) + '" style="padding:6px;border:1px solid #86efac;border-radius:6px;font-size:12px;" />' +
+          '<input id="waEditPhone" value="' + String(waInfo.phone || '').replace(/"/g, '&quot;') + '" placeholder="03XXXXXXXXX" style="padding:6px;border:1px solid #86efac;border-radius:6px;font-size:12px;" />' +
+        '</div>' +
+        '<textarea id="admWaMessageText" rows="8" style="width:100%;padding:8px;border:1px solid #86efac;border-radius:6px;font-size:12px;background:#fff;">' + waMsgPreview + '</textarea>' +
+      '</div>';
 
     let bodyHtml = '';
     if (appState.admSubTab === 'dashboard') {
@@ -1303,30 +1459,40 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           '<div style="background:#b45309;color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">ADM. FEE COLLECTED</div><div style="font-size:22px;font-weight:800;">PKR ' + collectedAdmFee.toLocaleString() + '</div></div>' +
           '<div style="background:#334155;color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">AVAILABLE SEATS</div><div style="font-size:26px;font-weight:800;">' + Math.max(0, totalSeatCap - students.length) + '</div></div>' +
         '</div>' +
-        '<h4>Recent Applications (' + filteredApps.length + ')</h4>' +
-        '<table><thead><tr><th>App No</th><th>Student</th><th>FN</th><th>Class</th><th>Status</th></tr></thead><tbody>' +
-        (filteredApps.slice(0, 10).map((a) => {
+        '<h4>Recent Applications (' + applications.length + ')</h4>' +
+        '<table><thead><tr><th>App No</th><th>Student</th><th>FN</th><th>Class</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        (applications.slice(0, 15).map((a) => {
           const fnCode = familyById[a.family_id]?.family_number || '-';
-          return '<tr><td>' + a.application_no + '</td><td><strong>' + a.student_full_name + '</strong></td><td>' + fnCode + '</td><td>' + a.applying_class + ' - ' + a.applying_section + '</td><td>' + a.status + '</td></tr>';
-        }).join('') || '<tr><td colspan="5">No applications yet.</td></tr>') +
-        '</tbody></table>';
+          return (
+            '<tr>' +
+            '<td>' + a.application_no + '</td>' +
+            '<td><strong>' + a.student_full_name + '</strong> ' + (a.student_urdu_name ? '(' + a.student_urdu_name + ')' : '') + '</td>' +
+            '<td>' + fnCode + '</td>' +
+            '<td>' + a.applying_class + ' - ' + a.applying_section + '</td>' +
+            '<td>' + a.status + '</td>' +
+            '<td>' +
+              (a.status !== 'Admission Confirmed'
+                ? '<button type="button" class="adm-confirm-btn" data-appid="' + a.id + '" data-cls="' + a.applying_class + '" data-sec="' + a.applying_section + '" style="background:#1d4ed8;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Confirm Admission</button>'
+                : '<span style="color:#059669;font-size:12px;font-weight:700;">Confirmed</span>') +
+            '</td>' +
+            '</tr>'
+          );
+        }).join('') || '<tr><td colspan="6">No applications yet.</td></tr>') +
+        '</tbody></table>' +
+        whatsAppBilingualBoxHtml;
     } else if (appState.admSubTab === 'new_admission') {
-      const famSelectOpts = families
-        .map((f) => '<option value="' + f.id + '">' + f.family_number + ' — ' + f.household_head_name + ' (' + f.primary_contact + ')</option>')
-        .join('');
-
       bodyHtml =
         '<form id="newAdmissionForm" style="display:flex;flex-direction:column;gap:14px;">' +
-          '<div id="admWaBanner" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px;border-radius:8px;font-size:13px;font-weight:700;"></div>' +
           '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
             '<h4 style="margin-top:0;color:#1d4ed8;">A. Student Personal & Family (FN) Information</h4>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
               '<label style="font-size:12px;">Session *<select name="session_id" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sessions.map((s) => '<option value="' + s.id + '">' + s.session_code + '</option>').join('') + '</select></label>' +
               '<label style="font-size:12px;">Family (FN)<select name="family_id" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">-- Create New Family (FN-XXX) --</option>' + famSelectOpts + '</select></label>' +
-              '<input name="student_full_name" placeholder="Student Full Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="student_urdu_name" placeholder="Student Name in Urdu" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input id="admEngNameInput" name="student_full_name" placeholder="Student Full Name (English) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input id="admUrduNameInput" name="student_urdu_name" placeholder="Student Name in Urdu (Auto)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;direction:rtl;" />' +
               '<select name="gender" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Male">Male</option><option value="Female">Female</option></select>' +
-              '<label style="font-size:12px;">Date of Birth *<input type="date" name="dob" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+              '<label style="font-size:12px;">Date of Birth (DOB) *<input id="admDobInput" type="date" name="dob" required style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+              '<label style="font-size:12px;">Date of Admission (DOA)<input id="admDoaInput" type="date" name="doa" value="' + new Date().toISOString().slice(0, 10) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
               '<input name="b_form_number" placeholder="B-Form Number" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="present_address" placeholder="Present Address (Adda 143 Murad, Hasilpur) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
             '</div>' +
@@ -1335,64 +1501,68 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
             '<h4 style="margin-top:0;color:#047857;">B. Parentage & Guardian Information</h4>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
               '<input name="father_name" placeholder="Father Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="father_cnic" placeholder="Father CNIC *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input id="fatherMobileInput" name="father_mobile" placeholder="Father Mobile (03XXXXXXXXX) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input id="fatherWhatsappInput" name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="mother_name" placeholder="Mother Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="mother_mobile" placeholder="Mother Mobile" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="father_cnic" placeholder="Father CNIC (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="father_mobile" placeholder="Father Mobile (03XXXXXXXXX) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="mother_name" placeholder="Mother Name (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="mother_mobile" placeholder="Mother Mobile (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
             '</div>' +
           '</div>' +
           '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
-            '<h4 style="margin-top:0;color:#7c3aed;">C. Class & Emergency Contact</h4>' +
+            '<h4 style="margin-top:0;color:#7c3aed;">C. Class & Emergency Contact (Optional)</h4>' +
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
-              '<select name="applying_class" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNamesList.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
-              '<select name="applying_section" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sectionNamesList.map((sec) => '<option value="' + sec + '">' + sec + '</option>').join('') + '</select>' +
-              '<input name="emergency_contact_name" placeholder="Emergency Contact Person *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="emergency_relation" placeholder="Emergency Relationship *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="emergency_phone" placeholder="Emergency Phone *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<select id="admClassSelect" name="applying_class" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNamesList.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
+              '<select id="admSectionSelect" name="applying_section" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sectionNamesList.map((sec) => '<option value="' + sec + '">' + sec + '</option>').join('') + '</select>' +
+              '<input name="emergency_contact_name" placeholder="Emergency Contact Person (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="emergency_relation" placeholder="Emergency Relationship (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '<input name="emergency_phone" placeholder="Emergency Phone (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
             '</div>' +
           '</div>' +
           '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:11px 22px;border-radius:8px;font-weight:700;cursor:pointer;max-width:260px;">Submit Admission Application</button>' +
-        '</form>';
-    } else if (appState.admSubTab === 'applications') {
-      const appRowsHtml = filteredApps.map((a) => {
-        const fnCode = familyById[a.family_id]?.family_number || '-';
-        return (
-          '<tr>' +
-          '<td><strong>' + a.application_no + '</strong></td>' +
-          '<td><strong>' + a.student_full_name + '</strong></td>' +
-          '<td>' + fnCode + '</td>' +
-          '<td>Father: ' + a.father_name + '<br><small>Mother: ' + a.mother_name + '</small></td>' +
-          '<td>' + a.applying_class + ' - ' + a.applying_section + '</td>' +
-          '<td><strong>' + a.status + '</strong></td>' +
-          '<td style="display:flex;flex-wrap:wrap;gap:4px;">' +
-            '<button type="button" class="adm-status-btn" data-appid="' + a.id + '" data-status="Approved" style="background:#059669;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Approve</button>' +
-            '<button type="button" class="adm-status-btn" data-appid="' + a.id + '" data-status="Rejected" style="background:#dc2626;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:12px;">Reject</button>' +
-            (a.status !== 'Admission Confirmed'
-              ? '<button type="button" class="adm-confirm-btn" data-appid="' + a.id + '" data-cls="' + a.applying_class + '" data-sec="' + a.applying_section + '" style="background:#1d4ed8;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:700;">Confirm & Register</button>'
-              : '<span style="color:#059669;font-size:12px;font-weight:700;">Registered</span>') +
-          '</td>' +
-          '</tr>'
-        );
-      }).join('') || '<tr><td colspan="7">No applications match filter.</td></tr>';
-
-      bodyHtml = '<table><thead><tr><th>App No</th><th>Student</th><th>FN</th><th>Parentage</th><th>Class</th><th>Status</th><th>Actions</th></tr></thead><tbody>' + appRowsHtml + '</tbody></table>';
+        '</form>' +
+        feeAndChallanBlockHtml +
+        whatsAppBilingualBoxHtml;
+    } else if (appState.admSubTab === 'fee_challan') {
+      bodyHtml = feeAndChallanBlockHtml + whatsAppBilingualBoxHtml;
+    } else if (appState.admSubTab === 'family_reg') {
+      bodyHtml =
+        '<table><thead><tr><th>FN</th><th>Head of Family</th><th>Primary Contact</th><th>WhatsApp</th><th>Address</th></tr></thead><tbody>' +
+        (families.map((f) => '<tr><td><strong>' + f.family_number + '</strong></td><td>' + f.household_head_name + '</td><td>' + f.primary_contact + '</td><td>' + f.whatsapp_number + '</td><td>' + f.household_address + '</td></tr>').join('') || '<tr><td colspan="5">No families registered yet.</td></tr>') +
+        '</tbody></table>';
+    } else if (appState.admSubTab === 'sessions_seats') {
+      bodyHtml =
+        '<h4>Academic Sessions</h4><table><thead><tr><th>Code</th><th>Opening</th><th>Closing</th><th>Current</th></tr></thead><tbody>' +
+        (sessions.map((s) => '<tr><td><strong>' + s.session_code + '</strong></td><td>' + formatToDDMMYYYY(s.opening_date) + '</td><td>' + formatToDDMMYYYY(s.closing_date) + '</td><td>' + (s.is_current ? 'Yes' : 'No') + '</td></tr>').join('') || '<tr><td colspan="4">No sessions found.</td></tr>') +
+        '</tbody></table>' +
+        '<h4>Class Seat Capacity</h4><table><thead><tr><th>Class</th><th>Section</th><th>Total Seats</th></tr></thead><tbody>' +
+        (seats.map((sc) => '<tr><td>' + sc.class_name + '</td><td>' + sc.section_name + '</td><td>' + sc.total_seats + '</td></tr>').join('') || '<tr><td colspan="3">No seat capacity rows found.</td></tr>') +
+        '</tbody></table>';
     } else if (appState.admSubTab === 'family_profile') {
       const targetFn = String(appState.admFnSearch || 'FN-001').trim().toUpperCase();
       const famObj = families.find((f) => String(f.family_number || '').toUpperCase() === targetFn) || families[0] || null;
       const linkedStudents = famObj ? students.filter((st) => st.family_id === famObj.id) : [];
 
-      const childRows = linkedStudents.map((st) => {
-        const p = parentageByStudentId[st.id] || {};
-        return '<tr><td><strong>' + st.student_code + '</strong></td><td><strong>' + st.full_name + '</strong></td><td>' + (p.father_name || '-') + '</td><td>' + (p.mother_name || '-') + '</td><td>' + st.class_name + ' - ' + st.section_name + '</td><td>' + st.status + '</td></tr>';
-      }).join('') || '<tr><td colspan="6">No students linked to this Family Number.</td></tr>';
-
       bodyHtml =
-        '<div style="display:flex;gap:8px;margin-bottom:14px;"><input id="fnProfileInput" value="' + targetFn + '" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;" /><button type="button" id="fnProfileSearchBtn" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Search Family Number</button></div>' +
-        (famObj ? '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin-bottom:14px;"><strong>' + famObj.family_number + ' — ' + famObj.household_head_name + '</strong><br><small>Address: ' + famObj.household_address + ' | WhatsApp: ' + famObj.whatsapp_number + '</small></div>' : '') +
-        '<table><thead><tr><th>Student ID</th><th>Student Name</th><th>Father</th><th>Mother</th><th>Class</th><th>Status</th></tr></thead><tbody>' + childRows + '</tbody></table>';
+        '<div style="display:flex;gap:8px;margin-bottom:14px;"><input id="fnProfileInput" value="' + targetFn + '" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;" /><button type="button" id="fnProfileSearchBtn" style="background:#1d4ed8;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer;">Search FN</button></div>' +
+        (famObj ? '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin-bottom:14px;"><strong>' + famObj.family_number + ' — ' + famObj.household_head_name + '</strong><br><small>WhatsApp: ' + famObj.whatsapp_number + ' | Address: ' + famObj.household_address + '</small></div>' : '') +
+        '<table><thead><tr><th>Student ID</th><th>Student Name</th><th>Class</th><th>DOB</th><th>DOA</th></tr></thead><tbody>' +
+        (linkedStudents.map((st) => '<tr><td><strong>' + st.student_code + '</strong></td><td><strong>' + st.full_name + '</strong> ' + (st.urdu_name ? '(' + st.urdu_name + ')' : '') + '</td><td>' + st.class_name + ' - ' + st.section_name + '</td><td>' + formatToDDMMYYYY(st.dob) + '</td><td>' + formatToDDMMYYYY(st.admission_date) + '</td></tr>').join('') || '<tr><td colspan="5">No students linked to this FN.</td></tr>') +
+        '</tbody></table>';
+    } else if (appState.admSubTab === 'test_interview') {
+      bodyHtml =
+        '<table><thead><tr><th>Application ID</th><th>Test Score / Status</th><th>Interview Remarks</th></tr></thead><tbody>' +
+        (tests.map((t) => {
+          const iv = intByAppId[t.application_id] || {};
+          return '<tr><td>' + t.application_id + '</td><td>' + (t.marks_obtained ?? '-') + ' / ' + (t.total_marks ?? '-') + ' (' + (t.status || '-') + ')</td><td>' + (iv.remarks || '-') + '</td></tr>';
+        }).join('') || '<tr><td colspan="3">No test or interview records yet.</td></tr>') +
+        '</tbody></table>';
     } else {
-      bodyHtml = '<p style="color:#475569;">Sub-tab <strong>' + appState.admSubTab + '</strong> active. Select New Admission, Applications, or Family Profile from tabs above.</p>';
+      bodyHtml =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h4 style="margin:0;">Admitted Students & ID / Report Print</h4><button type="button" id="admPrintIdBtn" style="background:#1d4ed8;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Print List / IDs</button></div>' +
+        '<div id="admPrintableArea"><table><thead><tr><th>ID</th><th>Student Name</th><th>Class</th><th>DOB</th><th>DOA</th></tr></thead><tbody>' +
+        (students.map((st) => '<tr><td><strong>' + st.student_code + '</strong></td><td><strong>' + st.full_name + '</strong> ' + (st.urdu_name ? '(' + st.urdu_name + ')' : '') + '</td><td>' + st.class_name + ' - ' + st.section_name + '</td><td>' + formatToDDMMYYYY(st.dob) + '</td><td>' + formatToDDMMYYYY(st.admission_date) + '</td></tr>').join('') || '<tr><td colspan="5">No admitted students yet.</td></tr>') +
+        '</tbody></table></div>' +
+        whatsAppBilingualBoxHtml;
     }
 
     container.innerHTML =
@@ -1414,6 +1584,52 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     document.getElementById('admRoleSel')?.addEventListener('change', (e) => { appState.admRole = e.target.value; rerenderAdmission(); });
     container.querySelectorAll('.adm-subtab-btn').forEach((btn) => btn.addEventListener('click', () => { appState.admSubTab = btn.getAttribute('data-subtab'); rerenderAdmission(); }));
 
+    const engInput = document.getElementById('admEngNameInput');
+    const urduInput = document.getElementById('admUrduNameInput');
+    if (engInput && urduInput) {
+      engInput.addEventListener('input', () => {
+        urduInput.value = transliterateEnglishToUrdu(engInput.value);
+        const stNameSpan = document.getElementById('challanStName');
+        if (stNameSpan) stNameSpan.textContent = engInput.value || 'Student';
+      });
+    }
+
+    const feeInput = document.getElementById('admChallanFeeInput');
+    if (feeInput) {
+      feeInput.addEventListener('input', () => {
+        appState.admFeeAmount = Number(feeInput.value || 0);
+        const amtSpan = document.getElementById('challanFeeAmt');
+        if (amtSpan) amtSpan.textContent = 'PKR ' + appState.admFeeAmount.toLocaleString();
+      });
+    }
+
+    document.getElementById('admPrintChallanBtn')?.addEventListener('click', () => window.print());
+    document.getElementById('admPrintIdBtn')?.addEventListener('click', () => window.print());
+
+    const syncWhatsAppComposer = () => {
+      const updated = {
+        student_name: document.getElementById('waEditName')?.value || '',
+        student_urdu_name: document.getElementById('waEditUrdu')?.value || '',
+        class_name: document.getElementById('waEditClass')?.value || '',
+        section_name: document.getElementById('waEditSection')?.value || '',
+        dob: document.getElementById('waEditDob')?.value || '',
+        doa: document.getElementById('waEditDoa')?.value || '',
+        phone: document.getElementById('waEditPhone')?.value || ''
+      };
+      const ta = document.getElementById('admWaMessageText');
+      const link = document.getElementById('admWaDirectLink');
+      const msgTxt = buildBilingualWhatsAppText(updated);
+      if (ta) ta.value = msgTxt;
+      if (link) {
+        const dig = normalizeAndValidateWhatsApp(updated.phone).normalized;
+        link.href = dig ? 'https://wa.me/' + dig + '?text=' + encodeURIComponent(msgTxt) : '#';
+      }
+    };
+
+    ['waEditName', 'waEditUrdu', 'waEditClass', 'waEditSection', 'waEditDob', 'waEditDoa', 'waEditPhone'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', syncWhatsAppComposer);
+    });
+
     const postAdmission = async (endpoint, payload) => {
       if (msgEl) msgEl.textContent = 'Processing...';
       const r = await fetch('/api/admission/' + endpoint, {
@@ -1426,7 +1642,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         if (msgEl) { msgEl.style.color = '#dc2626'; msgEl.textContent = 'Error: ' + (j.error || 'Request failed'); }
         return null;
       }
-      await rerenderAdmission();
       return j;
     };
 
@@ -1435,20 +1650,57 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       const dataObj = Object.fromEntries(new FormData(e.target).entries());
       const mobChk = normalizeAndValidateWhatsApp(dataObj.father_mobile);
       if (!mobChk.isValid) {
-        alert('Invalid Father Mobile / WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.');
+        alert('Invalid Father Mobile number. Use 03XXXXXXXXX or 923XXXXXXXXX.');
         return;
       }
       dataObj.father_mobile = mobChk.normalized;
-      dataObj.father_whatsapp = mobChk.normalized;
-      await postAdmission('submit_application', dataObj);
-    });
+      const waSrc = dataObj.father_whatsapp ? normalizeAndValidateWhatsApp(dataObj.father_whatsapp) : mobChk;
+      dataObj.father_whatsapp = waSrc.isValid ? waSrc.normalized : mobChk.normalized;
+      if (!dataObj.student_urdu_name) {
+        dataObj.student_urdu_name = transliterateEnglishToUrdu(dataObj.student_full_name);
+      }
 
-    container.querySelectorAll('.adm-status-btn').forEach((btn) => {
-      btn.addEventListener('click', () => postAdmission('update_status', { application_id: btn.getAttribute('data-appid'), status: btn.getAttribute('data-status') }));
+      const saved = await postAdmission('submit_application', dataObj);
+      if (saved && saved.ok) {
+        appState.admWaStudent = {
+          student_name: dataObj.student_full_name,
+          student_urdu_name: dataObj.student_urdu_name,
+          class_name: dataObj.applying_class,
+          section_name: dataObj.applying_section,
+          dob: dataObj.dob,
+          doa: dataObj.doa || new Date().toISOString().slice(0, 10),
+          phone: dataObj.father_whatsapp
+        };
+        await rerenderAdmission();
+        const doneEl = document.getElementById('admActionMsg');
+        if (doneEl) {
+          doneEl.style.color = '#15803d';
+          doneEl.textContent = 'Application saved! WhatsApp Welcome & Confirmation message is ready below.';
+        }
+      }
     });
 
     container.querySelectorAll('.adm-confirm-btn').forEach((btn) => {
-      btn.addEventListener('click', () => postAdmission('confirm_admission', { application_id: btn.getAttribute('data-appid'), class_name: btn.getAttribute('data-cls'), section_name: btn.getAttribute('data-sec') }));
+      btn.addEventListener('click', async () => {
+        const resConfirm = await postAdmission('confirm_admission', {
+          application_id: btn.getAttribute('data-appid'),
+          class_name: btn.getAttribute('data-cls'),
+          section_name: btn.getAttribute('data-sec')
+        });
+        if (resConfirm && resConfirm.ok && resConfirm.student) {
+          const st = resConfirm.student;
+          appState.admWaStudent = {
+            student_name: st.full_name,
+            student_urdu_name: st.urdu_name || transliterateEnglishToUrdu(st.full_name),
+            class_name: st.class_name,
+            section_name: st.section_name,
+            dob: st.dob,
+            doa: st.admission_date || new Date().toISOString().slice(0, 10),
+            phone: waInfo.phone
+          };
+          await rerenderAdmission();
+        }
+      });
     });
 
     document.getElementById('fnProfileSearchBtn')?.addEventListener('click', () => {
@@ -1457,7 +1709,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     });
     return;
   }
-
   // ==========================================================================
   // 4. FEE COLLECTION MODULE
   // ==========================================================================
