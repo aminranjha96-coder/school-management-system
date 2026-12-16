@@ -896,7 +896,14 @@ const rangeRecords = rangePool.filter((rec) => {
   return (!selFromDate || dt >= selFromDate) && (!selToDate || dt <= selToDate);
 });
 
-const monthlyRowsHtml = (filteredStudents || []).map((st, idx) => {
+const monthlyStudentList =
+  (typeof filteredStudents !== 'undefined' && Array.isArray(filteredStudents))
+    ? filteredStudents
+    : ((typeof students !== 'undefined' && Array.isArray(students))
+      ? students
+      : (Array.isArray(appState?.students) ? appState.students : []));
+
+const monthlyRowsHtml = monthlyStudentList.map((st, idx) => {
   const stRecs = rangeRecords.filter((rec) => String(rec.student_id) === String(st.id));
   const pDays = stRecs.filter((rec) => String(rec.status || '').toLowerCase() === 'present').length;
   const aDays = stRecs.filter((rec) => String(rec.status || '').toLowerCase() === 'absent').length;
