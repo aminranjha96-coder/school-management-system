@@ -996,8 +996,8 @@ const computedStudentRows = filteredMonthlyStudents.map((st, idx) => {
 window.__tlzMonthlyExportRows = computedStudentRows;
 const avgAttPct = markedStudentsCount > 0 ? Math.round(sumAttPct / markedStudentsCount) : 0;
 
-const monthlyRowsHtml =
-  computedStudentRows.map((r) => r.html).join('') ||
+monthlyRowsHtml =
+  computedStudentRows.map(function (r) { return r.html; }).join('') ||
   '<tr><td colspan="8" style="padding:10px;text-align:center;color:#64748b;">Selected date range ya search ke mutabiq koi record nahi mila.</td></tr>';
 
 const monthlyReportHtml =
