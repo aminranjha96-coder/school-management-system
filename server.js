@@ -1326,37 +1326,38 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         .join(' ');
     };
 
-    const formatToDDMMYYYY = (val) => {
+   const formatToDDMMYYYY = (val) => {
       if (!val) return todayDDMMYYYY();
       const s = String(val).slice(0, 10);
       const parts = s.split('-');
-      return parts.length === 3 && parts[0].length === 4 ? `${parts[2]}-${parts[1]}-${parts[0]}` : s;
+      return parts.length === 3 && parts[0].length === 4
+        ? parts[2] + '-' + parts[1] + '-' + parts[0]
+        : s;
     };
 
     const buildBilingualWhatsAppText = (info) => {
       const stName = info.student_name || 'Student';
-      const stUrdu = info.student_urdu_name ? ` (${info.student_urdu_name})` : '';
+      const stUrdu = info.student_urdu_name ? ' (' + info.student_urdu_name + ')' : '';
       const cls = info.class_name || 'Class';
       const sec = info.section_name || 'Section';
       const dob = formatToDDMMYYYY(info.dob);
       const doa = formatToDDMMYYYY(info.doa || new Date().toISOString().slice(0, 10));
 
       return (
-        `Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!\n` +
-        `Admission Confirmation:\n` +
-        `• Student Name: ${stName}${stUrdu}\n` +
-        `• Class: ${cls} | Section: ${sec}\n` +
-        `• Date of Birth (DOB): ${dob}\n` +
-        `• Date of Admission (DOA): ${doa}\n\n` +
-        `دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!\n` +
-        `داخلے کی تصدیق:\n` +
-        `• طالب علم کا نام: ${stUrdu || stName} (${stName})\n` +
-        `• کلاس: ${cls} | سیکشن: ${sec}\n` +
-        `• تاریخِ پیدائش (DOB): ${dob}\n` +
-        `• تاریخِ داخلہ (DOA): ${doa}`
+        'Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!\n' +
+        'Admission Confirmation:\n' +
+        '• Student Name: ' + stName + stUrdu + '\n' +
+        '• Class: ' + cls + ' | Section: ' + sec + '\n' +
+        '• Date of Birth (DOB): ' + dob + '\n' +
+        '• Date of Admission (DOA): ' + doa + '\n\n' +
+        'دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!\n' +
+        'داخلے کی تصدیق:\n' +
+        '• طالب علم کا نام: ' + (info.student_urdu_name || stName) + ' (' + stName + ')\n' +
+        '• کلاس: ' + cls + ' | سیکشن: ' + sec + '\n' +
+        '• تاریخِ پیدائش (DOB): ' + dob + '\n' +
+        '• تاریخِ داخلہ (DOA): ' + doa
       );
     };
-
     const ovRes = await fetch('/api/admission/overview', {
       headers: { 'x-user-role': appState.admRole, 'x-user-name': appState.admRole }
     });
