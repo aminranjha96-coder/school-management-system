@@ -852,8 +852,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           window.renderSchoolModule('attendance', container, appState);
         });
       });
-      const tabButtonsHtml =
-            container.innerHTML =
                 
       container.querySelectorAll('.att-subtab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
