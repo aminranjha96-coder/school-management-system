@@ -1693,31 +1693,35 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       return j;
     };
 
-  const waInput = document.getElementById('admFatherWaInput');
-    const waStatusEl = document.getElementById('admFatherWaStatus');
-    const validateFatherWaField = () => {
-      if (!waInput || !waStatusEl) return true;
-      const raw = String(waInput.value || '').trim();
+const validateFatherWaField = () => {
+      const waInputEl = document.getElementById('admFatherWaInput');
+      const waStatus = document.getElementById('admFatherWaStatus');
+      if (!waInputEl || !waStatus) return true;
+      const raw = String(waInputEl.value || '').trim();
       if (!raw) {
-        waInput.style.borderColor = '#cbd5e1';
-        waStatusEl.style.color = '#475569';
-        waStatusEl.textContent = 'Optional: if empty, Father Mobile will be used for WhatsApp.';
+        waInputEl.style.borderColor = '#cbd5e1';
+        waStatus.style.color = '#475569';
+        waStatus.textContent = 'Optional: if empty, Father Mobile will be used for WhatsApp.';
         return true;
       }
       const chk = normalizeAndValidateWhatsApp(raw);
       if (chk.isValid) {
-        waInput.style.borderColor = '#16a34a';
-        waStatusEl.style.color = '#15803d';
-        waStatusEl.textContent = 'Valid WhatsApp: +' + chk.normalized;
+        waInputEl.style.borderColor = '#16a34a';
+        waStatus.style.color = '#15803d';
+        waStatus.textContent = 'Valid WhatsApp: +' + chk.normalized;
         return true;
       }
-      waInput.style.borderColor = '#dc2626';
-      waStatusEl.style.color = '#dc2626';
-      waStatusEl.textContent = 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.';
+      waInputEl.style.borderColor = '#dc2626';
+      waStatus.style.color = '#dc2626';
+      waStatus.textContent = 'Invalid WhatsApp number. Use 03XXXXXXXXX or 923XXXXXXXXX.';
       return false;
     };
-    waInput?.addEventListener('input', validateFatherWaField);
 
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'admFatherWaInput') {
+        validateFatherWaField();
+      }
+    });
     const waEditPhoneEl = document.getElementById('waEditPhone');
     const validateComposerPhone = () => {
       if (!waEditPhoneEl) return true;
