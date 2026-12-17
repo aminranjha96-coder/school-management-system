@@ -1237,6 +1237,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         normalized: digits
       };
     };
+    window.normalizeAndValidateWhatsApp = normalizeAndValidateWhatsApp;
     const transliterateEnglishToUrdu = (engName) => {
       const text = String(engName || '').trim();
       if (!text) return '';
