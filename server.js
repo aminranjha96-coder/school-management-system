@@ -1695,8 +1695,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
   const waInput = document.getElementById('admFatherWaInput');
     const waStatusEl = document.getElementById('admFatherWaStatus');
-  const waInput = document.getElementById('admFatherWaInput');
-    const waStatusEl = document.getElementById('admFatherWaStatus');
     const validateFatherWaField = () => {
       if (!waInput || !waStatusEl) return true;
       const raw = String(waInput.value || '').trim();
