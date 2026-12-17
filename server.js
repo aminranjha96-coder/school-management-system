@@ -1229,11 +1229,11 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const normalizeAndValidateWhatsApp = (rawVal) => {
       const cleaned = String(rawVal || '').trim().replace(/[\s()\-]/g, '');
       let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
-      if /^03\\d{9}$/.test(digits)) {
+    if (/^03[0-9]{9}$/.test(digits)) {
         digits = '92' + digits.slice(1);
       }
       return {
-        isValid:/^923\\d{9}$/.test(digits),
+       isValid:/^923[0-9]{9}$/.test(digits),
         normalized: digits
       };
     };
