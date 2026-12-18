@@ -152,7 +152,7 @@ app.use(async (req, res, next) => {
     if (apiMode === 'data') {
       const table = String(req.query.table || '').trim();
       const result = await fetchTableRows(table);
-     if (result.error) {
+      if (result.error) {
         if (/does not exist|schema cache|not allowed|invalid table/i.test(String(result.error))) {
           return res.json({ ok: true, table, rows: [] });
         }
@@ -209,6 +209,7 @@ app.use(async (req, res, next) => {
     return res.status(500).json({ ok: false, error: err?.message || 'Unexpected server error' });
   }
 });
+
 const CLIENT_JS = `
 const state = {
   activeKey: 'dashboard',
@@ -358,7 +359,7 @@ app.get('/', (req, res) => {
   <title>The Learning Zone — Enterprise School OS</title>
   <style>
     :root { --topbar-bg: #0f172a; --accent-color: #1d4ed8; }
-  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #f1f5f9; color: #0f172a; }
     .topbar { background: var(--topbar-bg); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; transition: background 0.2s ease; }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
@@ -410,6 +411,7 @@ app.get('/', (req, res) => {
 </body>
 </html>`);
 });
+
 const MODULE_RENDERER_JS = `
 const PRESET_CLASSES = [
   { class_name: 'Play Group', section_name: 'Butterfly' },
@@ -1180,9 +1182,11 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       });
     });
     return;
-    }
-// ==========================================================================
+  }
+
+  // ==========================================================================
   // 2. ADMISSION MODULE
+  // ==========================================================================
   if (key === 'admission') {
     const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant', 'Teacher'];
     appState.admSubTab = appState.admSubTab || 'new_admission';
@@ -1298,11 +1302,11 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       ].join('\\n');
     };
 
-   if (!window.__admissionOverview) {
+    if (!window.__admissionOverview) {
       return fetch('/api/admission/overview', {
         headers: { 'x-user-role': appState.admRole, 'x-user-name': appState.admName }
       })
-     .then(function (ovRes) {
+        .then(function (ovRes) {
           return ovRes.text().then(function (txt) {
             var ov;
             try { ov = JSON.parse(txt); } catch (e) { ov = { ok: false, error: txt || 'Invalid JSON response' }; }
@@ -1328,6 +1332,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
             '</div>';
         });
     }
+
     const ov = window.__admissionOverview;
     const {
       sessions = [], seats = [], families = [], students = [],
@@ -1497,10 +1502,10 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
   // ==========================================================================
   // 4. FEE COLLECTION MODULE
   // ==========================================================================
- if (key === 'fee_collection') {
+  if (key === 'fee_collection') {
     appState.feeRole = appState.feeRole || 'Accountant';
     return fetch('/api/fee/overview', { headers: { 'x-user-role': appState.feeRole } })
-    .then(function (res) {
+      .then(function (res) {
         return res.text().then(function (txt) {
           var ov;
           try { ov = JSON.parse(txt); } catch (e) { ov = { ok: false, error: txt || 'Invalid JSON response' }; }
@@ -1554,10 +1559,11 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           '</div>';
       });
   }
+
   // ==========================================================================
   // 12. SETTINGS MODULE
   // ==========================================================================
-if (key === 'setting') {
+  if (key === 'setting') {
     return fetch('/api/settings')
       .then(function (resSet) {
         return resSet.json();
@@ -1625,10 +1631,11 @@ if (key === 'setting') {
           '</div>';
       });
   }
- container.innerHTML = '<div class="card"><h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3><p>Module ready.</p></div>';
-}
+
+  container.innerHTML = '<div class="card"><h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3><p>Module ready.</p></div>';
 };
 `;
+
 app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(MODULE_RENDERER_JS);
@@ -1691,19 +1698,19 @@ app.all('/api/admission/:action', async (req, res) => {
   if (!supabase) return res.status(500).json({ ok: false, error: 'Supabase not configured.' });
   try {
     if (action === 'overview' && req.method === 'GET') {
-   const safeQ = (q) => q.then((r) => (r && !r.error ? r : { data: [] })).catch(() => ({ data: [] }));
-        const [sessionsRes, seatsRes, familiesRes, studentsRes, parentageRes, appsRes, testsRes, interviewsRes, docsRes, feesRes] = await Promise.all([
-          safeQ(supabase.from('academic_sessions').select('*').order('opening_date', { ascending: false })),
-          safeQ(supabase.from('class_seat_capacity').select('*').order('class_name', { ascending: true })),
-          safeQ(supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true })),
-          safeQ(supabase.from('students').select('*').eq('is_deleted', false).order('created_at', { ascending: false })),
-          safeQ(supabase.from('student_parentage').select('*')),
-          safeQ(supabase.from('admission_applications').select('*').eq('is_deleted', false).order('created_at', { ascending: false })),
-          safeQ(supabase.from('admission_tests').select('*')),
-          safeQ(supabase.from('admission_interviews').select('*')),
-          safeQ(supabase.from('admission_documents').select('*')),
-          safeQ(supabase.from('admission_fee_records').select('*').order('created_at', { ascending: false }))
-        ]);
+      const safeQ = (q) => q.then((r) => (r && !r.error ? r : { data: [] })).catch(() => ({ data: [] }));
+      const [sessionsRes, seatsRes, familiesRes, studentsRes, parentageRes, appsRes, testsRes, interviewsRes, docsRes, feesRes] = await Promise.all([
+        safeQ(supabase.from('academic_sessions').select('*').order('opening_date', { ascending: false })),
+        safeQ(supabase.from('class_seat_capacity').select('*').order('class_name', { ascending: true })),
+        safeQ(supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true })),
+        safeQ(supabase.from('students').select('*').eq('is_deleted', false).order('created_at', { ascending: false })),
+        safeQ(supabase.from('student_parentage').select('*')),
+        safeQ(supabase.from('admission_applications').select('*').eq('is_deleted', false).order('created_at', { ascending: false })),
+        safeQ(supabase.from('admission_tests').select('*')),
+        safeQ(supabase.from('admission_interviews').select('*')),
+        safeQ(supabase.from('admission_documents').select('*')),
+        safeQ(supabase.from('admission_fee_records').select('*').order('created_at', { ascending: false }))
+      ]);
       return res.json({
         ok: true, sessions: sessionsRes.data || [], seats: seatsRes.data || [], families: familiesRes.data || [],
         students: studentsRes.data || [], parentage: parentageRes.data || [], applications: appsRes.data || [],
@@ -1765,7 +1772,7 @@ app.all('/api/fee/:action', async (req, res) => {
   if (!supabase) return res.status(500).json({ ok: false, error: 'Supabase not configured.' });
   try {
     if (action === 'overview' && req.method === 'GET') {
-     const safeQ = (q) => q.then((r) => (r && !r.error ? r : { data: [] })).catch(() => ({ data: [] }));
+      const safeQ = (q) => q.then((r) => (r && !r.error ? r : { data: [] })).catch(() => ({ data: [] }));
       const [familiesRes, studentsRes, billsRes, payRes] = await Promise.all([
         safeQ(supabase.from('families').select('*').eq('is_deleted', false)),
         safeQ(supabase.from('students').select('*').eq('is_deleted', false)),
