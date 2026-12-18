@@ -358,7 +358,7 @@ app.get('/', (req, res) => {
   <title>The Learning Zone — Enterprise School OS</title>
   <style>
     :root { --topbar-bg: #0f172a; --accent-color: #1d4ed8; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #f1f5f9; color: #0f172a; }
     .topbar { background: var(--topbar-bg); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; transition: background 0.2s ease; }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
@@ -1180,9 +1180,9 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       });
     });
     return;
+    }
 // ==========================================================================
   // 2. ADMISSION MODULE
-  // ==========================================================================
   if (key === 'admission') {
     const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant', 'Teacher'];
     appState.admSubTab = appState.admSubTab || 'new_admission';
@@ -1765,11 +1765,12 @@ app.all('/api/fee/:action', async (req, res) => {
   if (!supabase) return res.status(500).json({ ok: false, error: 'Supabase not configured.' });
   try {
     if (action === 'overview' && req.method === 'GET') {
+     const safeQ = (q) => q.then((r) => (r && !r.error ? r : { data: [] })).catch(() => ({ data: [] }));
       const [familiesRes, studentsRes, billsRes, payRes] = await Promise.all([
-        supabase.from('families').select('*').eq('is_deleted', false),
-        supabase.from('students').select('*').eq('is_deleted', false),
-        supabase.from('fee_bills').select('*').order('created_at', { ascending: false }),
-        supabase.from('fee_payments').select('*').order('created_at', { ascending: false })
+        safeQ(supabase.from('families').select('*').eq('is_deleted', false)),
+        safeQ(supabase.from('students').select('*').eq('is_deleted', false)),
+        safeQ(supabase.from('fee_bills').select('*').order('created_at', { ascending: false })),
+        safeQ(supabase.from('fee_payments').select('*').order('created_at', { ascending: false }))
       ]);
       return res.json({
         ok: true,
