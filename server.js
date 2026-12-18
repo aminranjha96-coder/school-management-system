@@ -1249,7 +1249,12 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
 const escapeCsvCell = (val) => {
   const s = String(val == null ? '' : val);
-  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  const needsQuotes =
+    s.indexOf(',') !== -1 ||
+    s.indexOf('"') !== -1 ||
+    s.indexOf('\n') !== -1 ||
+    s.indexOf('\r') !== -1;
+  return needsQuotes ? '"' + s.split('"').join('""') + '"' : s;
 };
 
 const downloadCsvFile = (filename, headers, rows) => {
