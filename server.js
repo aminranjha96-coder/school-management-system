@@ -1618,7 +1618,8 @@ if (key === 'setting') {
           '</div>';
       });
   }
-  container.innerHTML = '<div class="card"><h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3><p>Module ready.</p></div>';
+ container.innerHTML = '<div class="card"><h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3><p>Module ready.</p></div>';
+}
 };
 `;
 app.get('/module-renderer.js', (req, res) => {
