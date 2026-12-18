@@ -1299,8 +1299,10 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       return fetch('/api/admission/overview', {
         headers: { 'x-user-role': appState.admRole, 'x-user-name': appState.admName }
       })
-        .then(function (ovRes) {
-          return ovRes.json().then(function (ov) {
+     .then(function (ovRes) {
+          return ovRes.text().then(function (txt) {
+            var ov;
+            try { ov = JSON.parse(txt); } catch (e) { ov = { ok: false, error: txt || 'Invalid JSON response' }; }
             return { ok: ovRes.ok, ov: ov };
           });
         })
@@ -1495,8 +1497,10 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
  if (key === 'fee_collection') {
     appState.feeRole = appState.feeRole || 'Accountant';
     return fetch('/api/fee/overview', { headers: { 'x-user-role': appState.feeRole } })
-      .then(function (res) {
-        return res.json().then(function (ov) {
+    .then(function (res) {
+        return res.text().then(function (txt) {
+          var ov;
+          try { ov = JSON.parse(txt); } catch (e) { ov = { ok: false, error: txt || 'Invalid JSON response' }; }
           return { ok: res.ok, ov: ov };
         });
       })
