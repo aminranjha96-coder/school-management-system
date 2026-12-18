@@ -1213,7 +1213,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
   return;
 }
   }
-
+  });
 // ==========================================================================
   // 2. ADMISSION MODULE (Reordered, Same-Page Challan, Auto Urdu, Bilingual WA)
   // ==========================================================================
