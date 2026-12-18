@@ -1783,8 +1783,11 @@ const validateFatherWaField = () => {
       }
     });
 // CSV Bulk Import Helper (existing form safe)
-    const parseCsvText = (csvText) => {
-      const lines = String(csvText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter((l) => l.trim());
+   const parseCsvText = (csvText) => {
+      const lines = String(csvText || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
       if (lines.length < 2) return [];
       const splitRow = (line) => {
         const out = []; let cur = ''; let inQ = false;
@@ -1797,14 +1800,13 @@ const validateFatherWaField = () => {
         }
         out.push(cur.trim()); return out;
       };
-      const headers = splitRow(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, '_'));
+      const headers = splitRow(lines[0]).map((h) => h.toLowerCase().trim().split(' ').join('_'));
       return lines.slice(1).map((line) => {
         const vals = splitRow(line); const obj = {};
         headers.forEach((h, idx) => { obj[h] = vals[idx] ?? ''; });
         return obj;
       });
     };
-
     const admCsvInput = document.getElementById('admCsvUploadInput');
     if (admCsvInput && !admCsvInput.dataset.bound) {
       admCsvInput.dataset.bound = '1';
