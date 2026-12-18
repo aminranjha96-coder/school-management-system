@@ -1212,7 +1212,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
    });
   return;
 }
-});
   }
 
 // ==========================================================================
