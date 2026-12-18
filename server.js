@@ -1782,7 +1782,52 @@ const validateFatherWaField = () => {
         }
       }
     });
+// CSV Bulk Import Helper (existing form safe)
+    const parseCsvText = (csvText) => {
+      const lines = String(csvText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter((l) => l.trim());
+      if (lines.length < 2) return [];
+      const splitRow = (line) => {
+        const out = []; let cur = ''; let inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQ = !inQ;
+          else if (ch === ',' && !inQ) { out.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        out.push(cur.trim()); return out;
+      };
+      const headers = splitRow(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, '_'));
+      return lines.slice(1).map((line) => {
+        const vals = splitRow(line); const obj = {};
+        headers.forEach((h, idx) => { obj[h] = vals[idx] ?? ''; });
+        return obj;
+      });
+    };
 
+    const admCsvInput = document.getElementById('admCsvUploadInput');
+    if (admCsvInput && !admCsvInput.dataset.bound) {
+      admCsvInput.dataset.bound = '1';
+      admCsvInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const rows = parseCsvText(await file.text());
+        if (!rows.length) return alert('CSV mein koi student rows nahi milein.');
+        const res = await fetch('/api/admission/bulk_import', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-user-role': appState.admRole || 'Admin',
+            'x-user-name': appState.admName || 'Admin'
+          },
+          body: JSON.stringify({ rows })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) return alert('Bulk import error: ' + (data.error || 'Failed'));
+        alert('Imported: ' + data.imported + ' | Errors: ' + (data.errors || []).length);
+        await rerenderAdmission();
+      });
+    }
     container.querySelectorAll('.adm-confirm-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const resConfirm = await postAdmission('confirm_admission', {
