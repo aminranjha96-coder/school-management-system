@@ -152,7 +152,10 @@ app.use(async (req, res, next) => {
     if (apiMode === 'data') {
       const table = String(req.query.table || '').trim();
       const result = await fetchTableRows(table);
-      if (result.error) {
+     if (result.error) {
+        if (/does not exist|schema cache|not allowed|invalid table/i.test(String(result.error))) {
+          return res.json({ ok: true, table, rows: [] });
+        }
         return res.status(400).json({ ok: false, error: result.error, rows: [] });
       }
       return res.json({ ok: true, table, rows: result.data });
