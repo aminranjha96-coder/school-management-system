@@ -1691,18 +1691,19 @@ app.all('/api/admission/:action', async (req, res) => {
   if (!supabase) return res.status(500).json({ ok: false, error: 'Supabase not configured.' });
   try {
     if (action === 'overview' && req.method === 'GET') {
-      const [sessionsRes, seatsRes, familiesRes, studentsRes, parentageRes, appsRes, testsRes, interviewsRes, docsRes, feesRes] = await Promise.all([
-        supabase.from('academic_sessions').select('*').order('opening_date', { ascending: false }),
-        supabase.from('class_seat_capacity').select('*').order('class_name', { ascending: true }),
-        supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true }),
-        supabase.from('students').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
-        supabase.from('student_parentage').select('*'),
-        supabase.from('admission_applications').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
-        supabase.from('admission_tests').select('*'),
-        supabase.from('admission_interviews').select('*'),
-        supabase.from('admission_documents').select('*'),
-        supabase.from('admission_fee_records').select('*').order('created_at', { ascending: false })
-      ]);
+   const safeQ = (q) => q.then((r) => (r && !r.error ? r : { data: [] })).catch(() => ({ data: [] }));
+        const [sessionsRes, seatsRes, familiesRes, studentsRes, parentageRes, appsRes, testsRes, interviewsRes, docsRes, feesRes] = await Promise.all([
+          safeQ(supabase.from('academic_sessions').select('*').order('opening_date', { ascending: false })),
+          safeQ(supabase.from('class_seat_capacity').select('*').order('class_name', { ascending: true })),
+          safeQ(supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true })),
+          safeQ(supabase.from('students').select('*').eq('is_deleted', false).order('created_at', { ascending: false })),
+          safeQ(supabase.from('student_parentage').select('*')),
+          safeQ(supabase.from('admission_applications').select('*').eq('is_deleted', false).order('created_at', { ascending: false })),
+          safeQ(supabase.from('admission_tests').select('*')),
+          safeQ(supabase.from('admission_interviews').select('*')),
+          safeQ(supabase.from('admission_documents').select('*')),
+          safeQ(supabase.from('admission_fee_records').select('*').order('created_at', { ascending: false }))
+        ]);
       return res.json({
         ok: true, sessions: sessionsRes.data || [], seats: seatsRes.data || [], families: familiesRes.data || [],
         students: studentsRes.data || [], parentage: parentageRes.data || [], applications: appsRes.data || [],
