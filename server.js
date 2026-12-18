@@ -1496,11 +1496,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '</tbody></table>' +
         whatsAppBilingualBoxHtml;
     } else if (appState.admSubTab === 'new_admission') {
-    bodyHTML =
-        ''<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">' +
-        '<strong style="font-size:12px;color:#0f172a;">Bulk CSV Import:</strong>' +
-        '<input type="file" id="admCsvUploadInput" accept=".csv" style="padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;" />' +
-        '</div>' +
+      bodyHtml =
         '<form id="newAdmissionForm" style="display:flex;flex-direction:column;gap:14px;">' +
           '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
             '<h4 style="margin-top:0;color:#1d4ed8;">A. Student Personal & Family (FN) Information</h4>' +
@@ -1786,54 +1782,7 @@ const validateFatherWaField = () => {
         }
       }
     });
-// CSV Bulk Import Helper (existing form safe)
-   const parseCsvText = (csvText) => {
-  const cr = String.fromCharCode(13);
-      const lf = String.fromCharCode(10);
-      const normalized = String(csvText || '').split(cr + lf).join(lf).split(cr).join(lf);
-      const lines = normalized.split(lf).map((l) => l.trim()).filter(Boolean);
-      if (lines.length < 2) return [];
-      const splitRow = (line) => {
-        const out = []; let cur = ''; let inQ = false;
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
-          if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-          else if (ch === '"') inQ = !inQ;
-          else if (ch === ',' && !inQ) { out.push(cur.trim()); cur = ''; }
-          else cur += ch;
-        }
-        out.push(cur.trim()); return out;
-      };
-      const headers = splitRow(lines[0]).map((h) => h.toLowerCase().trim().split(' ').join('_'));
-      return lines.slice(1).map((line) => {
-        const vals = splitRow(line); const obj = {};
-        headers.forEach((h, idx) => { obj[h] = vals[idx] ?? ''; });
-        return obj;
-      });
-    };
-    const admCsvInput = document.getElementById('admCsvUploadInput');
-    if (admCsvInput && !admCsvInput.dataset.bound) {
-      admCsvInput.dataset.bound = '1';
-      admCsvInput.addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const rows = parseCsvText(await file.text());
-        if (!rows.length) return alert('CSV mein koi student rows nahi milein.');
-        const res = await fetch('/api/admission/bulk_import', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-user-role': appState.admRole || 'Admin',
-            'x-user-name': appState.admName || 'Admin'
-          },
-          body: JSON.stringify({ rows })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) return alert('Bulk import error: ' + (data.error || 'Failed'));
-        alert('Imported: ' + data.imported + ' | Errors: ' + (data.errors || []).length);
-        await rerenderAdmission();
-      });
-    }
+
     container.querySelectorAll('.adm-confirm-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const resConfirm = await postAdmission('confirm_admission', {
