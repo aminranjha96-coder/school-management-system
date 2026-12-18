@@ -1096,15 +1096,14 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
   // 1. DASHBOARD MODULE
   // ==========================================================================
   if (key === 'dashboard') {
-    const [studentsRes, classesRes, attendanceRes, staffRes, feesRes, leavesRes] = await Promise.all([
-      fetch('/?api=data&table=students').then((r) => r.json()).catch(() => ({ rows: [] })),
-      fetch('/?api=data&table=classes').then((r) => r.json()).catch(() => ({ rows: [] })),
-      fetch('/?api=data&table=attendance').then((r) => r.json()).catch(() => ({ rows: [] })),
-      fetch('/?api=data&table=staff').then((r) => r.json()).catch(() => ({ rows: [] })),
-      fetch('/?api=data&table=fee_ledger').then((r) => r.json()).catch(() => ({ rows: [] })),
-      fetch('/?api=data&table=leave_requests').then((r) => r.json()).catch(() => ({ rows: [] }))
-    ]);
-
+    Promise.all([
+    fetch('/?api=data&table=students').then((r) => r.json()).catch(() => ({ rows: [] })),
+    fetch('/?api=data&table=classes').then((r) => r.json()).catch(() => ({ rows: [] })),
+    fetch('/?api=data&table=attendance').then((r) => r.json()).catch(() => ({ rows: [] })),
+    fetch('/?api=data&table=staff').then((r) => r.json()).catch(() => ({ rows: [] })),
+    fetch('/?api=data&table=fee_ledger').then((r) => r.json()).catch(() => ({ rows: [] })),
+    fetch('/?api=data&table=leave_requests').then((r) => r.json()).catch(() => ({ rows: [] }))
+  ]).then(([studentsRes, classesRes, attendanceRes, staffRes, feesRes, leavesRes]) => {
     const students = Array.isArray(studentsRes.rows) ? studentsRes.rows : [];
     const classes = Array.isArray(classesRes.rows) ? classesRes.rows : [];
     const attendance = Array.isArray(attendanceRes.rows) ? attendanceRes.rows : [];
