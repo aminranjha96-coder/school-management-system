@@ -1297,21 +1297,34 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       ].join('\\n');
     };
 
-    if (!window.__admissionOverview) {
-      const ovRes = await fetch('/api/admission/overview', {
+   if (!window.__admissionOverview) {
+      return fetch('/api/admission/overview', {
         headers: { 'x-user-role': appState.admRole, 'x-user-name': appState.admName }
-      });
-      const ov = await ovRes.json().catch(() => ({ ok: false, error: 'Failed to parse overview' }));
-      if (!ovRes.ok || !ov.ok) {
-        container.innerHTML =
-          '<div class="card error-box"><strong>Admission Module Setup Notice:</strong> ' +
-          (ov.error || 'Please run the Admission SQL schema in Supabase first.') +
-          '</div>';
-        return;
-      }
-      window.__admissionOverview = ov;
+      })
+        .then(function (ovRes) {
+          return ovRes.json().then(function (ov) {
+            return { ok: ovRes.ok, ov: ov };
+          });
+        })
+        .then(function (payload) {
+          var ov = payload.ov || {};
+          if (!payload.ok || !ov.ok) {
+            container.innerHTML =
+              '<div class="card error-box"><strong>Admission Module Setup Notice:</strong> ' +
+              (ov.error || 'Please run the Admission SQL schema in Supabase first.') +
+              '</div>';
+            return;
+          }
+          window.__admissionOverview = ov;
+          return window.renderSchoolModule('admission', container, appState);
+        })
+        .catch(function (err) {
+          container.innerHTML =
+            '<div class="card error-box"><strong>Admission Load Error:</strong> ' +
+            (err && err.message ? err.message : 'Unable to load overview.') +
+            '</div>';
+        });
     }
-
     const ov = window.__admissionOverview;
     const {
       sessions = [], seats = [], families = [], students = [],
