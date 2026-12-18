@@ -1249,26 +1249,32 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
 const escapeCsvCell = (val) => {
   const s = String(val == null ? '' : val);
+  const cr = String.fromCharCode(13);
+  const lf = String.fromCharCode(10);
   const needsQuotes =
     s.indexOf(',') !== -1 ||
     s.indexOf('"') !== -1 ||
-    s.indexOf('\n') !== -1 ||
-    s.indexOf('\r') !== -1;
+    s.indexOf(lf) !== -1 ||
+    s.indexOf(cr) !== -1;
   return needsQuotes ? '"' + s.split('"').join('""') + '"' : s;
 };
 
 const downloadCsvFile = (filename, headers, rows) => {
+  const crlf = String.fromCharCode(13) + String.fromCharCode(10);
+  const bom = String.fromCharCode(65279);
   const lines = [headers.join(',')];
   rows.forEach((row) => {
     lines.push(headers.map((h) => escapeCsvCell(row[h])).join(','));
   });
-  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([bom + lines.join(crlf)], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = filename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(link.href);
+};  document.body.removeChild(link);
   URL.revokeObjectURL(link.href);
 };
 
