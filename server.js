@@ -1494,41 +1494,61 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
   // ==========================================================================
   // 4. FEE COLLECTION MODULE
   // ==========================================================================
-  if (key === 'fee_collection') {
+ if (key === 'fee_collection') {
     appState.feeRole = appState.feeRole || 'Accountant';
-    const res = await fetch('/api/fee/overview', { headers: { 'x-user-role': appState.feeRole } });
-    const ov = await res.json();
-    if (!res.ok || !ov.ok) {
-      container.innerHTML = '<div class="card error-box"><strong>Fee Module Notice:</strong> ' + (ov.error || 'Error loading fee data') + '</div>';
-      return;
-    }
-    const pkr = (n) => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
-    const { students = [], families = [], bills = [], payments = [] } = ov;
-    const studentById = Object.fromEntries(students.map((s) => [s.id, s]));
-    const familyById = Object.fromEntries(families.map((f) => [f.id, f]));
-    const totalExpected = bills.reduce((s, b) => s + Number(b.net_payable || 0), 0);
-    const totalCollected = payments.filter((p) => p.status !== 'Cancelled').reduce((s, p) => s + Number(p.amount_received || 0), 0);
-    const totalOutstanding = bills.reduce((s, b) => s + Number(b.balance_amount || 0), 0);
+    return fetch('/api/fee/overview', { headers: { 'x-user-role': appState.feeRole } })
+      .then(function (res) {
+        return res.json().then(function (ov) {
+          return { ok: res.ok, ov: ov };
+        });
+      })
+      .then(function (payload) {
+        var resOk = payload.ok;
+        var ov = payload.ov || {};
+        if (!resOk || !ov.ok) {
+          container.innerHTML =
+            '<div class="card error-box"><strong>Fee Module Notice:</strong> ' +
+            (ov.error || 'Error loading fee data') +
+            '</div>';
+          return;
+        }
+        var pkr = function (n) { return 'PKR ' + Number(n || 0).toLocaleString('en-PK'); };
+        var students = ov.students || [];
+        var families = ov.families || [];
+        var bills = ov.bills || [];
+        var payments = ov.payments || [];
+        var studentById = Object.fromEntries(students.map(function (s) { return [s.id, s]; }));
+        var familyById = Object.fromEntries(families.map(function (f) { return [f.id, f]; }));
+        var totalExpected = bills.reduce(function (s, b) { return s + Number(b.net_payable || 0); }, 0);
+        var totalCollected = payments
+          .filter(function (p) { return p.status !== 'Cancelled'; })
+          .reduce(function (s, p) { return s + Number(p.amount_received || 0); }, 0);
+        var totalOutstanding = bills.reduce(function (s, b) { return s + Number(b.balance_amount || 0); }, 0);
 
-    container.innerHTML =
-      '<div class="card">' +
-        '<h2>4. Fee Management Module</h2>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">' +
-          '<div style="background:#1e3a8a;color:#fff;padding:14px;border-radius:10px;"><div>EXPECTED FEE</div><div style="font-size:22px;font-weight:800;">' + pkr(totalExpected) + '</div></div>' +
-          '<div style="background:#047857;color:#fff;padding:14px;border-radius:10px;"><div>COLLECTED FEE</div><div style="font-size:22px;font-weight:800;">' + pkr(totalCollected) + '</div></div>' +
-          '<div style="background:#b91c1c;color:#fff;padding:14px;border-radius:10px;"><div>OUTSTANDING DUES</div><div style="font-size:22px;font-weight:800;">' + pkr(totalOutstanding) + '</div></div>' +
-        '</div>' +
-        '<table><thead><tr><th>Bill No</th><th>Month</th><th>Student</th><th>FN</th><th>Net</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' +
-        (bills.slice(0, 30).map((b) => {
-          const st = studentById[b.student_id] || {};
-          const fn = familyById[b.family_id || st.family_id]?.family_number || '-';
-          return '<tr><td>' + b.bill_no + '</td><td>' + b.billing_month + '</td><td>' + (st.full_name || '-') + '</td><td>' + fn + '</td><td>' + pkr(b.net_payable) + '</td><td>' + pkr(b.paid_amount) + '</td><td>' + pkr(b.balance_amount) + '</td><td>' + b.status + '</td></tr>';
-        }).join('') || '<tr><td colspan="8">No bills found.</td></tr>') +
-        '</tbody></table>' +
-      '</div>';
-    return;
+        container.innerHTML =
+          '<div class="card">' +
+            '<h2>4. Fee Management Module</h2>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">' +
+              '<div style="background:#1e3a8a;color:#fff;padding:14px;border-radius:10px;"><div>EXPECTED FEE</div><div style="font-size:22px;font-weight:800;">' + pkr(totalExpected) + '</div></div>' +
+              '<div style="background:#047857;color:#fff;padding:14px;border-radius:10px;"><div>COLLECTED FEE</div><div style="font-size:22px;font-weight:800;">' + pkr(totalCollected) + '</div></div>' +
+              '<div style="background:#b91c1c;color:#fff;padding:14px;border-radius:10px;"><div>OUTSTANDING DUES</div><div style="font-size:22px;font-weight:800;">' + pkr(totalOutstanding) + '</div></div>' +
+            '</div>' +
+            '<table><thead><tr><th>Bill No</th><th>Month</th><th>Student</th><th>FN</th><th>Net</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' +
+            (bills.slice(0, 30).map(function (b) {
+              var st = studentById[b.student_id] || {};
+              var fn = (familyById[b.family_id || st.family_id] || {}).family_number || '-';
+              return '<tr><td>' + b.bill_no + '</td><td>' + b.billing_month + '</td><td>' + (st.full_name || '-') + '</td><td>' + fn + '</td><td>' + pkr(b.net_payable) + '</td><td>' + pkr(b.paid_amount) + '</td><td>' + pkr(b.balance_amount) + '</td><td>' + b.status + '</td></tr>';
+            }).join('') || '<tr><td colspan="8">No bills found.</td></tr>') +
+            '</tbody></table>' +
+          '</div>';
+      })
+      .catch(function (err) {
+        container.innerHTML =
+          '<div class="card error-box"><strong>Fee Load Error:</strong> ' +
+          (err && err.message ? err.message : 'Unable to load fee data.') +
+          '</div>';
+      });
   }
-
   // ==========================================================================
   // 12. SETTINGS MODULE
   // ==========================================================================
