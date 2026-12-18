@@ -1552,57 +1552,74 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
   // ==========================================================================
   // 12. SETTINGS MODULE
   // ==========================================================================
-  if (key === 'setting') {
-    const resSet = await fetch('/api/settings');
-    const jsonSet = await resSet.json();
-    const s = jsonSet.settings || {};
+if (key === 'setting') {
+    return fetch('/api/settings')
+      .then(function (resSet) {
+        return resSet.json();
+      })
+      .then(function (jsonSet) {
+        var s = (jsonSet && jsonSet.settings) || {};
 
-    container.innerHTML =
-      '<div class="card">' +
-        '<h3>12. Setting — School Branding & Theme Colors</h3>' +
-        '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:12px;">' +
-          '<input id="setSchoolName" value="' + (s.school_name || 'The Learning Zone').replace(/"/g, '&quot;') + '" />' +
-          '<input id="setSystemLabel" value="' + (s.system_label || 'Enterprise School OS').replace(/"/g, '&quot;') + '" />' +
-          '<input id="setLocation" value="' + (s.campus_location || '').replace(/"/g, '&quot;') + '" />' +
-          '<input id="setPhone" value="' + (s.phone || '').replace(/"/g, '&quot;') + '" />' +
-          '<input id="setSession" value="' + (s.session_year || '2026-2027').replace(/"/g, '&quot;') + '" />' +
-          '<input id="setLogoUrl" value="' + (s.logo_url || '').replace(/"/g, '&quot;') + '" />' +
-          '<input id="setThemeColor" type="color" value="' + (s.theme_color || '#0f172a') + '" />' +
-          '<input id="setAccentColor" type="color" value="' + (s.accent_color || '#1d4ed8') + '" />' +
-          '<div style="grid-column:1/-1;"><button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:10px 20px;border-radius:6px;font-weight:600;cursor:pointer;">Save Branding & Settings</button> <span id="settingsSaveStatus"></span></div>' +
-        '</form>' +
-      '</div>';
+        container.innerHTML =
+          '<div class="card">' +
+            '<h3>12. Setting — School Branding & Theme Colors</h3>' +
+            '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:12px;">' +
+              '<input id="setSchoolName" value="' + (s.school_name || 'The Learning Zone').replace(/"/g, '&quot;') + '" />' +
+              '<input id="setSystemLabel" value="' + (s.system_label || 'Enterprise School OS').replace(/"/g, '&quot;') + '" />' +
+              '<input id="setLocation" value="' + (s.campus_location || '').replace(/"/g, '&quot;') + '" />' +
+              '<input id="setPhone" value="' + (s.phone || '').replace(/"/g, '&quot;') + '" />' +
+              '<input id="setSession" value="' + (s.session_year || '2026-2027').replace(/"/g, '&quot;') + '" />' +
+              '<input id="setLogoUrl" value="' + (s.logo_url || '').replace(/"/g, '&quot;') + '" />' +
+              '<input id="setThemeColor" type="color" value="' + (s.theme_color || '#0f172a') + '" />' +
+              '<input id="setAccentColor" type="color" value="' + (s.accent_color || '#1d4ed8') + '" />' +
+              '<div style="grid-column:1/-1;"><button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:10px 20px;border-radius:6px;font-weight:600;cursor:pointer;">Save Branding & Settings</button> <span id="settingsSaveStatus"></span></div>' +
+            '</form>' +
+          '</div>';
 
-    document.getElementById('schoolSettingsForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = {
-        school_name: document.getElementById('setSchoolName').value,
-        system_label: document.getElementById('setSystemLabel').value,
-        campus_location: document.getElementById('setLocation').value,
-        phone: document.getElementById('setPhone').value,
-        session_year: document.getElementById('setSession').value,
-        logo_url: document.getElementById('setLogoUrl').value,
-        date_format: 'DD-MM-YYYY',
-        theme_color: document.getElementById('setThemeColor').value,
-        accent_color: document.getElementById('setAccentColor').value
-      };
-      const saveRes = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        var formEl = document.getElementById('schoolSettingsForm');
+        if (formEl) {
+          formEl.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var payload = {
+              school_name: document.getElementById('setSchoolName').value,
+              system_label: document.getElementById('setSystemLabel').value,
+              campus_location: document.getElementById('setLocation').value,
+              phone: document.getElementById('setPhone').value,
+              session_year: document.getElementById('setSession').value,
+              logo_url: document.getElementById('setLogoUrl').value,
+              date_format: 'DD-MM-YYYY',
+              theme_color: document.getElementById('setThemeColor').value,
+              accent_color: document.getElementById('setAccentColor').value
+            };
+            fetch('/api/settings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            })
+              .then(function (saveRes) {
+                return saveRes.json();
+              })
+              .then(function (saveJson) {
+                var statusEl = document.getElementById('settingsSaveStatus');
+                if (saveJson && saveJson.ok) {
+                  if (typeof window.applySchoolBranding === 'function') {
+                    window.applySchoolBranding(payload);
+                  }
+                  if (statusEl) statusEl.textContent = 'Saved successfully!';
+                } else if (statusEl) {
+                  statusEl.textContent = (saveJson && saveJson.error) || 'Error saving settings';
+                }
+              });
+          });
+        }
+      })
+      .catch(function (err) {
+        container.innerHTML =
+          '<div class="card error-box"><strong>Settings Load Error:</strong> ' +
+          (err && err.message ? err.message : 'Unable to load settings.') +
+          '</div>';
       });
-      const saveJson = await saveRes.json();
-      const statusEl = document.getElementById('settingsSaveStatus');
-      if (saveJson.ok) {
-        window.applySchoolBranding(payload);
-        if (statusEl) statusEl.textContent = 'Saved successfully!';
-      } else if (statusEl) {
-        statusEl.textContent = saveJson.error || 'Error saving settings';
-      }
-    });
-    return;
   }
-
   container.innerHTML = '<div class="card"><h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3><p>Module ready.</p></div>';
 };
 `;
