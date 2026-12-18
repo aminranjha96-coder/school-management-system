@@ -1819,7 +1819,35 @@ const validateFatherWaField = () => {
     appState.feeRole = appState.feeRole || 'Accountant';
     appState.feeTab = appState.feeTab || 'dashboard';
     appState.feeSelectedStudentId = appState.feeSelectedStudentId || '';
-
+const FEE_TABS = [
+        ['dashboard', '0-Dashboard'],
+        ['generate', '1-Challan Generate'],
+        ['pay_print', '2-Pay & Print Challan'],
+        ['class_print', '3-Class / Section Print'],
+        ['student_print', '4-Student Wise Print'],
+        ['family_print', '5-Family Wise Print'],
+        ['student_pay', '6-Student Wise Payment'],
+        ['family_pay', '7-Family Wise Payment'],
+        ['def_total', '8-Defaulter Total'],
+        ['def_month', '9-Defaulter Month Wise'],
+        ['def_family', '10-Defaulter Family Wise'],
+        ['reports', '11-Collection Reports'],
+        ['whatsapp', '12-WhatsApp Reminder & Receipt']
+      ];
+      const fmtDmy = (val) => {
+        if (!val) return '18-12-2026';
+        const s = String(val).slice(0, 10);
+        const p = s.split('-');
+        return p.length === 3 ? (p[0].length === 4 ? p[2] + '-' + p[1] + '-' + p[0] : s) : s;
+      };
+      const computeFeeStatus = (net, paid) => {
+        const n = Number(net || 0);
+        const p = Number(paid || 0);
+        const bal = Math.max(0, n - p);
+        if (n > 0 && bal === 0) return { balance: 0, status: 'Paid' };
+        if (p > 0 && bal > 0) return { balance: bal, status: 'Partial' };
+        return { balance: bal, status: n === 0 ? 'Draft' : 'Unpaid' };
+      };
     const res = await fetch('/api/fee/overview', {
       headers: { 'x-user-role': appState.feeRole, 'x-user-name': appState.feeRole }
     });
