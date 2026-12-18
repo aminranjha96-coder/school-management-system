@@ -1621,8 +1621,6 @@ if (key === 'setting') {
       });
   }
   container.innerHTML = '<div class="card"><h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3><p>Module ready.</p></div>';
-};
-`;
 
 app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
