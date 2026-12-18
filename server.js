@@ -1209,9 +1209,10 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         const navBtn = document.querySelector('#navButtons button[data-key="' + targetKey + '"]');
         if (navBtn) navBtn.click();
         else window.renderSchoolModule(targetKey, container, appState);
-      });
-    });
-    return;
+   });
+  return;
+}
+});
   }
 
 // ==========================================================================
