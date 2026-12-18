@@ -1784,8 +1784,10 @@ const validateFatherWaField = () => {
     });
 // CSV Bulk Import Helper (existing form safe)
    const parseCsvText = (csvText) => {
-     const normalized = String(csvText || '').split('\r\n').join('\n').split('\r').join('\n');
-      const lines = normalized.split('\n').map((l) => l.trim()).filter(Boolean);
+  const cr = String.fromCharCode(13);
+      const lf = String.fromCharCode(10);
+      const normalized = String(csvText || '').split(cr + lf).join(lf).split(cr).join(lf);
+      const lines = normalized.split(lf).map((l) => l.trim()).filter(Boolean);
       if (lines.length < 2) return [];
       const splitRow = (line) => {
         const out = []; let cur = ''; let inQ = false;
