@@ -1279,7 +1279,10 @@ const downloadCsvFile = (filename, headers, rows) => {
 };
 
 const parseCsvText = (text) => {
-  const cleanText = String(text || '').replace(/^\uFEFF/, '');
+  let cleanText = String(text || '');
+  if (cleanText.charCodeAt(0) === 65279) {
+    cleanText = cleanText.slice(1);
+  }
   const rows = [];
   let row = [];
   let cell = '';
@@ -1288,6 +1291,9 @@ const parseCsvText = (text) => {
   for (let i = 0; i < cleanText.length; i++) {
     const ch = cleanText[i];
     const next = cleanText[i + 1];
+    const code = cleanText.charCodeAt(i);
+    const nextCode = i + 1 < cleanText.length ? cleanText.charCodeAt(i + 1) : -1;
+
     if (inQuotes) {
       if (ch === '"' && next === '"') {
         cell += '"';
@@ -1303,8 +1309,8 @@ const parseCsvText = (text) => {
       } else if (ch === ',') {
         row.push(cell.trim());
         cell = '';
-      } else if (ch === '\n' || ch === '\r') {
-        if (ch === '\r' && next === '\n') i++;
+      } else if (code === 10 || code === 13) {
+        if (code === 13 && nextCode === 10) i++;
         row.push(cell.trim());
         if (row.some((v) => v !== '')) rows.push(row);
         row = [];
