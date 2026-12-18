@@ -1238,6 +1238,200 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       };
     };
     window.normalizeAndValidateWhatsApp = normalizeAndValidateWhatsApp;
+    const ADM_CSV_HEADERS = [
+  'session', 'family_no', 'student_name', 'student_name_urdu', 'gender',
+  'dob', 'doa', 'b_form', 'present_address', 'father_name', 'father_cnic',
+  'father_mobile', 'father_whatsapp', 'mother_name', 'mother_mobile',
+  'class_name', 'section_name', 'emergency_contact_person',
+  'emergency_relationship', 'emergency_phone', 'admission_fee',
+  'monthly_fee', 'annual_charges', 'stationery_charges', 'discount', 'due_date'
+];
+
+const escapeCsvCell = (val) => {
+  const s = String(val == null ? '' : val);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+
+const downloadCsvFile = (filename, headers, rows) => {
+  const lines = [headers.join(',')];
+  rows.forEach((row) => {
+    lines.push(headers.map((h) => escapeCsvCell(row[h])).join(','));
+  });
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(link.href);
+};
+
+const parseCsvText = (text) => {
+  const cleanText = String(text || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+    const next = cleanText[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cell.trim());
+        cell = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && next === '\n') i++;
+        row.push(cell.trim());
+        if (row.some((v) => v !== '')) rows.push(row);
+        row = [];
+        cell = '';
+      } else {
+        cell += ch;
+      }
+    }
+  }
+  row.push(cell.trim());
+  if (row.some((v) => v !== '')) rows.push(row);
+  if (rows.length < 2) return [];
+
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  return rows.slice(1).map((r, idx) => {
+    const obj = { _rowNum: idx + 2 };
+    headers.forEach((h, i) => {
+      obj[h] = r[i] !== undefined ? r[i] : '';
+    });
+    return obj;
+  });
+};
+
+const validateBulkAdmissionRows = (parsedRows) => {
+  const validRows = [];
+  const invalidRows = [];
+
+  parsedRows.forEach((r) => {
+    const errors = [];
+    if (!r.session) errors.push('Missing session');
+    if (!r.student_name) errors.push('Missing student_name');
+    if (!r.father_name) errors.push('Missing father_name');
+    if (!r.class_name) errors.push('Missing class_name');
+    if (!r.section_name) errors.push('Missing section_name');
+
+    const waInput = r.father_whatsapp || r.father_mobile;
+    const waCheck = window.normalizeAndValidateWhatsApp(waInput);
+    if (!waCheck.isValid) {
+      errors.push('Invalid WhatsApp/Mobile: ' + (waInput || 'empty'));
+    }
+
+    if (errors.length > 0) {
+      invalidRows.push({ rowNum: r._rowNum, name: r.student_name || '(blank)', errors });
+    } else {
+      validRows.push({
+        ...r,
+        father_whatsapp: waCheck.normalized,
+        father_mobile: waCheck.normalized,
+        student_name_urdu: r.student_name_urdu || (typeof transliterateEnglishToUrdu === 'function' ? transliterateEnglishToUrdu(r.student_name) : ''),
+        present_address: r.present_address || 'Adda 143 Murad, Hasilpur',
+        admission_fee: Number(r.admission_fee || 3000),
+        monthly_fee: Number(r.monthly_fee || 0),
+        annual_charges: Number(r.annual_charges || 0),
+        stationery_charges: Number(r.stationery_charges || 0),
+        discount: Number(r.discount || 0)
+      });
+    }
+  });
+
+  return { validRows, invalidRows };
+};
+
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'btnAdmDownloadTemplate') {
+    downloadCsvFile('tlz_students_bulk_template.csv', ADM_CSV_HEADERS, [{
+      session: '2027-2028',
+      family_no: 'LZ0001',
+      student_name: 'Ali Hassan',
+      student_name_urdu: 'علی حسن',
+      gender: 'Male',
+      dob: '14-05-2021',
+      doa: '18-12-2026',
+      b_form: '31202-1234567-1',
+      present_address: 'Adda 143 Murad, Hasilpur',
+      father_name: 'Muhammad Amin',
+      father_cnic: '31202-7654321-1',
+      father_mobile: '03018559907',
+      father_whatsapp: '03018559907',
+      mother_name: 'Uzma Amin',
+      mother_mobile: '',
+      class_name: 'Play Group',
+      section_name: 'Butterfly',
+      emergency_contact_person: 'Tariq Mehmood',
+      emergency_relationship: 'Uncle',
+      emergency_phone: '03009876543',
+      admission_fee: 3000,
+      monthly_fee: 1500,
+      annual_charges: 0,
+      stationery_charges: 0,
+      discount: 0,
+      due_date: '18-12-2026'
+    }]);
+  }
+
+  if (e.target && e.target.id === 'btnAdmExportCsv') {
+    const existingRows = Array.isArray(window.admissionRecords) ? window.admissionRecords : [];
+    downloadCsvFile('tlz_admissions_export.csv', ADM_CSV_HEADERS, existingRows);
+  }
+
+  if (e.target && e.target.id === 'btnAdmConfirmBulkImport') {
+    const rowsToSave = window._pendingBulkAdmissions || [];
+    if (!rowsToSave.length) return;
+    alert('Ready to import ' + rowsToSave.length + ' valid student record(s) into the database.');
+    const previewEl = document.getElementById('admBulkPreview');
+    if (previewEl) previewEl.style.display = 'none';
+    window._pendingBulkAdmissions = [];
+  }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.id === 'admCsvFileInput') {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const parsed = parseCsvText(ev.target.result);
+      const { validRows, invalidRows } = validateBulkAdmissionRows(parsed);
+      window._pendingBulkAdmissions = validRows;
+
+      const previewEl = document.getElementById('admBulkPreview');
+      if (!previewEl) return;
+      previewEl.style.display = 'block';
+      previewEl.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+        '<div><strong>Preview:</strong> <span style="color:#16a34a;">' + validRows.length + ' Valid</span> | ' +
+        '<span style="color:#dc2626;">' + invalidRows.length + ' Invalid</span></div>' +
+        (validRows.length > 0 ? '<button type="button" id="btnAdmConfirmBulkImport" style="padding:6px 14px; background:#16a34a; color:#fff; border:none; border-radius:6px; cursor:pointer;">Confirm Import (' + validRows.length + ')</button>' : '') +
+        '</div>' +
+        (invalidRows.length > 0
+          ? '<div style="font-size:12px; color:#dc2626; max-height:140px; overflow:auto;">' +
+            invalidRows.map((x) => '<div>Row ' + x.rowNum + ' (' + x.name + '): ' + x.errors.join(', ') + '</div>').join('') +
+            '</div>'
+          : '');
+    };
+    reader.readAsText(file, 'UTF-8');
+    e.target.value = '';
+  }
+});
     const transliterateEnglishToUrdu = (engName) => {
       const text = String(engName || '').trim();
       if (!text) return '';
@@ -1497,6 +1691,13 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         whatsAppBilingualBoxHtml;
     } else if (appState.admSubTab === 'new_admission') {
       bodyHtml =
+      '<div id="admBulkToolbar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">' +
+    '<strong style="margin-right:6px;color:#1e293b;">Bulk Students (CSV):</strong>' +
+    '<button type="button" id="btnAdmDownloadTemplate" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;">Download Template</button>' +
+    '<button type="button" id="btnAdmExportCsv" style="padding:6px 12px;border:1px solid #0284c7;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Export CSV</button>' +
+    '<label style="padding:6px 12px;border:1px solid #16a34a;border-radius:6px;background:#16a34a;color:#fff;cursor:pointer;">Import CSV<input type="file" id="admCsvFileInput" accept=".csv,text/csv" style="display:none;" /></label>' +
+  '</div>' +
+  '<div id="admBulkPreview" style="display:none;margin-bottom:12px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"></div>' +
         '<form id="newAdmissionForm" style="display:flex;flex-direction:column;gap:14px;">' +
           '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
             '<h4 style="margin-top:0;color:#1d4ed8;">A. Student Personal & Family (FN) Information</h4>' +
