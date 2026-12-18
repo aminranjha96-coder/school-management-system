@@ -1497,9 +1497,9 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         whatsAppBilingualBoxHtml;
     } else if (appState.admSubTab === 'new_admission') {
     bodyHTML =
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">' +
-          '<strong style="font-size:12px;color:#0f172a;">Bulk CSV Import:</strong>' +
-          '<input type="file" id="admCsvUploadInput" accept=".csv" style="padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;" />' +
+        ''<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">' +
+        '<strong style="font-size:12px;color:#0f172a;">Bulk CSV Import:</strong>' +
+        '<input type="file" id="admCsvUploadInput" accept=".csv" style="padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;" />' +
         '</div>' +
         '<form id="newAdmissionForm" style="display:flex;flex-direction:column;gap:14px;">' +
           '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
