@@ -1918,18 +1918,42 @@ const FEE_TABS = [
           feeBody +
         '</div>';
 
-    container.querySelectorAll('[data-feetab]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          appState.feeTab = btn.getAttribute('data-feetab') || 'dashboard';
-          if (typeof renderModule === 'function') {
-            await renderModule('fee_collection');
-          } else if (typeof rerenderFee === 'function') {
-            await rerenderFee();
-          } else if (typeof loadModule === 'function') {
-            await loadModule('fee_collection');
-          } else {
-            const activeNav = document.querySelector('[data-module="fee_collection"], .nav-btn.active');
-            if (activeNav) activeNav.click();
+  container.querySelectorAll('[data-feetab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextTab = btn.getAttribute('data-feetab') || 'dashboard';
+          appState.feeTab = nextTab;
+
+          container.querySelectorAll('[data-feetab]').forEach((b) => {
+            const active = b.getAttribute('data-feetab') === nextTab;
+            b.style.background = active ? '#1d4ed8' : '#f8fafc';
+            b.style.color = active ? '#fff' : '#0f172a';
+            b.style.borderColor = active ? '#1d4ed8' : '#cbd5e1';
+          });
+
+          const activeLabel = container.querySelector('#feeActiveTabLabel');
+          if (activeLabel) activeLabel.textContent = 'Active: ' + nextTab;
+
+          const panel = container.querySelector('#feeTabPanel');
+          if (panel) {
+            const titles = {
+              dashboard: '0-Dashboard — Expected / Collected / Outstanding Overview',
+              generate: '1-Challan Generate — Month, Due Date (DD-MM-YYYY), First Time & Arrears',
+              pay_print: '2-Pay & Print Challan — FN Range, Fine, Discount, Pay Full & Print',
+              class_print: '3-Class / Section Print — Batch Challan Print',
+              student_print: '4-Student Wise Print — Single Student Challan & History',
+              family_print: '5-Family Wise Print — Combined Sibling (FN) Challan',
+              student_pay: '6-Student Wise Payment — Partial / Full Payment',
+              family_pay: '7-Family Wise Payment — Sibling Dues Allocation',
+              def_total: '8-Defaulter Total — Total Unpaid / Partial Balance',
+              def_month: '9-Defaulter Month Wise — Month-wise Aging',
+              def_family: '10-Defaulter Family Wise — Family (FN) Arrears',
+              reports: '11-Collection Reports — Daily & Monthly Collection',
+              whatsapp: '12-WhatsApp Reminder & Receipt — Fee Notice & Payment Slip'
+            };
+            panel.innerHTML =
+              '<div style="padding:10px 12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">' +
+                '<strong>' + (titles[nextTab] || nextTab) + '</strong>' +
+              '</div>';
           }
         });
       });
