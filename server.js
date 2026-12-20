@@ -1864,9 +1864,20 @@ const FEE_TABS = [
     const accByStudentId = Object.fromEntries(accounts.map((a) => [a.student_id, a]));
     if (!appState.feeSelectedStudentId && students.length) appState.feeSelectedStudentId = students[0].id;
 
-    const totalExpected = bills.reduce((s, b) => s + Number(b.net_payable || 0), 0);
-    const totalCollected = payments.filter((p) => p.status !== 'Cancelled').reduce((s, p) => s + Number(p.amount_received || 0), 0);
-    const totalOutstanding = bills.reduce((s, b) => s + Number(b.balance_amount || 0), 0);
+   const safeBills = (bills || []).map((b) => {
+        const net = Number(b.net_payable ?? b.net_amount ?? b.total_amount ?? 0);
+        const paidDirect = Number(b.paid_amount ?? b.amount_paid ?? 0);
+        const paidFromPayments = (payments || [])
+          .filter((p) => p.bill_id === b.id && p.status !== 'Cancelled')
+          .reduce((s, p) => s + Number(p.amount_received ?? p.amount ?? 0), 0);
+        const paid = Math.max(paidDirect, paidFromPayments);
+        const st = computeFeeStatus(net, paid);
+        return { ...b, _net: net, _paid: paid, _balance: st.balance, _status: st.status };
+      });
+
+      const totalExpected = safeBills.reduce((s, b) => s + b._net, 0);
+      const totalCollected = safeBills.reduce((s, b) => s + b._paid, 0);
+      const totalOutstanding = safeBills.reduce((s, b) => s + b._balance, 0);
     const todayIso = new Date().toISOString().slice(0, 10);
 
     const studentOpts = students
