@@ -1907,14 +1907,15 @@ const FEE_TABS = [
         );
       }).join('');
 
-      container.innerHTML =
+     container.innerHTML =
         '<div class="card">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
             '<h2 style="margin:0;">4. Fee Management Module</h2>' +
-            '<span style="font-size:12px;color:#475569;">Date: ' + fmtDmy('2026-12-20') + ' | Active: ' + activeFeeTab + '</span>' +
+            '<span id="feeActiveTabLabel" style="font-size:12px;color:#475569;">Date: ' + fmtDmy('2026-12-20') + ' | Active: ' + activeFeeTab + '</span>' +
           '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + feeTabsHtml + '</div>' +
           '<div id="feeActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#059669;"></div>' +
+          '<div id="feeTabPanel"></div>' +
           feeBody +
         '</div>';
 
