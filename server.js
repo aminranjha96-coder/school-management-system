@@ -1896,12 +1896,34 @@ const FEE_TABS = [
       }).join('') || '<tr><td colspan="8">No bills found.</td></tr>') +
       '</tbody></table>';
 
-    container.innerHTML =
-      '<div class="card">' +
-        '<h2>4. Fee Management Module</h2>' +
-        '<div id="feeActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#059669;"></div>' +
-        feeBody +
-      '</div>';
+  const activeFeeTab = appState.feeTab || 'dashboard';
+      const feeTabsHtml = FEE_TABS.map(([id, label]) => {
+        const isAct = activeFeeTab === id;
+        return (
+          '<button type="button" data-feetab="' + id + '" ' +
+          'style="padding:7px 11px;border-radius:6px;border:1px solid ' + (isAct ? '#1d4ed8' : '#cbd5e1') + ';' +
+          'background:' + (isAct ? '#1d4ed8' : '#f8fafc') + ';color:' + (isAct ? '#fff' : '#0f172a') + ';' +
+          'font-size:12px;font-weight:600;cursor:pointer;">' + label + '</button>'
+        );
+      }).join('');
+
+      container.innerHTML =
+        '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+            '<h2 style="margin:0;">4. Fee Management Module</h2>' +
+            '<span style="font-size:12px;color:#475569;">Date: ' + fmtDmy('2026-12-20') + ' | Active: ' + activeFeeTab + '</span>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + feeTabsHtml + '</div>' +
+          '<div id="feeActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#059669;"></div>' +
+          feeBody +
+        '</div>';
+
+      container.querySelectorAll('[data-feetab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.feeTab = btn.getAttribute('data-feetab');
+          renderModule('fee_collection');
+        });
+      });
 
     document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
