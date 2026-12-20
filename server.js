@@ -2053,7 +2053,7 @@ const FEE_TABS = [
       '<h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3>' +
       '<p>Module ready - iske forms aur Supabase CRUD actions agle step mein add kiye jayenge.</p>' +
       '</div>';
-})();
+};
 `;
 
 app.get('/module-renderer.js', (req, res) => {
