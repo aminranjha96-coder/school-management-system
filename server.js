@@ -2038,23 +2038,21 @@ const FEE_TABS = [
   // ==========================================================================
   // 12. SETTINGS MODULE
   // ==========================================================================
-  if (key === 'setting') {
-   statusEl.style.color = '#16a34a';
-          statusEl.textContent = 'Saved successfully!';
-        } else {
-          statusEl.style.color = '#dc2626';
-          statusEl.textContent = saveJson.error || 'Error saving settings';
-        }
-      });
+ if (key === 'setting') {
+      container.innerHTML =
+        '<div class="card">' +
+        '<h3>12. Setting – School Branding, Logo & Theme Colors</h3>' +
+        '<p>Settings form syntax fix ke baad clean dobara add kiya jayega.</p>' +
+        '</div>';
       return;
+    }
 
     container.innerHTML =
       '<div class="card">' +
       '<h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3>' +
       '<p>Module ready - iske forms aur Supabase CRUD actions agle step mein add kiye jayenge.</p>' +
       '</div>';
-};
-`;
+  };`;
 
 app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
