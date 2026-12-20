@@ -2020,7 +2020,6 @@ const FEE_TABS = [
 }
       });
     }
-  });
     document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const obj = Object.fromEntries(new FormData(e.target).entries());
