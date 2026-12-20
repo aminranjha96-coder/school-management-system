@@ -2292,6 +2292,38 @@ app.post('/api/fee', async (req, res) => {
       const dueDate = String(b.due_date || '').trim();
       const classFilter = String(b.class_name || 'All').trim();
       const sectionFilter = String(b.section_name || 'All').trim();
+      const includeFirstTime = Boolean(b.include_first_time);
+      const includeArrears = Boolean(b.include_arrears);
+
+      const [{ data: classesRows }, { data: feeHeadsRows }, { data: structsRows }] = await Promise.all([
+        supabase.from('classes').select('*'),
+        supabase.from('fee_heads').select('*'),
+        supabase.from('class_fee_structures').select('*')
+      ]);
+
+      const classById = new Map((classesRows || []).map((c) => [String(c.id), c]));
+      const headTypeById = new Map(
+        (feeHeadsRows || []).map((h) => [
+          String(h.id),
+          String(h.head_type || h.category || h.name || '').toLowerCase()
+        ])
+      );
+
+      const classFeeMap = new Map();
+      (structsRows || []).forEach((row) => {
+        const cid = String(row.class_id || '');
+        const amt = Number(row.amount || 0);
+        if (!cid || amt <= 0) return;
+
+        const headDesc = headTypeById.get(String(row.fee_head_id || '')) || '';
+        const isOneTime =
+          headDesc.includes('admission') ||
+          headDesc.includes('registration') ||
+          headDesc.includes('security');
+
+        if (isOneTime && !includeFirstTime) return;
+        classFeeMap.set(cid, (classFeeMap.get(cid) || 0) + amt);
+      });
 
       let q = supabase.from('students').select('*').eq('is_deleted', false);
       if (classFilter && classFilter.toLowerCase() !== 'all') q = q.eq('class_name', classFilter);
@@ -2300,13 +2332,45 @@ app.post('/api/fee', async (req, res) => {
       const { data: targetStudents, error: stErr } = await q;
       if (stErr) return res.status(400).json({ ok: false, error: stErr.message });
 
-      const { data: structs } = await supabase.from('class_fee_structures').select('*');
-      const structMap = new Map((structs || []).map((s) => [`${s.class_name}|${s.section_name}`, Number(s.monthly_fee || 0)]));
+      const billsToInsert = [];
+      for (let i = 0; i < (targetStudents || []).length; i++) {
+        const st = targetStudents[i];
+        let matchedClassId = st.class_id ? String(st.class_id) : '';
 
-      const billsToInsert = (targetStudents || []).map((st, idx) => {
-        const feeAmt = structMap.get(`${st.class_name}|${st.section_name}`) || 2000;
-        return {
-          bill_no: `CHL-${monthKey.replace('-', '')}-${String(st.id).slice(0, 6)}-${idx + 1}`,
+        if (!matchedClassId && (classesRows || []).length) {
+          const foundCls = (classesRows || []).find((c) => {
+            const cName = String(c.class_name || c.name || '').trim().toLowerCase();
+            const sName = String(c.section_name || c.section || '').trim().toLowerCase();
+            const stCls = String(st.class_name || '').trim().toLowerCase();
+            const stSec = String(st.section_name || '').trim().toLowerCase();
+            return cName === stCls && (!sName || !stSec || sName === stSec);
+          });
+          if (foundCls) matchedClassId = String(foundCls.id);
+        }
+
+        let baseAmt = matchedClassId ? classFeeMap.get(matchedClassId) || 0 : 0;
+        if (!baseAmt && (structsRows || []).length) {
+          const clsInfo = classById.get(matchedClassId);
+          if (clsInfo?.id && classFeeMap.has(String(clsInfo.id))) {
+            baseAmt = classFeeMap.get(String(clsInfo.id)) || 0;
+          }
+        }
+
+        let arrearsAmt = 0;
+        if (includeArrears) {
+          const { data: prevUnpaid } = await supabase
+            .from('fee_bills')
+            .select('balance_amount')
+            .eq('student_id', st.id)
+            .gt('balance_amount', 0);
+          arrearsAmt = (prevUnpaid || []).reduce((s, r) => s + Number(r.balance_amount || 0), 0);
+        }
+
+        const feeAmt = baseAmt + arrearsAmt;
+        if (feeAmt <= 0) continue;
+
+        billsToInsert.push({
+          bill_no: `CHL-${monthKey.replace('-', '')}-${String(st.id).slice(0, 6)}-${i + 1}`,
           student_id: st.id,
           family_id: st.family_id || null,
           billing_month: monthKey,
@@ -2317,10 +2381,8 @@ app.post('/api/fee', async (req, res) => {
           paid_amount: 0,
           balance_amount: feeAmt,
           status: 'Unpaid'
-        };
-      });
-
-      if (!billsToInsert.length) {
+        });
+      }      if (!billsToInsert.length) {
         return res.json({ ok: true, created: 0, message: 'No matching students found.' });
       }
 
