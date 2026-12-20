@@ -2031,10 +2031,11 @@ const FEE_TABS = [
       });
       const j = await r.json();
       if (j.ok) window.renderSchoolModule('fee_collection', container, appState);
-      else alert(j.error || 'Payment failed');
-    });
+   else alert(j.error || 'Payment failed');
     return;
-  }
+  });
+}
+}
 
   // ==========================================================================
   // 12. SETTINGS MODULE
