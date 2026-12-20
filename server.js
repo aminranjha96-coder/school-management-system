@@ -2047,7 +2047,6 @@ const FEE_TABS = [
         }
       });
       return;
-    }
 
     container.innerHTML =
       '<div class="card">' +
