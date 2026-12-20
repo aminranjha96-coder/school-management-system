@@ -356,7 +356,7 @@ app.get('/', (req, res) => {
   <title>The Learning Zone — Enterprise School OS</title>
   <style>
     :root { --topbar-bg: #0f172a; --accent-color: #1d4ed8; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #f1f5f9; color: #0f172a; }
     .topbar { background: var(--topbar-bg); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; transition: background 0.2s ease; }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
@@ -408,6 +408,7 @@ app.get('/', (req, res) => {
 </body>
 </html>`);
 });
+
 const MODULE_RENDERER_JS = `
 const PRESET_CLASSES = [
   { class_name: 'Play Group', section_name: 'Butterfly' },
@@ -518,42 +519,9 @@ function buildClassOptions(dbClasses) {
     .join('');
 }
 
-function resizeLogoFileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        const maxSide = 220;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxSide || h > maxSide) {
-          if (w > h) {
-            h = Math.round((h * maxSide) / w);
-            w = maxSide;
-          } else {
-            w = Math.round((w * maxSide) / h);
-            h = maxSide;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/png'));
-      };
-      img.onerror = () => reject(new Error('Invalid image file'));
-      img.src = ev.target.result;
-    };
-    reader.onerror = () => reject(new Error('Unable to read file'));
-    reader.readAsDataURL(file);
-  });
-}
-
 window.renderSchoolModule = async function renderSchoolModule(key, container, appState) {
   // ==========================================================================
-  // 3. ATTENDANCE MODULE (Fixed & Cleaned)
+  // 3. ATTENDANCE MODULE
   // ==========================================================================
   if (key === 'attendance') {
     const activeDate = appState.attSelectedDate || new Date().toISOString().slice(0, 10);
@@ -657,7 +625,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const leaveCount = Array.isArray(allLeaves) ? allLeaves.length : 0;
     const loadedStudentCount = classStudents.length;
 
-    // 2+ Days Consecutive Absent Calculation
     const absentStreakList = [];
     allStudents.forEach((st) => {
       const stAbs = recentAtt.filter(
@@ -766,7 +733,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f8fafc;color:#475569;text-align:left;"><th style="padding:6px 8px;">#</th><th style="padding:6px 8px;">Date/Time</th><th style="padding:6px 8px;">Student</th><th style="padding:6px 8px;">Channel</th><th style="padding:6px 8px;">Phone</th><th style="padding:6px 8px;">Absent Info</th></tr></thead><tbody>' + alertLogRowsHtml + '</tbody></table></div>' +
       '</div>';
 
-    // Monthly Report Sub-view
     const defaultFromDate = activeDate.slice(0, 8) + '01';
     const rangeFromClean = String(appState.attRangeFrom || defaultFromDate).slice(0, 10);
     const rangeToClean = String(appState.attRangeTo || activeDate).slice(0, 10);
@@ -919,17 +885,14 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
     const reRenderAtt = () => window.renderSchoolModule('attendance', container, appState);
 
-    const applyRangeBtn = document.getElementById('attApplyRangeBtn');
-    if (applyRangeBtn) {
-      applyRangeBtn.addEventListener('click', () => {
-        appState.attRangeFrom = document.getElementById('attRangeFromInput')?.value || '';
-        appState.attRangeTo = document.getElementById('attRangeToInput')?.value || '';
-        appState.attActiveTab = 'monthly';
-        reRenderAtt();
-      });
-    }
+    document.getElementById('attApplyRangeBtn')?.addEventListener('click', () => {
+      appState.attRangeFrom = document.getElementById('attRangeFromInput')?.value || '';
+      appState.attRangeTo = document.getElementById('attRangeToInput')?.value || '';
+      appState.attActiveTab = 'monthly';
+      reRenderAtt();
+    });
 
-    document.querySelectorAll('.att-preset-btn').forEach((btn) => {
+    container.querySelectorAll('.att-preset-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const preset = btn.getAttribute('data-preset');
         const baseDate = new Date((rangeToClean || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
@@ -966,52 +929,46 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       });
     }
 
-    const exportCsvBtn = document.getElementById('attExportCsvBtn');
-    if (exportCsvBtn) {
-      exportCsvBtn.addEventListener('click', () => {
-        const rows = Array.isArray(window.__tlzMonthlyExportRows) ? window.__tlzMonthlyExportRows : [];
-        const csvLines = [
-          ['#', 'Adm No', 'Student', 'Class', 'Present', 'Absent', 'Leave/Late', 'Attendance %'].join(','),
-          ...rows.map((r) =>
-            [
-              r.serial,
-              r.admNo,
-              '"' + String(r.name).replace(/"/g, '""') + '"',
-              '"' + String(r.classLabel).replace(/"/g, '""') + '"',
-              r.pDays,
-              r.aDays,
-              r.lDays,
-              r.attPct + '%'
-            ].join(',')
-          )
-        ];
-        const blob = new Blob([csvLines.join('\\n')], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'monthly-attendance-' + rangeFromClean + '-to-' + rangeToClean + '.csv';
-        a.click();
-        URL.revokeObjectURL(url);
-      });
-    }
+    document.getElementById('attExportCsvBtn')?.addEventListener('click', () => {
+      const rows = Array.isArray(window.__tlzMonthlyExportRows) ? window.__tlzMonthlyExportRows : [];
+      const csvLines = [
+        ['#', 'Adm No', 'Student', 'Class', 'Present', 'Absent', 'Leave/Late', 'Attendance %'].join(','),
+        ...rows.map((r) =>
+          [
+            r.serial,
+            r.admNo,
+            '"' + String(r.name).replace(/"/g, '""') + '"',
+            '"' + String(r.classLabel).replace(/"/g, '""') + '"',
+            r.pDays,
+            r.aDays,
+            r.lDays,
+            r.attPct + '%'
+          ].join(',')
+        )
+      ];
+      const blob = new Blob([csvLines.join('\\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'monthly-attendance-' + rangeFromClean + '-to-' + rangeToClean + '.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
 
-    const printReportBtn = document.getElementById('attPrintReportBtn');
-    if (printReportBtn) {
-      printReportBtn.addEventListener('click', () => {
-        const wrap = document.getElementById('tlzMonthlyReportWrap');
-        if (!wrap) return;
-        const win = window.open('', '_blank', 'width=900,height=650');
-        if (!win) return;
-        win.document.write(
-          '<html><head><title>Monthly Attendance Report</title><style>body{font-family:sans-serif;padding:16px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:6px 8px;font-size:12px;}</style></head><body>' +
-            wrap.innerHTML +
-            '</body></html>'
-        );
-        win.document.close();
-        win.focus();
-        win.print();
-      });
-    }
+    document.getElementById('attPrintReportBtn')?.addEventListener('click', () => {
+      const wrap = document.getElementById('tlzMonthlyReportWrap');
+      if (!wrap) return;
+      const win = window.open('', '_blank', 'width=900,height=650');
+      if (!win) return;
+      win.document.write(
+        '<html><head><title>Monthly Attendance Report</title><style>body{font-family:sans-serif;padding:16px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:6px 8px;font-size:12px;}</style></head><body>' +
+          wrap.innerHTML +
+          '</body></html>'
+      );
+      win.document.close();
+      win.focus();
+      win.print();
+    });
 
     const classSel = document.getElementById('attClassSel');
     if (classSel) {
@@ -1046,49 +1003,40 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       });
     });
 
-    const markAllBtn = document.getElementById('attMarkAllBtn');
-    if (markAllBtn) {
-      markAllBtn.addEventListener('click', () => {
-        container.querySelectorAll('.att-status-select').forEach((sel) => {
-          sel.value = 'Present';
-        });
+    document.getElementById('attMarkAllBtn')?.addEventListener('click', () => {
+      container.querySelectorAll('.att-status-select').forEach((sel) => {
+        sel.value = 'Present';
       });
-    }
+    });
 
-    const saveBtn = document.getElementById('attSaveBtn');
-    if (saveBtn) {
-      saveBtn.addEventListener('click', async () => {
-        const dateVal = document.getElementById('attDateSel')?.value || activeDate;
-        const markedBy = document.getElementById('attStaffSel')?.value || 'Staff';
-        const [clsPart, secPart] = safeClassLabel.includes(' - ') ? safeClassLabel.split(' - ') : [safeClassLabel, ''];
+    document.getElementById('attSaveBtn')?.addEventListener('click', async () => {
+      const dateVal = document.getElementById('attDateSel')?.value || activeDate;
+      const markedBy = document.getElementById('attStaffSel')?.value || 'Staff';
+      const [clsPart, secPart] = safeClassLabel.includes(' - ') ? safeClassLabel.split(' - ') : [safeClassLabel, ''];
 
-        const records = [...container.querySelectorAll('tbody tr[data-student-id]')].map((tr) => {
-          const sel = tr.querySelector('.att-status-select');
-          return {
-            student_id: tr.getAttribute('data-student-id'),
-            class_name: clsPart || '',
-            section_name: secPart || '',
-            status: sel ? sel.value : 'Present'
-          };
-        });
-
-        const resp = await fetch('/api/attendance/save_student_attendance', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ date: dateVal, marked_by: markedBy, records })
-        });
-        const out = await resp.json();
-        alert(out.ok ? out.message : 'Save error: ' + (out.error || 'Failed'));
+      const records = [...container.querySelectorAll('tbody tr[data-student-id]')].map((tr) => {
+        const sel = tr.querySelector('.att-status-select');
+        return {
+          student_id: tr.getAttribute('data-student-id'),
+          class_name: clsPart || '',
+          section_name: secPart || '',
+          status: sel ? sel.value : 'Present'
+        };
       });
-    }
 
-    const dateSel = document.getElementById('attDateSel');
-    if (dateSel) {
-      dateSel.addEventListener('change', (e) => {
-        appState.attSelectedDate = e.target.value;
-        reRenderAtt();
+      const resp = await fetch('/api/attendance/save_student_attendance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: dateVal, marked_by: markedBy, records })
       });
-    }
+      const out = await resp.json();
+      alert(out.ok ? out.message : 'Save error: ' + (out.error || 'Failed'));
+    });
+
+    document.getElementById('attDateSel')?.addEventListener('change', (e) => {
+      appState.attSelectedDate = e.target.value;
+      reRenderAtt();
+    });
     return;
   }
 
@@ -1215,8 +1163,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     return;
   }
 
-// ==========================================================================
-  // 2. ADMISSION MODULE (Reordered, Same-Page Challan, Auto Urdu, Bilingual WA)
+  // ==========================================================================
+  // 2. ADMISSION MODULE
   // ==========================================================================
   if (key === 'admission') {
     const ADMISSION_ROLES = ['Admin', 'Principal', 'Admission Officer', 'Accountant', 'Teacher'];
@@ -1227,87 +1175,41 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     appState.admWaStudent = appState.admWaStudent || null;
 
     const normalizeAndValidateWhatsApp = (rawVal) => {
-      const cleaned = String(rawVal || '').trim().replace(/[\s()\-]/g, '');
+      const cleaned = String(rawVal || '').trim().replace(/[\\s()\\-]/g, '');
       let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
-    if (/^03[0-9]{9}$/.test(digits)) {
+      if (/^03[0-9]{9}$/.test(digits)) {
         digits = '92' + digits.slice(1);
       }
       return {
-       isValid:/^923[0-9]{9}$/.test(digits),
+        isValid: /^923[0-9]{9}$/.test(digits),
         normalized: digits
       };
     };
     window.normalizeAndValidateWhatsApp = normalizeAndValidateWhatsApp;
+
     const transliterateEnglishToUrdu = (engName) => {
       const text = String(engName || '').trim();
       if (!text) return '';
-      const words = text.split(/\s+/);
+      const words = text.split(/\\s+/);
       const tokenMap = [
-        ['muhammad', 'محمد'],
-        ['mohammad', 'محمد'],
-        ['ahmad', 'احمد'],
-        ['ahmed', 'احمد'],
-        ['ali', 'علی'],
-        ['fatima', 'فاطمہ'],
-        ['ayesha', 'عائشہ'],
-        ['aisha', 'عائشہ'],
-        ['zainab', 'زینب'],
-        ['hassan', 'حسن'],
-        ['husain', 'حسین'],
-        ['hussain', 'حسین'],
-        ['umar', 'عمر'],
-        ['usman', 'عثمان'],
-        ['bilal', 'بلال'],
-        ['hamza', 'حمزہ'],
-        ['abdullah', 'عبداللہ'],
-        ['abdul', 'عبد'],
-        ['khan', 'خان'],
-        ['amin', 'امین'],
-        ['uzma', 'عظمیٰ'],
-        ['malik', 'ملک'],
-        ['sheikh', 'شیخ'],
-        ['butt', 'بٹ'],
-        ['rao', 'راؤ'],
-        ['ch', 'چ'],
-        ['sh', 'ش'],
-        ['kh', 'خ'],
-        ['gh', 'غ'],
-        ['ph', 'ف'],
-        ['th', 'تھ'],
-        ['aa', 'آ'],
-        ['ee', 'ی'],
-        ['oo', 'و'],
-        ['a', 'ا'],
-        ['b', 'ب'],
-        ['c', 'ک'],
-        ['d', 'د'],
-        ['e', 'اے'],
-        ['f', 'ف'],
-        ['g', 'گ'],
-        ['h', 'ہ'],
-        ['i', 'اے'],
-        ['j', 'ج'],
-        ['k', 'ک'],
-        ['l', 'ل'],
-        ['m', 'م'],
-        ['n', 'ن'],
-        ['o', 'او'],
-        ['p', 'پ'],
-        ['q', 'ق'],
-        ['r', 'ر'],
-        ['s', 'س'],
-        ['t', 'ت'],
-        ['u', 'یو'],
-        ['v', 'و'],
-        ['w', 'و'],
-        ['x', 'ایکس'],
-        ['y', 'ی'],
-        ['z', 'ز']
+        ['muhammad', 'محمد'], ['mohammad', 'محمد'], ['ahmad', 'احمد'], ['ahmed', 'احمد'],
+        ['ali', 'علی'], ['fatima', 'فاطمہ'], ['ayesha', 'عائشہ'], ['aisha', 'عائشہ'],
+        ['zainab', 'زینب'], ['hassan', 'حسن'], ['husain', 'حسین'], ['hussain', 'حسین'],
+        ['umar', 'عمر'], ['usman', 'عثمان'], ['bilal', 'بلال'], ['hamza', 'حمزہ'],
+        ['abdullah', 'عبداللہ'], ['abdul', 'عبد'], ['khan', 'خان'], ['amin', 'امین'],
+        ['uzma', 'عظمیٰ'], ['malik', 'ملک'], ['sheikh', 'شیخ'], ['butt', 'بٹ'],
+        ['rao', 'راؤ'], ['ch', 'چ'], ['sh', 'ش'], ['kh', 'خ'], ['gh', 'غ'],
+        ['ph', 'ف'], ['th', 'تھ'], ['aa', 'آ'], ['ee', 'ی'], ['oo', 'و'],
+        ['a', 'ا'], ['b', 'ب'], ['c', 'ک'], ['d', 'د'], ['e', 'اے'], ['f', 'ف'],
+        ['g', 'گ'], ['h', 'ہ'], ['i', 'اے'], ['j', 'ج'], ['k', 'ک'], ['l', 'ل'],
+        ['m', 'م'], ['n', 'ن'], ['o', 'او'], ['p', 'پ'], ['q', 'ق'], ['r', 'ر'],
+        ['s', 'س'], ['t', 'ت'], ['u', 'یو'], ['v', 'و'], ['w', 'و'], ['x', 'ایکس'],
+        ['y', 'ی'], ['z', 'ز']
       ];
 
       return words
         .map((w) => {
-          let lower = w.toLowerCase();
+          const lower = w.toLowerCase();
           let out = '';
           let i = 0;
           while (i < lower.length) {
@@ -1331,7 +1233,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         .join(' ');
     };
 
-   const formatToDDMMYYYY = (val) => {
+    const formatToDDMMYYYY = (val) => {
       if (!val) return todayDDMMYYYY();
       const s = String(val).slice(0, 10);
       const parts = s.split('-');
@@ -1340,7 +1242,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         : s;
     };
 
-   const buildBilingualWhatsAppText = (info) => {
+    const buildBilingualWhatsAppText = (info) => {
       const stName = info.student_name || 'Student';
       const stUrdu = info.student_urdu_name ? ' (' + info.student_urdu_name + ')' : '';
       const cls = info.class_name || 'Class';
@@ -1364,6 +1266,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '• تاریخِ داخلہ (DOA): ' + doa
       ].join('\\n');
     };
+
     const ovRes = await fetch('/api/admission/overview', {
       headers: { 'x-user-role': appState.admRole, 'x-user-name': appState.admRole }
     });
@@ -1378,9 +1281,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     }
 
     const { sessions = [], seats = [], families = [], students = [], parentage = [], applications = [], tests = [], interviews = [], feeRecords = [] } = ov;
-    const activeSession = sessions.find((s) => s.is_current) || sessions[0] || { id: '', session_code: '2026-2027' };
     const familyById = Object.fromEntries(families.map((f) => [f.id, f]));
-    const parentageByStudentId = Object.fromEntries(parentage.map((p) => [p.student_id, p]));
+    const intByAppId = Object.fromEntries((interviews || []).map((iv) => [iv.application_id, iv]));
 
     const subTabs = [
       { id: 'dashboard', label: 'Dashboard' },
@@ -1413,7 +1315,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const waCleanDigits = normalizeAndValidateWhatsApp(waInfo.phone).normalized;
     const waSendHref = waCleanDigits ? 'https://wa.me/' + waCleanDigits + '?text=' + encodeURIComponent(waMsgPreview) : '#';
 
-  const feeAndChallanBlockHtml =
+    const feeAndChallanBlockHtml =
       '<div id="admFeeChallanPanel" style="margin-top:18px;border:1px solid #cbd5e1;border-radius:10px;padding:14px;background:#f8fafc;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
           '<h4 style="margin:0;color:#0f172a;">2-Admission Fee & Challan (Same Page)</h4>' +
@@ -1426,10 +1328,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           '<label style="font-size:12px;">4. Stationary Charges<input id="admStationaryChargesInput" type="number" value="' + Number(appState.admStationaryCharges || 0) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
           '<label style="font-size:12px;">5. Discount<input id="admDiscountInput" type="number" value="' + Number(appState.admDiscount || 0) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
           '<label style="font-size:12px;">6. Auto Total (PKR)<input id="admAutoTotalInput" type="text" readonly value="PKR 3,000" style="width:100%;padding:7px;border:1px solid #94a3b8;border-radius:6px;background:#e2e8f0;font-weight:700;color:#0f172a;" /></label>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;">' +
-          '<label style="font-size:12px;">Challan No<input id="admChallanNoInput" type="text" value="CHL-' + new Date().getFullYear() + '-' + String(Math.floor(1000 + Math.random() * 9000)) + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
-          '<label style="font-size:12px;">Due Date (DD-MM-YYYY)<input id="admChallanDueInput" type="text" value="' + todayDDMMYYYY() + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
         '</div>' +
         '<div id="admPrintableArea" style="background:#fff;border:1px dashed #64748b;border-radius:8px;padding:12px;font-size:13px;">' +
           '<strong>The Learning Zone School — Admission Fee Challan</strong><br>' +
@@ -1519,9 +1417,9 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
               '<input name="father_cnic" placeholder="Father CNIC (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="father_mobile" placeholder="Father Mobile (03XXXXXXXXX) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<div style="display:flex;flex-direction:column;gap:4px;">' +
-          '<input id="admFatherWaInput" name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<small id="admFatherWaStatus" style="font-size:11px;color:#475569;">Optional: if empty, Father Mobile will be used for WhatsApp.</small>' +
-        '</div>' +
+                '<input id="admFatherWaInput" name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+                '<small id="admFatherWaStatus" style="font-size:11px;color:#475569;">Optional: if empty, Father Mobile will be used for WhatsApp.</small>' +
+              '</div>' +
               '<input name="mother_name" placeholder="Mother Name (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="mother_mobile" placeholder="Mother Mobile (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
             '</div>' +
@@ -1604,13 +1502,13 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
     const engInput = document.getElementById('admEngNameInput');
     const urduInput = document.getElementById('admUrduNameInput');
-if (engInput && urduInput) {
-        engInput.addEventListener('input', () => {
-          urduInput.value = transliterateEnglishToUrdu(engInput.value);
-          const stNameSpan = document.getElementById('challanStName');
-          if (stNameSpan) stNameSpan.textContent = engInput.value || 'Student';
-        });
-      }
+    if (engInput && urduInput) {
+      engInput.addEventListener('input', () => {
+        urduInput.value = transliterateEnglishToUrdu(engInput.value);
+        const stNameSpan = document.getElementById('challanStName');
+        if (stNameSpan) stNameSpan.textContent = engInput.value || 'Student';
+      });
+    }
 
     const recalculateChallan = () => {
       const adm = Number(document.getElementById('admChallanFeeInput')?.value || 0) || 0;
@@ -1648,9 +1546,6 @@ if (engInput && urduInput) {
       document.getElementById(id)?.addEventListener('input', recalculateChallan);
     });
     recalculateChallan();
-
-    document.getElementById('admPrintChallanBtn')?.addEventListener('click', () => window.print());
-    document.getElementById('admPrintIdBtn')?.addEventListener('click', () => window.print());
 
     document.getElementById('admPrintChallanBtn')?.addEventListener('click', () => window.print());
     document.getElementById('admPrintIdBtn')?.addEventListener('click', () => window.print());
@@ -1694,7 +1589,7 @@ if (engInput && urduInput) {
       return j;
     };
 
-const validateFatherWaField = () => {
+    const validateFatherWaField = () => {
       const waInputEl = document.getElementById('admFatherWaInput');
       const waStatus = document.getElementById('admFatherWaStatus');
       if (!waInputEl || !waStatus) return true;
@@ -1718,11 +1613,8 @@ const validateFatherWaField = () => {
       return false;
     };
 
-    document.addEventListener('input', (e) => {
-      if (e.target && e.target.id === 'admFatherWaInput') {
-        validateFatherWaField();
-      }
-    });
+    document.getElementById('admFatherWaInput')?.addEventListener('input', validateFatherWaField);
+
     const waEditPhoneEl = document.getElementById('waEditPhone');
     const validateComposerPhone = () => {
       if (!waEditPhoneEl) return true;
@@ -1812,6 +1704,7 @@ const validateFatherWaField = () => {
     });
     return;
   }
+
   // ==========================================================================
   // 4. FEE COLLECTION MODULE
   // ==========================================================================
@@ -1819,35 +1712,39 @@ const validateFatherWaField = () => {
     appState.feeRole = appState.feeRole || 'Accountant';
     appState.feeTab = appState.feeTab || 'dashboard';
     appState.feeSelectedStudentId = appState.feeSelectedStudentId || '';
-const FEE_TABS = [
-        ['dashboard', '0-Dashboard'],
-        ['generate', '1-Challan Generate'],
-        ['pay_print', '2-Pay & Print Challan'],
-        ['class_print', '3-Class / Section Print'],
-        ['student_print', '4-Student Wise Print'],
-        ['family_print', '5-Family Wise Print'],
-        ['student_pay', '6-Student Wise Payment'],
-        ['family_pay', '7-Family Wise Payment'],
-        ['def_total', '8-Defaulter Total'],
-        ['def_month', '9-Defaulter Month Wise'],
-        ['def_family', '10-Defaulter Family Wise'],
-        ['reports', '11-Collection Reports'],
-        ['whatsapp', '12-WhatsApp Reminder & Receipt']
-      ];
-      const fmtDmy = (val) => {
-        if (!val) return '18-12-2026';
-        const s = String(val).slice(0, 10);
-        const p = s.split('-');
-        return p.length === 3 ? (p[0].length === 4 ? p[2] + '-' + p[1] + '-' + p[0] : s) : s;
-      };
-      const computeFeeStatus = (net, paid) => {
-        const n = Number(net || 0);
-        const p = Number(paid || 0);
-        const bal = Math.max(0, n - p);
-        if (n > 0 && bal === 0) return { balance: 0, status: 'Paid' };
-        if (p > 0 && bal > 0) return { balance: bal, status: 'Partial' };
-        return { balance: bal, status: n === 0 ? 'Draft' : 'Unpaid' };
-      };
+
+    const FEE_TABS = [
+      ['dashboard', '0-Dashboard'],
+      ['generate', '1-Challan Generate'],
+      ['pay_print', '2-Pay & Print Challan'],
+      ['class_print', '3-Class / Section Print'],
+      ['student_print', '4-Student Wise Print'],
+      ['family_print', '5-Family Wise Print'],
+      ['student_pay', '6-Student Wise Payment'],
+      ['family_pay', '7-Family Wise Payment'],
+      ['def_total', '8-Defaulter Total'],
+      ['def_month', '9-Defaulter Month Wise'],
+      ['def_family', '10-Defaulter Family Wise'],
+      ['reports', '11-Collection Reports'],
+      ['whatsapp', '12-WhatsApp Reminder & Receipt']
+    ];
+
+    const fmtDmy = (val) => {
+      if (!val) return '20-12-2026';
+      const s = String(val).slice(0, 10);
+      const p = s.split('-');
+      return p.length === 3 ? (p[0].length === 4 ? p[2] + '-' + p[1] + '-' + p[0] : s) : s;
+    };
+
+    const computeFeeStatus = (net, paid) => {
+      const n = Number(net || 0);
+      const p = Number(paid || 0);
+      const bal = Math.max(0, n - p);
+      if (n > 0 && bal === 0) return { balance: 0, status: 'Paid' };
+      if (p > 0 && bal > 0) return { balance: bal, status: 'Partial' };
+      return { balance: bal, status: n === 0 ? 'Draft' : 'Unpaid' };
+    };
+
     const res = await fetch('/api/fee/overview', {
       headers: { 'x-user-role': appState.feeRole, 'x-user-name': appState.feeRole }
     });
@@ -1858,33 +1755,32 @@ const FEE_TABS = [
     }
 
     const pkr = (n) => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
-    const { students = [], families = [], bills = [], payments = [], accounts = [] } = ov;
+    const { students = [], families = [], bills = [], payments = [] } = ov;
     const studentById = Object.fromEntries(students.map((s) => [s.id, s]));
     const familyById = Object.fromEntries(families.map((f) => [f.id, f]));
-    const accByStudentId = Object.fromEntries(accounts.map((a) => [a.student_id, a]));
     if (!appState.feeSelectedStudentId && students.length) appState.feeSelectedStudentId = students[0].id;
 
-   const safeBills = (bills || []).map((b) => {
-        const net = Number(b.net_payable ?? b.net_amount ?? b.total_amount ?? 0);
-        const paidDirect = Number(b.paid_amount ?? b.amount_paid ?? 0);
-        const paidFromPayments = (payments || [])
-          .filter((p) => p.bill_id === b.id && p.status !== 'Cancelled')
-          .reduce((s, p) => s + Number(p.amount_received ?? p.amount ?? 0), 0);
-        const paid = Math.max(paidDirect, paidFromPayments);
-        const st = computeFeeStatus(net, paid);
-        return { ...b, _net: net, _paid: paid, _balance: st.balance, _status: st.status };
-      });
+    const safeBills = (bills || []).map((b) => {
+      const net = Number(b.net_payable ?? b.net_amount ?? b.total_amount ?? 0);
+      const paidDirect = Number(b.paid_amount ?? b.amount_paid ?? 0);
+      const paidFromPayments = (payments || [])
+        .filter((p) => p.bill_id === b.id && p.status !== 'Cancelled')
+        .reduce((s, p) => s + Number(p.amount_received ?? p.amount ?? 0), 0);
+      const paid = Math.max(paidDirect, paidFromPayments);
+      const st = computeFeeStatus(net, paid);
+      return { ...b, _net: net, _paid: paid, _balance: st.balance, _status: st.status };
+    });
 
-      const totalExpected = safeBills.reduce((s, b) => s + b._net, 0);
-      const totalCollected = safeBills.reduce((s, b) => s + b._paid, 0);
-      const totalOutstanding = safeBills.reduce((s, b) => s + b._balance, 0);
+    const totalExpected = safeBills.reduce((s, b) => s + b._net, 0);
+    const totalCollected = safeBills.reduce((s, b) => s + b._paid, 0);
+    const totalOutstanding = safeBills.reduce((s, b) => s + b._balance, 0);
     const todayIso = new Date().toISOString().slice(0, 10);
 
     const studentOpts = students
       .map((s) => '<option value="' + s.id + '"' + (appState.feeSelectedStudentId === s.id ? ' selected' : '') + '>' + s.full_name + ' (' + (s.class_name || '') + ')</option>')
       .join('');
 
-    let feeBody =
+    const feeBody =
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">' +
         '<div style="background:#1e3a8a;color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">EXPECTED FEE</div><div style="font-size:22px;font-weight:800;">' + pkr(totalExpected) + '</div></div>' +
         '<div style="background:#047857;color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">COLLECTED FEE</div><div style="font-size:22px;font-weight:800;">' + pkr(totalCollected) + '</div></div>' +
@@ -1900,126 +1796,134 @@ const FEE_TABS = [
       '</form>' +
       '<h4>Recent Fee Bills</h4>' +
       '<table><thead><tr><th>Bill No</th><th>Month</th><th>Student</th><th>FN</th><th>Net</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' +
-      (bills.slice(0, 30).map((b) => {
+      (safeBills.slice(0, 30).map((b) => {
         const st = studentById[b.student_id] || {};
         const fn = familyById[b.family_id || st.family_id]?.family_number || '-';
-        return '<tr><td><strong>' + b.bill_no + '</strong></td><td>' + b.billing_month + '</td><td>' + (st.full_name || '-') + '</td><td>' + fn + '</td><td>' + pkr(b.net_payable) + '</td><td style="color:#059669;">' + pkr(b.paid_amount) + '</td><td style="color:#dc2626;">' + pkr(b.balance_amount) + '</td><td>' + b.status + '</td></tr>';
+        return '<tr><td><strong>' + b.bill_no + '</strong></td><td>' + b.billing_month + '</td><td>' + (st.full_name || '-') + '</td><td>' + fn + '</td><td>' + pkr(b._net) + '</td><td style="color:#059669;">' + pkr(b._paid) + '</td><td style="color:#dc2626;">' + pkr(b._balance) + '</td><td>' + b._status + '</td></tr>';
       }).join('') || '<tr><td colspan="8">No bills found.</td></tr>') +
       '</tbody></table>';
 
-  const activeFeeTab = appState.feeTab || 'dashboard';
-      const feeTabsHtml = FEE_TABS.map(([id, label]) => {
-        const isAct = activeFeeTab === id;
-        return (
-          '<button type="button" data-feetab="' + id + '" ' +
-          'style="padding:7px 11px;border-radius:6px;border:1px solid ' + (isAct ? '#1d4ed8' : '#cbd5e1') + ';' +
-          'background:' + (isAct ? '#1d4ed8' : '#f8fafc') + ';color:' + (isAct ? '#fff' : '#0f172a') + ';' +
-          'font-size:12px;font-weight:600;cursor:pointer;">' + label + '</button>'
-        );
-      }).join('');
+    const activeFeeTab = appState.feeTab || 'dashboard';
+    const feeTabsHtml = FEE_TABS.map(([id, label]) => {
+      const isAct = activeFeeTab === id;
+      return (
+        '<button type="button" data-feetab="' + id + '" ' +
+        'style="padding:7px 11px;border-radius:6px;border:1px solid ' + (isAct ? '#1d4ed8' : '#cbd5e1') + ';' +
+        'background:' + (isAct ? '#1d4ed8' : '#f8fafc') + ';color:' + (isAct ? '#fff' : '#0f172a') + ';' +
+        'font-size:12px;font-weight:600;cursor:pointer;">' + label + '</button>'
+      );
+    }).join('');
 
-     container.innerHTML =
-        '<div class="card">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
-            '<h2 style="margin:0;">4. Fee Management Module</h2>' +
-            '<span id="feeActiveTabLabel" style="font-size:12px;color:#475569;">Date: ' + fmtDmy('2026-12-20') + ' | Active: ' + activeFeeTab + '</span>' +
-          '</div>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + feeTabsHtml + '</div>' +
-          '<div id="feeActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#059669;"></div>' +
-          '<div id="feeTabPanel"></div>' +
-          feeBody +
+    container.innerHTML =
+      '<div class="card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+          '<h2 style="margin:0;">4. Fee Management Module</h2>' +
+          '<span id="feeActiveTabLabel" style="font-size:12px;color:#475569;">Date: ' + fmtDmy('2026-12-20') + ' | Active: ' + activeFeeTab + '</span>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + feeTabsHtml + '</div>' +
+        '<div id="feeActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#059669;"></div>' +
+        '<div id="feeTabPanel"></div>' +
+        feeBody +
+      '</div>';
+
+    const renderFeeSubPanel = (tabKey) => {
+      const panel = container.querySelector('#feeTabPanel');
+      if (!panel) return;
+      const titles = {
+        dashboard: '0-Dashboard — Expected / Collected / Outstanding Overview',
+        generate:
+          '<div style="display:grid;gap:10px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+              '<strong>1-Challan Generate — The Learning Zone System Of Education</strong>' +
+              '<span style="font-size:12px;color:#475569;">Issue Date: ' + fmtDmy('2026-12-20') + '</span>' +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+              '<label style="font-size:12px;">Month <input id="chgMonth" value="2026-12" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
+              '<label style="font-size:12px;">Due Date <input id="chgDue" value="10-12-2026" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:115px;" /></label>' +
+              '<label style="font-size:12px;">Class <input id="chgClass" value="All" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
+              '<label style="font-size:12px;">Section <input id="chgSection" value="All" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
+              '<label style="font-size:12px;"><input type="checkbox" id="chgFirst" /> First Time Payable</label>' +
+              '<label style="font-size:12px;"><input type="checkbox" id="chgArrears" /> Generate Arrears</label>' +
+              '<button type="button" id="chgRunBtn" style="padding:7px 14px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Generate Challan</button>' +
+            '</div>' +
+            '<div id="chgStatusMsg" style="font-size:12px;font-weight:600;color:#0f766e;"></div>' +
+          '</div>',
+        pay_print: '2-Pay & Print Challan — FN Range, Fine, Discount, Pay Full & Print',
+        class_print: '3-Class / Section Print — Batch Challan Print',
+        student_print: '4-Student Wise Print — Single Student Challan & History',
+        family_print: '5-Family Wise Print — Combined Sibling (FN) Challan',
+        student_pay: '6-Student Wise Payment — Partial / Full Payment',
+        family_pay: '7-Family Wise Payment — Sibling Dues Allocation',
+        def_total: '8-Defaulter Total — Total Unpaid / Partial Balance',
+        def_month: '9-Defaulter Month Wise — Month-wise Aging',
+        def_family: '10-Defaulter Family Wise — Family (FN) Arrears',
+        reports: '11-Collection Reports — Daily & Monthly Collection',
+        whatsapp: '12-WhatsApp Reminder & Receipt — Fee Notice & Payment Slip'
+      };
+      panel.innerHTML =
+        '<div style="padding:10px 12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">' +
+          (titles[tabKey] || ('<strong>' + tabKey + '</strong>')) +
         '</div>';
 
-  container.querySelectorAll('[data-feetab]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const nextTab = btn.getAttribute('data-feetab') || 'dashboard';
-          appState.feeTab = nextTab;
+      const runBtn = panel.querySelector('#chgRunBtn');
+      if (runBtn) {
+        runBtn.addEventListener('click', async () => {
+          const msgEl = panel.querySelector('#chgStatusMsg');
+          const payload = {
+            action: 'generate_challans',
+            month_key: (panel.querySelector('#chgMonth')?.value || '2026-12').trim(),
+            due_date: (panel.querySelector('#chgDue')?.value || '10-12-2026').trim(),
+            class_name: (panel.querySelector('#chgClass')?.value || 'All').trim(),
+            section_name: (panel.querySelector('#chgSection')?.value || 'All').trim(),
+            include_first_time: !!panel.querySelector('#chgFirst')?.checked,
+            include_arrears: !!panel.querySelector('#chgArrears')?.checked
+          };
+          if (msgEl) msgEl.textContent = 'Generating challans...';
+          try {
+            const resp = await fetch('/api/fee', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-user-role': appState.feeRole || 'Accountant',
+                'x-user-name': appState.feeRole || 'Accountant'
+              },
+              body: JSON.stringify(payload)
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) {
+              if (msgEl) msgEl.textContent = data.error || 'Challan generation failed.';
+              return;
+            }
+            if (msgEl) msgEl.textContent = 'Generated ' + (data.created ?? 0) + ' challans for ' + payload.month_key + '. Refreshing...';
+            await window.renderSchoolModule('fee_collection', container, appState);
+          } catch (_) {
+            if (msgEl) msgEl.textContent = 'Network error while generating challans.';
+          }
+        });
+      }
+    };
 
-          container.querySelectorAll('[data-feetab]').forEach((b) => {
-            const active = b.getAttribute('data-feetab') === nextTab;
-            b.style.background = active ? '#1d4ed8' : '#f8fafc';
-            b.style.color = active ? '#fff' : '#0f172a';
-            b.style.borderColor = active ? '#1d4ed8' : '#cbd5e1';
-          });
+    renderFeeSubPanel(activeFeeTab);
 
-          const activeLabel = container.querySelector('#feeActiveTabLabel');
-          if (activeLabel) activeLabel.textContent = 'Active: ' + nextTab;
+    container.querySelectorAll('[data-feetab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.getAttribute('data-feetab') || 'dashboard';
+        appState.feeTab = nextTab;
 
-          const panel = container.querySelector('#feeTabPanel');
-          if (panel) {
-           const titles = {
-              dashboard: '0-Dashboard — Expected / Collected / Outstanding Overview',
-              generate:
-                '<div style="display:grid;gap:10px;">' +
-                  '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-                    '<strong>1-Challan Generate — The Learning Zone System Of Education</strong>' +
-                    '<span style="font-size:12px;color:#475569;">Issue Date: ' + fmtDmy('20-12-2026') + '</span>' +
-                  '</div>' +
-                  '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
-                    '<label style="font-size:12px;">Month <input id="chgMonth" value="2026-12" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
-                    '<label style="font-size:12px;">Due Date <input id="chgDue" value="10-12-2026" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:115px;" /></label>' +
-                    '<label style="font-size:12px;">Class <input id="chgClass" value="All" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
-                    '<label style="font-size:12px;">Section <input id="chgSection" value="All" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
-                    '<label style="font-size:12px;"><input type="checkbox" id="chgFirst" /> First Time Payable</label>' +
-                    '<label style="font-size:12px;"><input type="checkbox" id="chgArrears" /> Generate Arrears</label>' +
-                    '<button type="button" id="chgRunBtn" style="padding:7px 14px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Generate Challan</button>' +
-                  '</div>' +
-                  '<div id="chgStatusMsg" style="font-size:12px;font-weight:600;color:#0f766e;"></div>' +
-                '</div>',
-              pay_print: '2-Pay & Print Challan — FN Range, Fine, Discount, Pay Full & Print',
-              class_print: '3-Class / Section Print — Batch Challan Print',
-              student_print: '4-Student Wise Print — Single Student Challan & History',
-              family_print: '5-Family Wise Print — Combined Sibling (FN) Challan',
-              student_pay: '6-Student Wise Payment — Partial / Full Payment',
-              family_pay: '7-Family Wise Payment — Sibling Dues Allocation',
-              def_total: '8-Defaulter Total — Total Unpaid / Partial Balance',
-              def_month: '9-Defaulter Month Wise — Month-wise Aging',
-              def_family: '10-Defaulter Family Wise — Family (FN) Arrears',
-              reports: '11-Collection Reports — Daily & Monthly Collection',
-              whatsapp: '12-WhatsApp Reminder & Receipt — Fee Notice & Payment Slip'
-            };
-            panel.innerHTML =
-              '<div style="padding:10px 12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">' +
-                (titles[nextTab] || ('<strong>' + nextTab + '</strong>')) +
-              '</div>';
-            const runBtn = panel.querySelector('#chgRunBtn');
-    if (runBtn) {
-              runBtn.addEventListener('click', async () => {
-                const msgEl = panel.querySelector('#chgStatusMsg');
-                const payload = {
-                  action: 'generate_challans',
-                  month_key: (panel.querySelector('#chgMonth')?.value || '2026-12').trim(),
-                  due_date: (panel.querySelector('#chgDue')?.value || '10-12-2026').trim(),
-                  class_name: (panel.querySelector('#chgClass')?.value || 'All').trim(),
-                  section_name: (panel.querySelector('#chgSection')?.value || 'All').trim(),
-                  include_first_time: !!panel.querySelector('#chgFirst')?.checked,
-                  include_arrears: !!panel.querySelector('#chgArrears')?.checked
-                };
-                if (msgEl) msgEl.textContent = 'Generating challans...';
-                try {
-                  const resp = await fetch('/api/fee', {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'x-user-role': appState.feeRole || 'Accountant',
-                      'x-user-name': appState.feeRole || 'Accountant'
-                    },
-                    body: JSON.stringify(payload)
-                  });
-                  const data = await resp.json();
-                  if (!resp.ok || !data.ok) {
-                    if (msgEl) msgEl.textContent = data.error || 'Challan generation failed.';
-                    return;
-                  }
-                  if (msgEl) msgEl.textContent = 'Generated ' + (data.created ?? 0) + ' challans for ' + payload.month_key + '. Refreshing...';
-                  if (typeof window.renderSchoolModule === 'function') {
-                    await window.renderSchoolModule('fee_collection', container, appState);
-                  }
-                } catch (err) {
-                  if (msgEl) msgEl.textContent = 'Network error while generating challans.';
-                }
-              });
-            }    document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
+        container.querySelectorAll('[data-feetab]').forEach((b) => {
+          const active = b.getAttribute('data-feetab') === nextTab;
+          b.style.background = active ? '#1d4ed8' : '#f8fafc';
+          b.style.color = active ? '#fff' : '#0f172a';
+          b.style.borderColor = active ? '#1d4ed8' : '#cbd5e1';
+        });
+
+        const activeLabel = container.querySelector('#feeActiveTabLabel');
+        if (activeLabel) activeLabel.textContent = 'Date: ' + fmtDmy('2026-12-20') + ' | Active: ' + nextTab;
+        renderFeeSubPanel(nextTab);
+      });
+    });
+
+    document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const obj = Object.fromEntries(new FormData(e.target).entries());
       obj.family_id = studentById[obj.student_id]?.family_id || null;
@@ -2030,34 +1934,68 @@ const FEE_TABS = [
       });
       const j = await r.json();
       if (j.ok) window.renderSchoolModule('fee_collection', container, appState);
-   else alert(j.error || 'Payment failed');
+      else alert(j.error || 'Payment failed');
+    });
     return;
-  });
-}
+  }
 
   // ==========================================================================
   // 12. SETTINGS MODULE
   // ==========================================================================
- if (key === 'setting') {
-      container.innerHTML =
-        '<div class="card">' +
-        '<h3>12. Setting – School Branding, Logo & Theme Colors</h3>' +
-        '<p>Settings form syntax fix ke baad clean dobara add kiya jayega.</p>' +
-        '</div>';
-      return;
-    }
-
+  if (key === 'setting') {
+    const res = await fetch('/api/settings').then((r) => r.json()).catch(() => ({ settings: {} }));
+    const s = res.settings || {};
     container.innerHTML =
       '<div class="card">' +
-      '<h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3>' +
-      '<p>Module ready - iske forms aur Supabase CRUD actions agle step mein add kiye jayenge.</p>' +
+        '<h3 style="margin-top:0;">12. Setting — School Branding & Theme</h3>' +
+        '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">' +
+          '<label style="font-size:12px;">School Name<input name="school_name" value="' + String(s.school_name || 'The Learning Zone').replace(/"/g, '&quot;') + '" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">System Label<input name="system_label" value="' + String(s.system_label || 'Enterprise School OS').replace(/"/g, '&quot;') + '" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Campus Location<input name="campus_location" value="' + String(s.campus_location || 'Adda 143 Murad, Hasilpur').replace(/"/g, '&quot;') + '" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Topbar Color<input type="color" name="theme_color" value="' + (s.theme_color || '#0f172a') + '" style="width:100%;height:38px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<label style="font-size:12px;">Accent Color<input type="color" name="accent_color" value="' + (s.accent_color || '#1d4ed8') + '" style="width:100%;height:38px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+          '<div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;">' +
+            '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer;">Save Settings</button>' +
+            '<span id="settingsStatusMsg" style="font-size:13px;font-weight:600;"></span>' +
+          '</div>' +
+        '</form>' +
       '</div>';
-  };`;
+
+    document.getElementById('schoolSettingsForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('settingsStatusMsg');
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      const resp = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const saveJson = await resp.json();
+      if (resp.ok && saveJson.ok) {
+        if (window.applySchoolBranding) window.applySchoolBranding(saveJson.settings);
+        if (statusEl) { statusEl.style.color = '#16a34a'; statusEl.textContent = 'Saved successfully!'; }
+      } else if (statusEl) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = saveJson.error || 'Error saving settings';
+      }
+    });
+    return;
+  }
+
+  container.innerHTML =
+    '<div class="card">' +
+    '<h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3>' +
+    '<p>Module ready - iske forms aur Supabase CRUD actions agle step mein add kiye jayenge.</p>' +
+    '</div>';
+};
+`;
 
 app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(MODULE_RENDERER_JS);
-});// ============================================================================
+});
+
+// ============================================================================
 // ATTENDANCE & REPORTS BACKEND API (/api/attendance/:action)
 // ============================================================================
 app.all('/api/attendance/:action', async (req, res) => {
@@ -2218,16 +2156,16 @@ app.all('/api/admission/:action', async (req, res) => {
           b_form_number: String(b.b_form_number || '').trim(),
           present_address: String(b.present_address).trim(),
           father_name: String(b.father_name).trim(),
-          father_cnic: String(b.father_cnic).trim(),
+          father_cnic: String(b.father_cnic || '').trim(),
           father_mobile: fMobCheck.value,
           father_whatsapp: fMobCheck.value,
-          mother_name: String(b.mother_name).trim(),
+          mother_name: String(b.mother_name || '').trim(),
           mother_mobile: String(b.mother_mobile || '').trim(),
           applying_class: String(b.applying_class || 'Play Group').trim(),
           applying_section: String(b.applying_section || 'Butterfly').trim(),
-          emergency_contact_name: String(b.emergency_contact_name).trim(),
-          emergency_relation: String(b.emergency_relation).trim(),
-          emergency_phone: String(b.emergency_phone).trim(),
+          emergency_contact_name: String(b.emergency_contact_name || '').trim(),
+          emergency_relation: String(b.emergency_relation || '').trim(),
+          emergency_phone: String(b.emergency_phone || '').trim(),
           status: 'Application Submitted',
           created_by: actorName
         })
@@ -2317,7 +2255,7 @@ app.all('/api/admission/:action', async (req, res) => {
 });
 
 // ============================================================================
-// FEE MANAGEMENT BACKEND API (/api/fee/:action)
+// FEE MANAGEMENT BACKEND API (/api/fee & /api/fee/:action)
 // ============================================================================
 async function recalculateStudentFeeAccount(studentId) {
   if (!supabase || !studentId) return;
@@ -2344,6 +2282,63 @@ async function recalculateStudentFeeAccount(studentId) {
     { onConflict: 'student_id' }
   );
 }
+
+app.post('/api/fee', async (req, res) => {
+  if (!supabase) return res.status(500).json({ ok: false, error: 'Supabase not configured.' });
+  try {
+    const b = req.body || {};
+    if (b.action === 'generate_challans') {
+      const monthKey = String(b.month_key || new Date().toISOString().slice(0, 7)).trim();
+      const dueDate = String(b.due_date || '').trim();
+      const classFilter = String(b.class_name || 'All').trim();
+      const sectionFilter = String(b.section_name || 'All').trim();
+
+      let q = supabase.from('students').select('*').eq('is_deleted', false);
+      if (classFilter && classFilter.toLowerCase() !== 'all') q = q.eq('class_name', classFilter);
+      if (sectionFilter && sectionFilter.toLowerCase() !== 'all') q = q.eq('section_name', sectionFilter);
+
+      const { data: targetStudents, error: stErr } = await q;
+      if (stErr) return res.status(400).json({ ok: false, error: stErr.message });
+
+      const { data: structs } = await supabase.from('class_fee_structures').select('*');
+      const structMap = new Map((structs || []).map((s) => [`${s.class_name}|${s.section_name}`, Number(s.monthly_fee || 0)]));
+
+      const billsToInsert = (targetStudents || []).map((st, idx) => {
+        const feeAmt = structMap.get(`${st.class_name}|${st.section_name}`) || 2000;
+        return {
+          bill_no: `CHL-${monthKey.replace('-', '')}-${String(st.id).slice(0, 6)}-${idx + 1}`,
+          student_id: st.id,
+          family_id: st.family_id || null,
+          billing_month: monthKey,
+          due_date: dueDate || null,
+          gross_amount: feeAmt,
+          discount_amount: 0,
+          net_payable: feeAmt,
+          paid_amount: 0,
+          balance_amount: feeAmt,
+          status: 'Unpaid'
+        };
+      });
+
+      if (!billsToInsert.length) {
+        return res.json({ ok: true, created: 0, message: 'No matching students found.' });
+      }
+
+      const { data: inserted, error: insErr } = await supabase.from('fee_bills').insert(billsToInsert).select();
+      if (insErr) return res.status(400).json({ ok: false, error: insErr.message });
+
+      for (const st of targetStudents || []) {
+        await recalculateStudentFeeAccount(st.id);
+      }
+
+      return res.json({ ok: true, created: (inserted || []).length });
+    }
+
+    return res.status(400).json({ ok: false, error: 'Unsupported fee action.' });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Fee API error' });
+  }
+});
 
 app.all('/api/fee/:action', async (req, res) => {
   const action = String(req.params.action || '').trim();
