@@ -2017,11 +2017,10 @@ const FEE_TABS = [
                   }
                 } catch (err) {
                   if (msgEl) msgEl.textContent = 'Network error while generating challans.';
-                }
-              });
-            }        });
+}
       });
-
+    }
+  });
     document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const obj = Object.fromEntries(new FormData(e.target).entries());
