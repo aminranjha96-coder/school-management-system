@@ -1604,13 +1604,13 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
 
     const engInput = document.getElementById('admEngNameInput');
     const urduInput = document.getElementById('admUrduNameInput');
-    if (engInput && urduInput) {
-      engInput.addEventListener('input', () => {
-        urduInput.value = transliterateEnglishToUrdu(engInput.value);
-        const stNameSpan = document.getElementById('challanStName');
-        if (stNameSpan) stNameSpan.textContent = engInput.value || 'Student';
-      });
-    }
+if (engInput && urduInput) {
+        engInput.addEventListener('input', () => {
+          urduInput.value = transliterateEnglishToUrdu(engInput.value);
+          const stNameSpan = document.getElementById('challanStName');
+          if (stNameSpan) stNameSpan.textContent = engInput.value || 'Student';
+        });
+      }
 
     const recalculateChallan = () => {
       const adm = Number(document.getElementById('admChallanFeeInput')?.value || 0) || 0;
