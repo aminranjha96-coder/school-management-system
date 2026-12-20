@@ -1864,7 +1864,146 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '<div style="padding:10px 12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">' +
           (titles[tabKey] || ('<strong>' + tabKey + '</strong>')) +
         '</div>';
+function upgradeChallanGenerateControls(panel, state = {}) {
+  if (!panel) return;
 
+  // 1. Month -> calendar/month picker
+  const monthEl = panel.querySelector('#chgMonth');
+  if (monthEl) {
+    const curVal = String(monthEl.value || '2026-12').trim();
+    const isoMonth = /^\d{4}-\d{2}$/.test(curVal) ? curVal : '2026-12';
+    if (monthEl.type !== 'month') {
+      monthEl.type = 'month';
+    }
+    monthEl.value = isoMonth;
+    monthEl.style.minWidth = '135px';
+    monthEl.style.cursor = 'pointer';
+    monthEl.onclick = () => {
+      if (typeof monthEl.showPicker === 'function') {
+        try { monthEl.showPicker(); } catch (_) {}
+      }
+    };
+  }
+
+  // 2. Due Date -> calendar/date picker
+  const dueEl = panel.querySelector('#chgDue');
+  if (dueEl) {
+    const rawDue = String(dueEl.value || '10-12-2026').trim();
+    let isoDue = '2026-12-10';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDue)) {
+      isoDue = rawDue;
+    } else if (/^\d{2}-\d{2}-\d{4}$/.test(rawDue)) {
+      const [dd, mm, yyyy] = rawDue.split('-');
+      isoDue = `${yyyy}-${mm}-${dd}`;
+    }
+    if (dueEl.type !== 'date') {
+      dueEl.type = 'date';
+    }
+    dueEl.value = isoDue;
+    dueEl.style.minWidth = '145px';
+    dueEl.style.cursor = 'pointer';
+    dueEl.onclick = () => {
+      if (typeof dueEl.showPicker === 'function') {
+        try { dueEl.showPicker(); } catch (_) {}
+      }
+    };
+  }
+
+  // 3. Class & Section dropdowns (TLZ curriculum + DB sync)
+  const defaultClassSections = {
+    'Play': ['Butterfly', 'Rainbow', 'Dolphin'],
+    'Nursery': ['Butterfly', 'Rainbow', 'Dolphin'],
+    'KG': ['Butterfly', 'Rainbow', 'Dolphin'],
+    'Class 1': ['Rose', 'Tulip', 'Marigold'],
+    'Class 2': ['Rose', 'Tulip', 'Marigold'],
+    'Class 3': ['Rose', 'Tulip', 'Marigold'],
+    'Class 4': ['Rose', 'Tulip', 'Marigold'],
+    'Class 5': ['Limelight', 'Sapphire'],
+    'Class 6': ['Limelight', 'Sapphire'],
+    'Class 7': ['Limelight', 'Sapphire'],
+    'Class 8': ['Limelight', 'Sapphire'],
+    'Pre-9th': ['Biology Group', 'Computer Group'],
+    '9th': ['Biology Group', 'Computer Group'],
+    '10th': ['Biology Group', 'Computer Group']
+  };
+
+  const classMap = new Map();
+  Object.entries(defaultClassSections).forEach(([cls, secs]) => {
+    classMap.set(cls, new Set(secs));
+  });
+
+  const rows = [
+    ...(Array.isArray(state.classes) ? state.classes : []),
+    ...(Array.isArray(state.students) ? state.students : [])
+  ];
+  rows.forEach((r) => {
+    const cls = String(r.class_name || r.name || '').trim();
+    const sec = String(r.section_name || r.section || '').trim();
+    if (!cls) return;
+    if (!classMap.has(cls)) classMap.set(cls, new Set());
+    if (sec) classMap.get(cls).add(sec);
+  });
+
+  const allClasses = Array.from(classMap.keys());
+  const allSections = Array.from(
+    new Set(Array.from(classMap.values()).flatMap((set) => Array.from(set)))
+  );
+
+  const ensureSelect = (oldEl, id, options, selectedVal) => {
+    if (!oldEl) return null;
+    let sel = oldEl;
+    if (oldEl.tagName !== 'SELECT') {
+      sel = document.createElement('select');
+      sel.id = id;
+      sel.className = oldEl.className || '';
+      sel.style.cssText = oldEl.style.cssText || '';
+      sel.style.minWidth = '115px';
+      oldEl.replaceWith(sel);
+    }
+    const prev = selectedVal || sel.value || 'All';
+    sel.innerHTML = '';
+    const optAll = document.createElement('option');
+    optAll.value = 'All';
+    optAll.textContent = 'All';
+    sel.appendChild(optAll);
+
+    options.forEach((item) => {
+      const opt = document.createElement('option');
+      opt.value = item;
+      opt.textContent = item;
+      sel.appendChild(opt);
+    });
+    sel.value = options.includes(prev) ? prev : 'All';
+    return sel;
+  };
+
+  const oldClassEl = panel.querySelector('#chgClass');
+  const oldSecEl = panel.querySelector('#chgSection');
+  const classSelect = ensureSelect(oldClassEl, 'chgClass', allClasses, oldClassEl?.value);
+
+  const syncSections = () => {
+    const chosenCls = classSelect ? classSelect.value : 'All';
+    const secList =
+      chosenCls && chosenCls !== 'All' && classMap.has(chosenCls)
+        ? Array.from(classMap.get(chosenCls))
+        : allSections;
+    const currentSecEl = panel.querySelector('#chgSection');
+    ensureSelect(currentSecEl, 'chgSection', secList, currentSecEl?.value);
+  };
+
+  if (oldSecEl) {
+    syncSections();
+  }
+  if (classSelect && !classSelect.dataset.boundSecSync) {
+    classSelect.dataset.boundSecSync = '1';
+    classSelect.addEventListener('change', syncSections);
+  }
+}
+
+upgradeChallanGenerateControls(panel, {
+  classes: (typeof appState !== 'undefined' && appState?.classes) || window.__TLZ_CLASSES__ || [],
+  students: (typeof appState !== 'undefined' && appState?.students) || window.__TLZ_STUDENTS__ || []
+});
       const runBtn = panel.querySelector('#chgRunBtn');
       if (runBtn) {
         runBtn.addEventListener('click', async () => {
