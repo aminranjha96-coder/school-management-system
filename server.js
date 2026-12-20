@@ -1947,9 +1947,25 @@ const FEE_TABS = [
 
           const panel = container.querySelector('#feeTabPanel');
           if (panel) {
-            const titles = {
+           const titles = {
               dashboard: '0-Dashboard — Expected / Collected / Outstanding Overview',
-              generate: '1-Challan Generate — Month, Due Date (DD-MM-YYYY), First Time & Arrears',
+              generate:
+                '<div style="display:grid;gap:10px;">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+                    '<strong>1-Challan Generate — The Learning Zone System Of Education</strong>' +
+                    '<span style="font-size:12px;color:#475569;">Issue Date: ' + fmtDmy('20-12-2026') + '</span>' +
+                  '</div>' +
+                  '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+                    '<label style="font-size:12px;">Month <input id="chgMonth" value="2026-12" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
+                    '<label style="font-size:12px;">Due Date <input id="chgDue" value="10-12-2026" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:115px;" /></label>' +
+                    '<label style="font-size:12px;">Class <input id="chgClass" value="All" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
+                    '<label style="font-size:12px;">Section <input id="chgSection" value="All" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
+                    '<label style="font-size:12px;"><input type="checkbox" id="chgFirst" /> First Time Payable</label>' +
+                    '<label style="font-size:12px;"><input type="checkbox" id="chgArrears" /> Generate Arrears</label>' +
+                    '<button type="button" id="chgRunBtn" style="padding:7px 14px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Generate Challan</button>' +
+                  '</div>' +
+                  '<div id="chgStatusMsg" style="font-size:12px;font-weight:600;color:#0f766e;"></div>' +
+                '</div>',
               pay_print: '2-Pay & Print Challan — FN Range, Fine, Discount, Pay Full & Print',
               class_print: '3-Class / Section Print — Batch Challan Print',
               student_print: '4-Student Wise Print — Single Student Challan & History',
@@ -1964,10 +1980,46 @@ const FEE_TABS = [
             };
             panel.innerHTML =
               '<div style="padding:10px 12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">' +
-                '<strong>' + (titles[nextTab] || nextTab) + '</strong>' +
+                (titles[nextTab] || ('<strong>' + nextTab + '</strong>')) +
               '</div>';
-          }
-        });
+            const runBtn = panel.querySelector('#chgRunBtn');
+            if (runBtn) {
+              runBtn.addEventListener('click', async () => {
+                const msgEl = panel.querySelector('#chgStatusMsg');
+                const payload = {
+                  action: 'generate_challans',
+                  month_key: (panel.querySelector('#chgMonth')?.value || '2026-12').trim(),
+                  due_date: (panel.querySelector('#chgDue')?.value || '10-12-2026').trim(),
+                  class_name: (panel.querySelector('#chgClass')?.value || 'All').trim(),
+                  section_name: (panel.querySelector('#chgSection')?.value || 'All').trim(),
+                  include_first_time: !!panel.querySelector('#chgFirst')?.checked,
+                  include_arrears: !!panel.querySelector('#chgArrears')?.checked
+                };
+                if (msgEl) msgEl.textContent = 'Generating challans...';
+                try {
+                  const resp = await fetch('/api/fee', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'x-user-role': appState.feeRole || 'Accountant',
+                      'x-user-name': appState.feeRole || 'Accountant'
+                    },
+                    body: JSON.stringify(payload)
+                  });
+                  const data = await resp.json();
+                  if (!resp.ok || !data.ok) {
+                    if (msgEl) msgEl.textContent = data.error || 'Challan generation failed.';
+                    return;
+                  }
+                  if (msgEl) msgEl.textContent = 'Generated ' + (data.created ?? 0) + ' challans for ' + payload.month_key + '. Refreshing...';
+                  if (typeof window.renderSchoolModule === 'function') {
+                    await window.renderSchoolModule('fee_collection', container, appState);
+                  }
+                } catch (err) {
+                  if (msgEl) msgEl.textContent = 'Network error while generating challans.';
+                }
+              });
+            }        });
       });
 
     document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
