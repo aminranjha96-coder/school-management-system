@@ -1918,10 +1918,19 @@ const FEE_TABS = [
           feeBody +
         '</div>';
 
-      container.querySelectorAll('[data-feetab]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          appState.feeTab = btn.getAttribute('data-feetab');
-          renderModule('fee_collection');
+    container.querySelectorAll('[data-feetab]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          appState.feeTab = btn.getAttribute('data-feetab') || 'dashboard';
+          if (typeof renderModule === 'function') {
+            await renderModule('fee_collection');
+          } else if (typeof rerenderFee === 'function') {
+            await rerenderFee();
+          } else if (typeof loadModule === 'function') {
+            await loadModule('fee_collection');
+          } else {
+            const activeNav = document.querySelector('[data-module="fee_collection"], .nav-btn.active');
+            if (activeNav) activeNav.click();
+          }
         });
       });
 
