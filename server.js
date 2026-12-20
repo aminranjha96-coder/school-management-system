@@ -2039,71 +2039,28 @@ const FEE_TABS = [
   // 12. SETTINGS MODULE
   // ==========================================================================
   if (key === 'setting') {
-    const resSet = await fetch('/api/settings');
-    const jsonSet = await resSet.json();
-    const s = jsonSet.settings || {};
+   statusEl.style.color = '#16a34a';
+          statusEl.textContent = 'Saved successfully!';
+        } else {
+          statusEl.style.color = '#dc2626';
+          statusEl.textContent = saveJson.error || 'Error saving settings';
+        }
+      });
+      return;
+    }
 
     container.innerHTML =
       '<div class="card">' +
-      '<h3>12. Setting — School Branding, Logo & Theme Colors</h3>' +
-      '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:12px;">' +
-        '<div><label><b>School Name</b></label><input id="setSchoolName" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.school_name || 'The Learning Zone').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div><label><b>System Label</b></label><input id="setSystemLabel" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.system_label || 'Enterprise School OS').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div><label><b>Campus Location</b></label><input id="setLocation" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.campus_location || '').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div><label><b>Phone / WhatsApp</b></label><input id="setPhone" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.phone || '').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div><label><b>Academic Session</b></label><input id="setSession" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.session_year || '2026-2027').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div><label><b>Logo URL</b></label><input id="setLogoUrl" type="text" style="width:100%;padding:8px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;" value="' + (s.logo_url || '').replace(/"/g, '&quot;') + '" /></div>' +
-        '<div><label><b>Topbar Color</b></label><input id="setThemeColor" type="color" value="' + (s.theme_color || '#0f172a') + '" /></div>' +
-        '<div><label><b>Accent Color</b></label><input id="setAccentColor" type="color" value="' + (s.accent_color || '#1d4ed8') + '" /></div>' +
-        '<div style="grid-column:1/-1;"><button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:10px 20px;border-radius:6px;font-weight:600;cursor:pointer;">Save Branding & Settings</button> <span id="settingsSaveStatus" style="font-weight:600;margin-left:10px;"></span></div>' +
-      '</form>' +
+      '<h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3>' +
+      '<p>Module ready - iske forms aur Supabase CRUD actions agle step mein add kiye jayenge.</p>' +
       '</div>';
-
-    document.getElementById('schoolSettingsForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const statusEl = document.getElementById('settingsSaveStatus');
-      const payload = {
-        school_name: document.getElementById('setSchoolName').value,
-        system_label: document.getElementById('setSystemLabel').value,
-        campus_location: document.getElementById('setLocation').value,
-        phone: document.getElementById('setPhone').value,
-        session_year: document.getElementById('setSession').value,
-        logo_url: document.getElementById('setLogoUrl').value,
-        date_format: 'DD-MM-YYYY',
-        theme_color: document.getElementById('setThemeColor').value,
-        accent_color: document.getElementById('setAccentColor').value
-      };
-      const saveRes = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const saveJson = await saveRes.json();
-      if (saveJson.ok) {
-        window.applySchoolBranding(payload);
-        statusEl.style.color = '#16a34a';
-        statusEl.textContent = 'Saved successfully!';
-      } else {
-        statusEl.style.color = '#dc2626';
-        statusEl.textContent = saveJson.error || 'Error saving settings';
-      }
-    });
-    return;
-  }
-
-  container.innerHTML =
-    '<div class="card">' +
-    '<h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3>' +
-    '<p>Module ready — iske forms aur Supabase CRUD actions agle step mein add kiye jayenge.</p>' +
-    '</div>';
-};
+})();
 `;
 
 app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(MODULE_RENDERER_JS);
-});
-// ============================================================================
+});// ============================================================================
 // ATTENDANCE & REPORTS BACKEND API (/api/attendance/:action)
 // ============================================================================
 app.all('/api/attendance/:action', async (req, res) => {
