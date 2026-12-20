@@ -1983,7 +1983,7 @@ const FEE_TABS = [
                 (titles[nextTab] || ('<strong>' + nextTab + '</strong>')) +
               '</div>';
             const runBtn = panel.querySelector('#chgRunBtn');
-            if (runBtn) {
+    if (runBtn) {
               runBtn.addEventListener('click', async () => {
                 const msgEl = panel.querySelector('#chgStatusMsg');
                 const payload = {
@@ -2017,10 +2017,9 @@ const FEE_TABS = [
                   }
                 } catch (err) {
                   if (msgEl) msgEl.textContent = 'Network error while generating challans.';
-}
-      });
-    }
-    document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
+                }
+              });
+            }    document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const obj = Object.fromEntries(new FormData(e.target).entries());
       obj.family_id = studentById[obj.student_id]?.family_id || null;
