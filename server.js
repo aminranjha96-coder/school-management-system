@@ -1894,7 +1894,7 @@ function upgradeChallanGenerateControls(panel, state = {}) {
       isoDue = rawDue;
     } else if (/^\d{2}-\d{2}-\d{4}$/.test(rawDue)) {
       const [dd, mm, yyyy] = rawDue.split('-');
-      isoDue = `${yyyy}-${mm}-${dd}`;
+     isoDue = `${yyyy}-${mm}-${dd}`;
     }
     if (dueEl.type !== 'date') {
       dueEl.type = 'date';
