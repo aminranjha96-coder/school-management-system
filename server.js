@@ -373,19 +373,31 @@ app.get('/', (req, res) => {
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
     th { background: #f8fafc; }
 
-    @media print {
+   @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
       body * { visibility: hidden !important; }
-      #admPrintableArea, #admPrintableArea *, #feePrintableArea, #feePrintableArea *, #tlz-receipt-sheet, #tlz-receipt-sheet * { visibility: visible !important; }
-      #admPrintableArea, #feePrintableArea, #tlz-receipt-sheet {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100% !important;
+      #admPrintableArea, #admPrintableArea *, #feePrintableArea, #feePrintableArea *,
+      #tlz-receipt-modal, #tlz-receipt-sheet, #tlz-receipt-sheet * {
+        visibility: visible !important;
+      }
+      #tlz-receipt-modal {
+        position: static !important;
+        display: block !important;
+        background: transparent !important;
+        padding: 0 !important;
         margin: 0 !important;
-        padding: 16px !important;
-        background: #fff !important;
-        border: none !important;
+      }
+      #admPrintableArea, #feePrintableArea, #tlz-receipt-sheet {
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 12px !important;
+        border: 1px solid #cbd5e1 !important;
         box-shadow: none !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
       }
       .no-print { display: none !important; }
     }
@@ -532,12 +544,16 @@ window.tlzQuickFillBill = function (sid, bn, bal) {
 window.tlzOpenReceipt = function (pid, ov) {
   var ctx = window.__TLZ_RECEIPT_CTX || {};
   var p = ov || (ctx.payments || []).find(function (x) { return String(x.id) === String(pid); }) || {};
-  var b = (ctx.bills || []).find(function (x) { return x.bill_no === p.bill_no || x.student_id === p.student_id; }) || {};
+var b = (ctx.bills || []).find(function (x) {
+    return (p.bill_id && x.id === p.bill_id) || (p.bill_no && x.bill_no === p.bill_no) || (!p.bill_no && x.student_id === p.student_id);
+  }) || {};
   var st = (ctx.students || {})[p.student_id || b.student_id] || {};
   var fn = (ctx.families || {})[b.family_id || st.family_id] || {};
   var net = Number(b._net != null ? b._net : (b.net_payable != null ? b.net_payable : (b.net_amount || 0)));
   var paid = Number(p.amount_received != null ? p.amount_received : (p.amount_paid || b._paid || b.paid_amount || 0));
-  var bal = Math.max(0, Number(b._balance != null ? b._balance : (b.balance_amount != null ? b.balance_amount : (net - paid))));
+  var bal = ov && (ov.amount_received != null || ov.amount_paid != null) && net > 0
+    ? Math.max(0, net - paid)
+    : Math.max(0, Number(b._balance != null ? b._balance : (b.balance_amount != null ? b.balance_amount : (net - paid))));
   var todayIso = ctx.todayIso || new Date().toISOString().slice(0, 10);
   var rawDate = String(p.payment_date || todayIso).slice(0, 10);
   var dmy = rawDate.split('-').reverse().join('-');
