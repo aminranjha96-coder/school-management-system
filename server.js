@@ -1953,9 +1953,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
           '<strong>Collection Reports (' + displayDate + ')</strong>' +
           '<div style="display:flex;gap:8px;">' +
-'<button type="button" class="no-print" onclick="window.tlzExportReportsCsv()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Export CSV</button>' +       
-'<button type="button" class="no-print" onclick="var m=document.getElementById(\'tlz-receipt-modal\');if(m)m.style.display=\'none\';window.print()" style="padding:6px 12px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Print Report</button>' +          '</div>' +
-        '</div>' +
+'<button type="button" class="no-print" onclick="window.tlzExportReportsCsv()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Export CSV</button>' +'
+'<button type="button" class="no-print" onclick="var m=document.getElementById(\'tlz-receipt-modal\');if(m)m.style.display=\'none\';window.print()" style="padding:6px 12px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Print Report</button>' +        '</div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
           '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Receipt</th><th style="padding:8px;">Date</th><th style="padding:8px;">Student</th><th style="padding:8px;">Method</th><th style="padding:8px;">Amount</th><th style="padding:8px;">Print</th></tr></thead>' +
           '<tbody>' +
