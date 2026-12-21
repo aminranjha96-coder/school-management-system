@@ -373,23 +373,35 @@ app.get('/', (req, res) => {
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
     th { background: #f8fafc; }
 
- 
+@media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      html, body { height: auto !important; overflow: visible !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
+      .topbar, .nav, #navButtons, .no-print, #feeTabPanel > div > strong, #feeActionMsg, #collectFeeForm,
+      .card > div:first-child, .card > div:nth-child(2), .card > div:nth-child(5), .card > h4, .card > table {
+        display: none !important;
+      }
+      #feePrintableArea {
+        display: block !important;
+        visibility: visible !important;
         position: static !important;
         width: 100% !important;
-        max-width: 100% !important;
         margin: 0 !important;
-        padding: 12px !important;
-        border: 1px solid #cbd5e1 !important;
+        padding: 0 !important;
+        border: none !important;
         box-shadow: none !important;
-        break-inside: avoid !important;
-        page-break-inside: avoid !important;
       }
-      .no-print { display: none !important; }
-    }
-  </style>
-</head>
-<body>
-  <header class="topbar">
+      #feePrintableArea * { visibility: visible !important; }
+      #tlz-receipt-modal[style*="display: flex"], #tlz-receipt-modal[style*="display: block"] {
+        display: block !important;
+        visibility: visible !important;
+        position: fixed !important;
+        inset: 0 !important;
+        background: #fff !important;
+      }
+      #tlz-receipt-modal[style*="display: flex"] *, #tlz-receipt-modal[style*="display: block"] * {
+        visibility: visible !important;
+      }
+    }  <header class="topbar">
     <div class="brand-wrap">
       <img id="headerLogoImg" class="brand-logo" alt="School Logo" />
       <div id="brandText" class="brand">The Learning Zone — Enterprise School OS</div>
@@ -1941,9 +1953,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
           '<strong>Collection Reports (' + displayDate + ')</strong>' +
           '<div style="display:flex;gap:8px;">' +
-            '<button type="button" onclick="window.tlzExportReportsCsv()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Export CSV</button>' +
-            '<button type="button" onclick="window.print()" style="padding:6px 12px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Print Report</button>' +
-          '</div>' +
+'<button type="button" class="no-print" onclick="window.tlzExportReportsCsv()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Export CSV</button>' +       
+'<button type="button" class="no-print" onclick="var m=document.getElementById(\'tlz-receipt-modal\');if(m)m.style.display=\'none\';window.print()" style="padding:6px 12px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Print Report</button>' +          '</div>' +
         '</div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
           '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Receipt</th><th style="padding:8px;">Date</th><th style="padding:8px;">Student</th><th style="padding:8px;">Method</th><th style="padding:8px;">Amount</th><th style="padding:8px;">Print</th></tr></thead>' +
