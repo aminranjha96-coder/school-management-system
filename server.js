@@ -373,22 +373,7 @@ app.get('/', (req, res) => {
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
     th { background: #f8fafc; }
 
-   @media print {
-      @page { size: A4 portrait; margin: 12mm; }
-      html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
-      body * { visibility: hidden !important; }
-      #admPrintableArea, #admPrintableArea *, #feePrintableArea, #feePrintableArea *,
-      #tlz-receipt-modal, #tlz-receipt-sheet, #tlz-receipt-sheet * {
-        visibility: visible !important;
-      }
-      #tlz-receipt-modal {
-        position: static !important;
-        display: block !important;
-        background: transparent !important;
-        padding: 0 !important;
-        margin: 0 !important;
-      }
-      #admPrintableArea, #feePrintableArea, #tlz-receipt-sheet {
+ 
         position: static !important;
         width: 100% !important;
         max-width: 100% !important;
@@ -1952,7 +1937,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       '</tbody></table>';
 
     const reportsPanelHtml =
-      '<div style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#fff;">' +
+    '<div id="feePrintableArea" style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#fff;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
           '<strong>Collection Reports (' + displayDate + ')</strong>' +
           '<div style="display:flex;gap:8px;">' +
