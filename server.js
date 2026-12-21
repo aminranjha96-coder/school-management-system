@@ -373,14 +373,14 @@ app.get('/', (req, res) => {
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
     th { background: #f8fafc; }
 
-@media print {
+    @media print {
       @page { size: A4 portrait; margin: 10mm; }
       html, body { height: auto !important; overflow: visible !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
       .topbar, .nav, #navButtons, .no-print, #feeTabPanel > div > strong, #feeActionMsg, #collectFeeForm,
       .card > div:first-child, .card > div:nth-child(2), .card > div:nth-child(5), .card > h4, .card > table {
         display: none !important;
       }
-      #feePrintableArea {
+      #feePrintableArea, #feeLedgerPrintableArea {
         display: block !important;
         visibility: visible !important;
         position: static !important;
@@ -390,7 +390,7 @@ app.get('/', (req, res) => {
         border: none !important;
         box-shadow: none !important;
       }
-      #feePrintableArea * { visibility: visible !important; }
+      #feePrintableArea *, #feeLedgerPrintableArea * { visibility: visible !important; }
       #tlz-receipt-modal[style*="display: flex"], #tlz-receipt-modal[style*="display: block"] {
         display: block !important;
         visibility: visible !important;
@@ -401,7 +401,11 @@ app.get('/', (req, res) => {
       #tlz-receipt-modal[style*="display: flex"] *, #tlz-receipt-modal[style*="display: block"] * {
         visibility: visible !important;
       }
-    }  <header class="topbar">
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
     <div class="brand-wrap">
       <img id="headerLogoImg" class="brand-logo" alt="School Logo" />
       <div id="brandText" class="brand">The Learning Zone — Enterprise School OS</div>
@@ -528,7 +532,13 @@ function buildClassOptions(dbClasses) {
     .join('');
 }
 
-// Global Fee Receipt & Report Helpers (safe outside template concatenation)
+// Global Fee Receipt & Report Helpers
+window.tlzPrintCollectionReport = function () {
+  var m = document.getElementById('tlz-receipt-modal');
+  if (m) m.style.display = 'none';
+  window.print();
+};
+
 window.tlzQuickFillBill = function (sid, bn, bal) {
   var s = document.getElementById('spStudentSelect');
   if (s && sid) s.value = sid;
@@ -541,7 +551,7 @@ window.tlzQuickFillBill = function (sid, bn, bal) {
 window.tlzOpenReceipt = function (pid, ov) {
   var ctx = window.__TLZ_RECEIPT_CTX || {};
   var p = ov || (ctx.payments || []).find(function (x) { return String(x.id) === String(pid); }) || {};
-var b = (ctx.bills || []).find(function (x) {
+  var b = (ctx.bills || []).find(function (x) {
     return (p.bill_id && x.id === p.bill_id) || (p.bill_no && x.bill_no === p.bill_no) || (!p.bill_no && x.student_id === p.student_id);
   }) || {};
   var st = (ctx.students || {})[p.student_id || b.student_id] || {};
@@ -1838,12 +1848,13 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
   }
 
   // ==========================================================================
-  // 4. FEE COLLECTION MODULE
+  // 4. FEE COLLECTION MODULE (with Student Fee Ledger & History)
   // ==========================================================================
   if (key === 'fee_collection') {
     appState.feeRole = appState.feeRole || 'Accountant';
     appState.feeTab = appState.feeTab || 'dashboard';
     appState.feeSelectedStudentId = appState.feeSelectedStudentId || '';
+    appState.feeLedgerStudentId = appState.feeLedgerStudentId || '';
 
     const FEE_TABS = [
       ['dashboard', '0-Dashboard'],
@@ -1858,7 +1869,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       ['def_month', '9-Defaulter Month Wise'],
       ['def_family', '10-Defaulter Family Wise'],
       ['reports', '11-Collection Reports'],
-      ['whatsapp', '12-WhatsApp Reminder & Receipt']
+      ['whatsapp', '12-WhatsApp Reminder & Receipt'],
+      ['student_ledger', '13-Student Fee Ledger & History']
     ];
 
     const todayIso = new Date().toISOString().slice(0, 10);
@@ -1894,6 +1906,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const studentById = Object.fromEntries(students.map((s) => [s.id, s]));
     const familyById = Object.fromEntries(families.map((f) => [f.id, f]));
     if (!appState.feeSelectedStudentId && students.length) appState.feeSelectedStudentId = students[0].id;
+    if (!appState.feeLedgerStudentId && students.length) appState.feeLedgerStudentId = students[0].id;
 
     const safeBills = (bills || []).map((b) => {
       const net = Number(b.net_payable ?? b.net_amount ?? b.total_amount ?? 0);
@@ -1906,7 +1919,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       return { ...b, _net: net, _paid: paid, _balance: st.balance, _status: st.status };
     });
 
-    // Save receipt context cleanly on window (no inline script tag needed)
     window.__TLZ_RECEIPT_CTX = {
       bills: safeBills,
       payments: safePayments,
@@ -1924,6 +1936,92 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const studentOpts = students
       .map((s) => '<option value="' + s.id + '"' + (appState.feeSelectedStudentId === s.id ? ' selected' : '') + '>' + s.full_name + ' (' + (s.class_name || '') + ')</option>')
       .join('');
+
+    const buildStudentLedgerHtml = (targetStudentId) => {
+      const stObj = studentById[targetStudentId] || students[0] || null;
+      if (!stObj) {
+        return '<div style="padding:12px;color:#64748b;">No students found.</div>';
+      }
+      const famObj = familyById[stObj.family_id] || {};
+      const stBills = safeBills.filter((b) => String(b.student_id) === String(stObj.id));
+      const stPays = safePayments.filter((p) => String(p.student_id) === String(stObj.id) && p.status !== 'Cancelled');
+
+      const entries = [];
+      stBills.forEach((b) => {
+        const dt = String(b.created_at || b.due_date || todayIso).slice(0, 10);
+        entries.push({
+          date: dt,
+          ref: b.bill_no || '-',
+          type: 'Bill Generated (' + (b.billing_month || '') + ')',
+          debit: b._net,
+          credit: 0,
+          status: b._status
+        });
+      });
+      stPays.forEach((p) => {
+        const dt = String(p.payment_date || p.created_at || todayIso).slice(0, 10);
+        const amt = Number(p.amount_received != null ? p.amount_received : (p.amount_paid || 0));
+        entries.push({
+          date: dt,
+          ref: p.receipt_no || '-',
+          type: 'Payment Received (' + (p.payment_method || 'Cash') + ')',
+          debit: 0,
+          credit: amt,
+          status: p.status || 'Posted'
+        });
+      });
+
+      entries.sort((a, b) => (a.date > b.date ? 1 : a.date < b.date ? -1 : 0));
+
+      let running = 0;
+      const totalDebit = entries.reduce((s, e) => s + e.debit, 0);
+      const totalCredit = entries.reduce((s, e) => s + e.credit, 0);
+      const netBalance = Math.max(0, totalDebit - totalCredit);
+
+      const rowsHtml = entries.length
+        ? entries.map((e) => {
+            running += e.debit - e.credit;
+            return (
+              '<tr>' +
+                '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + fmtDmy(e.date) + '</td>' +
+                '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;"><strong>' + e.ref + '</strong></td>' +
+                '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;">' + e.type + '</td>' +
+                '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#b91c1c;">' + (e.debit > 0 ? pkr(e.debit) : '-') + '</td>' +
+                '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#059669;">' + (e.credit > 0 ? pkr(e.credit) : '-') + '</td>' +
+                '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;font-weight:700;">' + pkr(running) + '</td>' +
+              '</tr>'
+            );
+          }).join('')
+        : '<tr><td colspan="6" style="padding:10px;text-align:center;color:#64748b;">No fee history found for this student.</td></tr>';
+
+      const ledgerSelectOpts = students
+        .map((s) => '<option value="' + s.id + '"' + (String(s.id) === String(stObj.id) ? ' selected' : '') + '>' + s.full_name + ' (' + (s.class_name || '') + ')</option>')
+        .join('');
+
+      return (
+        '<div id="feeLedgerPrintableArea" style="margin-top:12px;border:1px solid #cbd5e1;border-radius:10px;padding:14px;background:#fff;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
+            '<div>' +
+              '<div style="font-size:16px;font-weight:800;color:#0f172a;">Student Fee Ledger & Fee History</div>' +
+              '<div style="font-size:12px;color:#475569;">' + stObj.full_name + ' | Class: ' + (stObj.class_name || '-') + ' - ' + (stObj.section_name || '-') + ' | FN: ' + (famObj.family_number || '-') + '</div>' +
+            '</div>' +
+            '<div class="no-print" style="display:flex;gap:8px;align-items:center;">' +
+              '<select id="ledgerStudentSelect" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' + ledgerSelectOpts + '</select>' +
+              '<button type="button" onclick="window.tlzPrintCollectionReport()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Print Ledger</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">' +
+            '<div style="padding:10px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;"><div style="font-size:11px;color:#475569;">TOTAL BILLED</div><div style="font-size:18px;font-weight:800;">' + pkr(totalDebit) + '</div></div>' +
+            '<div style="padding:10px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;"><div style="font-size:11px;color:#15803d;">TOTAL PAID</div><div style="font-size:18px;font-weight:800;color:#15803d;">' + pkr(totalCredit) + '</div></div>' +
+            '<div style="padding:10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;"><div style="font-size:11px;color:#b91c1c;">BALANCE DUE</div><div style="font-size:18px;font-weight:800;color:#b91c1c;">' + pkr(netBalance) + '</div></div>' +
+          '</div>' +
+          '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+            '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Date</th><th style="padding:8px;">Ref #</th><th style="padding:8px;">Description</th><th style="padding:8px;">Billed (Debit)</th><th style="padding:8px;">Paid (Credit)</th><th style="padding:8px;">Balance</th></tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>'
+      );
+    };
 
     const feeBody =
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">' +
@@ -1949,14 +2047,16 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       '</tbody></table>';
 
     const reportsPanelHtml =
-    '<div id="feePrintableArea" style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#fff;">' +
+      '<div id="feePrintableArea" style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#fff;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
           '<strong>Collection Reports (' + displayDate + ')</strong>' +
-'<button type="button" class="no-print" onclick="window.tlzExportReportsCsv()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Export CSV</button>' +
-      '<button type="button" class="no-print" onclick="window.tlzPrintCollectionReport()" style="padding:6px 12px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Print Report</button>' +
-'</div>' +
+          '<div class="no-print" style="display:flex;gap:8px;">' +
+            '<button type="button" class="no-print" onclick="window.tlzExportReportsCsv()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Export CSV</button>' +
+            '<button type="button" class="no-print" onclick="window.tlzPrintCollectionReport()" style="padding:6px 12px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Print Report</button>' +
+          '</div>' +
+        '</div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
-          '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Receipt</th><th style="padding:8px;">Date</th><th style="padding:8px;">Student</th><th style="padding:8px;">Method</th><th style="padding:8px;">Amount</th><th style="padding:8px;">Print</th></tr></thead>' +
+          '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Receipt</th><th style="padding:8px;">Date</th><th style="padding:8px;">Student</th><th style="padding:8px;">Method</th><th style="padding:8px;">Amount</th><th class="no-print" style="padding:8px;">Print</th></tr></thead>' +
           '<tbody>' +
             (safePayments.slice(0, 40).map(function (p) {
               var st = studentById[p.student_id] || {};
@@ -1968,7 +2068,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
                 '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (st.full_name || p.student_id || '-') + '</td>' +
                 '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (p.payment_method || 'Cash') + '</td>' +
                 '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#059669;font-weight:600;">' + pkr(amt) + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><button type="button" onclick="window.tlzOpenReceipt(\\'' + String(p.id || '') + '\\')" style="padding:4px 9px;border:1px solid #0f172a;background:#fff;border-radius:5px;cursor:pointer;">Receipt</button></td>' +
+                '<td class="no-print" style="padding:8px;border-bottom:1px solid #e2e8f0;"><button type="button" onclick="window.tlzOpenReceipt(\\'' + String(p.id || '') + '\\')" style="padding:4px 9px;border:1px solid #0f172a;background:#fff;border-radius:5px;cursor:pointer;">Receipt</button></td>' +
               '</tr>';
             }).join('') || '<tr><td colspan="6" style="padding:10px;">No payments recorded yet.</td></tr>') +
           '</tbody>' +
@@ -2085,12 +2185,21 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         def_month: '9-Defaulter Month Wise — Month-wise Aging',
         def_family: '10-Defaulter Family Wise — Family (FN) Arrears',
         reports: '11-Collection Reports — Daily & Monthly Collection' + reportsPanelHtml,
-        whatsapp: '12-WhatsApp Reminder & Receipt — Fee Notice & Payment Slip'
+        whatsapp: '12-WhatsApp Reminder & Receipt — Fee Notice & Payment Slip',
+        student_ledger: buildStudentLedgerHtml(appState.feeLedgerStudentId)
       };
       panel.innerHTML =
         '<div style="padding:10px 12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">' +
           (titles[tabKey] || ('<strong>' + tabKey + '</strong>')) +
         '</div>';
+
+      const ledgerSel = panel.querySelector('#ledgerStudentSelect');
+      if (ledgerSel) {
+        ledgerSel.addEventListener('change', (e) => {
+          appState.feeLedgerStudentId = e.target.value;
+          renderFeeSubPanel('student_ledger');
+        });
+      }
 
       function upgradeChallanGenerateControls(targetPanel, stCtx) {
         if (!targetPanel) return;
