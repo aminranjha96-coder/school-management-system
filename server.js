@@ -2577,17 +2577,36 @@ app.all('/api/fee/:action', async (req, res) => {
     }
 
     if (action === 'collect_payment' && req.method === 'POST') {
-      const b = req.body || {};
-      const amtReceived = Number(b.amount_received || 0);
+    const b = req.body || {};
+      const amtReceived = Number(b.amount_received ?? b.amount_paid ?? 0);
       if (amtReceived <= 0) return res.status(400).json({ ok: false, error: 'Amount must be > 0.' });
+
+      let studentId = b.student_id || b.studentId || null;
+      let familyId = b.family_id || b.familyId || null;
+      const billId = b.bill_id || b.billId || null;
+      const billNo = b.bill_no || b.billNo || null;
+
+      if (!studentId && (billId || billNo)) {
+        let q = supabase.from('fee_bills').select('student_id, family_id');
+        q = billId ? q.eq('id', billId) : q.eq('bill_no', billNo);
+        const { data: billRow } = await q.maybeSingle();
+        if (billRow?.student_id) studentId = billRow.student_id;
+        if (!familyId && billRow?.family_id) familyId = billRow.family_id;
+      }
+
+      if (!studentId) {
+        return res.status(400).json({ ok: false, error: 'student_id is required.' });
+      }
 
       const receiptNo = 'RCP-' + new Date().getFullYear() + '-' + String(Math.floor(100000 + Math.random() * 900000));
       const { data: payRow, error: pErr } = await supabase
         .from('fee_payments')
         .insert({
           receipt_no: receiptNo,
-          family_id: b.family_id || null,
+          student_id: studentId,
+          family_id: familyId,
           payment_date: b.payment_date || new Date().toISOString().slice(0, 10),
+          amount_paid: amtReceived,
           amount_received: amtReceived,
           payment_method: b.payment_method || 'Cash',
           status: 'Posted',
@@ -2598,7 +2617,7 @@ app.all('/api/fee/:action', async (req, res) => {
 
       if (pErr) return res.status(400).json({ ok: false, error: pErr.message });
 
-      if (b.student_id) {
+     if (studentId) {
         let rem = amtReceived;
         const { data: openBills } = await supabase
           .from('fee_bills')
