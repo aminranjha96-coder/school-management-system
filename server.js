@@ -1813,18 +1813,125 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         'font-size:12px;font-weight:600;cursor:pointer;">' + label + '</button>'
       );
     }).join('');
+const displayDate = (typeof todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(todayIso))
+  ? todayIso.split('-').reverse().join('-')
+  : '21-12-2026';
 
+const formatPkr = (n) => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
+const paymentRows = Array.isArray(safePayments) ? safePayments : [];
+const billsList = Array.isArray(safeBills) ? safeBills : [];
+
+const reportsPanelHtml =
+  '<div style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#fff;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+      '<strong>Collection Reports (' + displayDate + ')</strong>' +
+      '<div style="display:flex;gap:8px;">' +
+        '<button type="button" onclick="tlzExportReportsCsv()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Export CSV</button>' +
+        '<button type="button" onclick="window.print()" style="padding:6px 12px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Print Report</button>' +
+      '</div>' +
+    '</div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+      '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Receipt</th><th style="padding:8px;">Date</th><th style="padding:8px;">Student</th><th style="padding:8px;">Method</th><th style="padding:8px;">Amount</th><th style="padding:8px;">Print</th></tr></thead>' +
+      '<tbody>' +
+        (paymentRows.slice(0, 40).map(function(p) {
+          var st = (studentById && studentById[p.student_id]) || {};
+          var amt = Number(p.amount_received != null ? p.amount_received : (p.amount_paid || 0));
+          var pDate = String(p.payment_date || '').split('-').reverse().join('-');
+          return '<tr>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>' + (p.receipt_no || '-') + '</strong></td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (pDate || '-') + '</td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (st.full_name || p.student_id || '-') + '</td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (p.payment_method || 'Cash') + '</td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#059669;font-weight:600;">' + formatPkr(amt) + '</td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><button type="button" onclick="tlzOpenReceipt(\'' + (p.id || '') + '\')" style="padding:4px 9px;border:1px solid #0f172a;background:#fff;border-radius:5px;cursor:pointer;">Receipt</button></td>' +
+          '</tr>';
+        }).join('') || '<tr><td colspan="6" style="padding:10px;">No payments recorded yet.</td></tr>') +
+      '</tbody>' +
+    '</table>' +
+  '</div>';
+
+const studentPayPanelHtml =
+  '<div style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#fff;">' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
+      '<select id="spStudentSelect" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;min-width:210px;">' + (studentOpts || '') + '</select>' +
+      '<input id="spBillNo" type="text" placeholder="Bill No (e.g. BILL-202612-LZ1001)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;min-width:210px;">' +
+      '<input id="spAmount" type="number" min="1" placeholder="Amount (PKR)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;width:140px;">' +
+      '<select id="spMethod" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Cash">Cash</option><option value="Bank">Bank</option><option value="JazzCash">JazzCash</option></select>' +
+      '<button type="button" onclick="tlzSubmitStudentPay()" style="padding:8px 14px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">Post & Print Receipt</button>' +
+    '</div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+      '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Bill No</th><th style="padding:8px;">Student</th><th style="padding:8px;">Net</th><th style="padding:8px;">Paid</th><th style="padding:8px;">Balance</th><th style="padding:8px;">Action</th></tr></thead>' +
+      '<tbody>' +
+        billsList.map(function(b) {
+          var st = (studentById && studentById[b.student_id]) || {};
+          var net = Number(b.net_amount != null ? b.net_amount : (b.total_amount || 0));
+          var paid = Number(b.paid_amount || 0);
+          var bal = Math.max(0, Number(b.balance_amount != null ? b.balance_amount : (net - paid)));
+          return '<tr>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>' + b.bill_no + '</strong></td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (st.full_name || '-') + '</td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + formatPkr(net) + '</td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#059669;">' + formatPkr(paid) + '</td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#dc2626;">' + formatPkr(bal) + '</td>' +
+            '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><button type="button" onclick="tlzQuickFillBill(\'' + b.student_id + '\',\'' + b.bill_no + '\',' + bal + ')" style="padding:4px 9px;border:1px solid #059669;background:#ecfdf5;color:#065f46;border-radius:5px;cursor:pointer;">Pay Balance</button></td>' +
+          '</tr>';
+        }).join('') +
+      '</tbody>' +
+    '</table>' +
+  '</div>';
+
+const activeSubPanelHtml =
+  activeFeeTab === 'reports' ? reportsPanelHtml :
+  activeFeeTab === 'student_pay' ? studentPayPanelHtml : '';
+
+const receiptPrintModalHtml =
+  '<style>@media print{body *{visibility:hidden!important;}#tlz-receipt-sheet,#tlz-receipt-sheet *{visibility:visible!important;}#tlz-receipt-sheet{position:fixed;left:0;top:0;width:100%;margin:0;padding:16px;}.no-print{display:none!important;}}</style>' +
+  '<div id="tlz-receipt-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;align-items:center;justify-content:center;padding:16px;">' +
+    '<div id="tlz-receipt-sheet" style="width:100%;max-width:560px;background:#fff;border-radius:10px;padding:22px;border:1px solid #cbd5e1;font-family:system-ui,sans-serif;">' +
+      '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:10px;">' +
+        '<div><div style="font-size:18px;font-weight:800;">The Learning Zone System of Education</div><div style="font-size:12px;color:#475569;">Adda 143 Murad, Hasilpur &bull; Fee Receipt</div></div>' +
+        '<div style="text-align:right;font-size:12px;"><div><strong>Receipt:</strong> <span id="rcptNo">-</span></div><div><strong>Date:</strong> <span id="rcptDate">' + displayDate + '</span></div></div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0;font-size:13px;">' +
+        '<div><strong>Student:</strong> <span id="rcptStudent">-</span></div>' +
+        '<div><strong>Family No:</strong> <span id="rcptFn">-</span></div>' +
+        '<div><strong>Bill No:</strong> <span id="rcptBill">-</span></div>' +
+        '<div><strong>Method:</strong> <span id="rcptMethod">Cash</span></div>' +
+      '</div>' +
+      '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px;">' +
+        '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Net Fee</td><td id="rcptNet" style="padding:7px;border:1px solid #cbd5e1;text-align:right;">PKR 0</td></tr>' +
+        '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Received</td><td id="rcptPaid" style="padding:7px;border:1px solid #cbd5e1;text-align:right;color:#059669;font-weight:700;">PKR 0</td></tr>' +
+        '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Balance</td><td id="rcptBal" style="padding:7px;border:1px solid #cbd5e1;text-align:right;color:#dc2626;font-weight:700;">PKR 0</td></tr>' +
+      '</table>' +
+      '<div dir="rtl" style="font-size:12px;color:#334155;background:#f8fafc;padding:8px 10px;border-radius:6px;margin-bottom:14px;">والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔</div>' +
+      '<div class="no-print" style="display:flex;gap:8px;justify-content:flex-end;">' +
+        '<button type="button" onclick="tlzCopyWhatsAppReceipt()" style="padding:8px 12px;border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:6px;font-weight:600;cursor:pointer;">Copy WhatsApp</button>' +
+        '<button type="button" onclick="window.print()" style="padding:8px 14px;border:none;background:#0f172a;color:#fff;border-radius:6px;font-weight:600;cursor:pointer;">Print Receipt</button>' +
+        '<button type="button" onclick="document.getElementById(\'tlz-receipt-modal\').style.display=\'none\'" style="padding:8px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;">Close</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>' +
+  '<script>' +
+    'window.__TLZ_RECEIPT_CTX=' + JSON.stringify({ bills: billsList, payments: paymentRows, students: studentById || {}, families: familyById || {} }) + ';' +
+    'function tlzQuickFillBill(sid,bn,bal){var s=document.getElementById("spStudentSelect");if(s&&sid)s.value=sid;var b=document.getElementById("spBillNo");if(b)b.value=bn||"";var a=document.getElementById("spAmount");if(a)a.value=bal>0?bal:"";}' +
+    'async function tlzSubmitStudentPay(){var student_id=document.getElementById("spStudentSelect")?.value||"";var bill_no=document.getElementById("spBillNo")?.value.trim()||"";var amount_received=Number(document.getElementById("spAmount")?.value||0);var payment_method=document.getElementById("spMethod")?.value||"Cash";if(!student_id||amount_received<=0)return alert("Student aur amount darj karein.");var r=await fetch("/api/fee/collect-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({student_id:student_id,bill_no:bill_no,amount_received:amount_received,payment_method:payment_method,payment_date:"' + todayIso + '"})});var d=await r.json().catch(function(){return {};});if(!r.ok||d.ok===false)return alert(d.error||"Payment failed");tlzOpenReceipt(d.payment?.id||"",{student_id:student_id,bill_no:bill_no,amount_received:amount_received,payment_method:payment_method,receipt_no:d.payment?.receipt_no});}' +
+    'function tlzOpenReceipt(pid,ov){var ctx=window.__TLZ_RECEIPT_CTX||{};var p=ov||(ctx.payments||[]).find(function(x){return String(x.id)===String(pid);})||{};var b=(ctx.bills||[]).find(function(x){return x.bill_no===p.bill_no||x.student_id===p.student_id;})||{};var st=(ctx.students||{})[p.student_id||b.student_id]||{};var fn=(ctx.families||{})[b.family_id||st.family_id]||{};var net=Number(b.net_amount!=null?b.net_amount:(b.total_amount||0));var paid=Number(p.amount_received!=null?p.amount_received:(p.amount_paid||b.paid_amount||0));var bal=Math.max(0,Number(b.balance_amount!=null?b.balance_amount:(net-paid)));document.getElementById("rcptNo").textContent=p.receipt_no||"RCP-AUTO";document.getElementById("rcptDate").textContent=String(p.payment_date||"' + todayIso + '").split("-").reverse().join("-");document.getElementById("rcptStudent").textContent=st.full_name||"Student";document.getElementById("rcptFn").textContent=fn.family_number||"FN-001";document.getElementById("rcptBill").textContent=b.bill_no||p.bill_no||"-";document.getElementById("rcptMethod").textContent=p.payment_method||"Cash";document.getElementById("rcptNet").textContent="PKR "+net.toLocaleString("en-PK");document.getElementById("rcptPaid").textContent="PKR "+paid.toLocaleString("en-PK");document.getElementById("rcptBal").textContent="PKR "+bal.toLocaleString("en-PK");document.getElementById("tlz-receipt-modal").style.display="flex";}' +
+    'function tlzCopyWhatsAppReceipt(){var t=["The Learning Zone System of Education — Fee Receipt","Receipt: "+document.getElementById("rcptNo").textContent,"Student: "+document.getElementById("rcptStudent").textContent+" ("+document.getElementById("rcptFn").textContent+")","Bill: "+document.getElementById("rcptBill").textContent,"Received: "+document.getElementById("rcptPaid").textContent,"Balance: "+document.getElementById("rcptBal").textContent].join("\\n");navigator.clipboard?.writeText(t);alert("WhatsApp receipt text copy ho gaya.");}' +
+    'function tlzExportReportsCsv(){var rows=(window.__TLZ_RECEIPT_CTX?.payments||[]).map(function(p){return[p.receipt_no,p.payment_date,p.student_id,p.payment_method,p.amount_received!=null?p.amount_received:(p.amount_paid||0)];});var csv=["receipt_no,payment_date,student_id,payment_method,amount"].concat(rows.map(function(r){return r.join(",");})).join("\\n");var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="fee-collection-report.csv";a.click();}' +
+  '</script>';
     container.innerHTML =
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
           '<h2 style="margin:0;">4. Fee Management Module</h2>' +
-          '<span id="feeActiveTabLabel" style="font-size:12px;color:#475569;">Date: ' + fmtDmy('2026-12-20') + ' | Active: ' + activeFeeTab + '</span>' +
+          '<span id="feeActiveTabLabel" style="font-size:12px;color:#475569;">Date: ' + fmtDmy(todayIso)+ ' | Active: ' + activeFeeTab + '</span>' +
         '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + feeTabsHtml + '</div>' +
         '<div id="feeActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#059669;"></div>' +
         '<div id="feeTabPanel"></div>' +
         feeBody +
-      '</div>';
+activeSubPanelHtml +
+receiptPrintModalHtml +
+'</div>';
 
     const renderFeeSubPanel = (tabKey) => {
       const panel = container.querySelector('#feeTabPanel');
