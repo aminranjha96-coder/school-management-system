@@ -719,15 +719,6 @@ window.tlzBuildStartMonthSlip = function (studentId) {
   );
 };
 
-  return (
-    '<div id="startMonthSlipPrintable" style="display:grid;gap:12px;">' +
-      copyCard('PARENT COPY') +
-      '<div style="border-top:1px dashed #64748b;text-align:center;font-size:11px;color:#64748b;line-height:1;">✂ Tear Here</div>' +
-      copyCard('SCHOOL COPY') +
-    '</div>'
-  );
-};
-
 window.tlzPrintStartMonthSlip = function () {
   var sel = document.getElementById('slipStudentSelect');
   var wrap = document.getElementById('startMonthSlipWrap');
