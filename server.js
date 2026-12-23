@@ -655,7 +655,8 @@ var rawList = (typeof students !== 'undefined' && students) || ctx.students || [
   var curDisplayDate = (typeof displayDate !== 'undefined' && displayDate) ? displayDate : (dd + '-' + mm + '-' + yyyy);
   var monthLabel = latestBill.billing_month || (mm + '-' + yyyy);
   var slipNo = 'SLIP-' + String(fn).replace(/[^A-Za-z0-9]/g, '') + '-' + monthLabel.replace(/[^0-9]/g, '');
-
+var monthParts = String(monthLabel || '').split('-');
+var dueYm = monthParts.length === 2 ? (monthParts[1] + '-' + monthParts[0]) : monthLabel;
   function fmtDate(raw) {
     if (!raw) return '-';
     var s = String(raw).slice(0, 10);
@@ -663,8 +664,9 @@ var rawList = (typeof students !== 'undefined' && students) || ctx.students || [
     return escapeHtml(s);
   }
 
-  var lastDepositText = lastPay
-    ? (pkr(Number(lastPay.amount || lastPay.paid_amount || 0)) + ' on ' + fmtDate(lastPay.payment_date || lastPay.created_at))
+  var payAmt = Number(lastPay && (lastPay.amount || lastPay.paid_amount || lastPay.fee_amount || 0));
+  var lastDepositText = (lastPay && payAmt > 0)
+    ? (pkr(payAmt) + ' on ' + fmtDate(lastPay.payment_date || lastPay.created_at))
     : 'No prior deposit recorded';
 
   function copyCard(copyTitle) {
@@ -673,8 +675,7 @@ var rawList = (typeof students !== 'undefined' && students) || ctx.students || [
         '<div style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#1e3a8a 0%,#312e81 100%);color:#fff;padding:9px 14px;">' +
           '<div>' +
             '<div style="font-size:14px;font-weight:700;letter-spacing:0.4px;">THE LEARNING ZONE SYSTEM OF EDUCATION</div>' +
-            '<div style="font-size:11px;color:#fde68a;">Adda 143 Murad, Hasilpur &bull; Official Start-of-Month Fee Slip</div>' +
-          '</div>' +
+'<div style="font-size:11px;color:#fde68a;">Adda 143 Murad, Hasilpur &bull; Monthly Fee Slip/Challan</div>' +          '</div>' +
           '<div style="text-align:right;">' +
             '<span style="display:inline-block;background:#eab308;color:#0f172a;font-size:10px;font-weight:800;padding:2px 8px;border-radius:4px;">' + copyTitle + '</span>' +
             '<div style="font-size:10px;color:#e2e8f0;margin-top:2px;">' + escapeHtml(slipNo) + '</div>' +
