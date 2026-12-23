@@ -655,8 +655,8 @@ var rawList = (typeof students !== 'undefined' && students) || ctx.students || [
   var curDisplayDate = (typeof displayDate !== 'undefined' && displayDate) ? displayDate : (dd + '-' + mm + '-' + yyyy);
   var monthLabel = latestBill.billing_month || (mm + '-' + yyyy);
   var slipNo = 'SLIP-' + String(fn).replace(/[^A-Za-z0-9]/g, '') + '-' + monthLabel.replace(/[^0-9]/g, '');
-var monthParts = String(monthLabel || '').split('-');
-var dueYm = monthParts.length === 2 ? (monthParts[1] + '-' + monthParts[0]) : monthLabel;
+var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
+  var dueYm = mMatch ? (mMatch[2] + '-' + mMatch[1]) : monthLabel;
   function fmtDate(raw) {
     if (!raw) return '-';
     var s = String(raw).slice(0, 10);
@@ -723,15 +723,21 @@ var dueYm = monthParts.length === 2 ? (monthParts[1] + '-' + monthParts[0]) : mo
   );
 };
 
-window.tlzPrintStartMonthSlip = function () {
+window.tlzPrintStartMonthSlip = function (studentId, onlyParent) {
   var sel = document.getElementById('slipStudentSelect');
   var wrap = document.getElementById('startMonthSlipWrap');
-  if (sel && wrap) {
-    wrap.innerHTML = window.tlzBuildStartMonthSlip(sel.value);
+  var targetId = (studentId !== undefined && studentId !== null && studentId !== '')
+    ? studentId
+    : (sel ? sel.value : '');
+  if (wrap) {
+    wrap.innerHTML = window.tlzBuildStartMonthSlip(targetId, !!onlyParent);
   }
   var m = document.getElementById('tlz-receipt-modal');
   if (m) m.style.display = 'none';
   window.print();
+};
+window.tlzPrintParentOnlySlip = function () {
+  window.tlzPrintStartMonthSlip(null, true);
 };
 window.tlzQuickFillBill = function (sid, bn, bal) {
   var s = document.getElementById('spStudentSelect');
