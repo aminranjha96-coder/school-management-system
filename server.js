@@ -2345,8 +2345,7 @@ const escapeHtml = (v) =>
       '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
         '<select id="slipStudentSelect" class="input" style="width:auto;padding:6px 10px;">' +
           students.map(function (s) {
-            return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.full_name) + ' (' + escapeHtml(s.class_name || '') + ')</option>';
-          }).join('') +
+return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + '">' + String(s.full_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + ' (' + String(s.class_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + ')</option>';          }).join('') +
         '</select>' +
         '<button type="button" onclick="window.tlzPrintStartMonthSlip()" style="padding:7px 14px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Start-of-Month Slip</button>' +
       '</div>' +
