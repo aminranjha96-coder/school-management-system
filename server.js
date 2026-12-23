@@ -715,10 +715,10 @@ var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
           '</table>' +
           '<div style="margin-top:8px;padding:6px 10px;background:#ecfdf5;border-left:3px solid #0f766e;font-size:11.5px;color:#065f46;">' +
             '<strong>Last Fee Deposited:</strong> ' + escapeHtml(lastDepositText) +
-          '</div>' +
        '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:14px;">' +
-  '<span class="tlz-urdu-slip" style="flex:1;min-width:0;">\u0645\u062d\u062a\u0631\u0645 \u0648\u0627\u0644\u062f\u06cc\u0646 \u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645\u060c \u0622\u067e \u0633\u06d2 \u06af\u0632\u0627\u0631\u0634 \u06c1\u06d2 \u06a9\u0647 \u0627\u067e\u0646\u06d2 \u0628\u0686\u0648\u06ba \u06a9\u06cc \u0641\u06cc\u0633 \u0627\u0648\u0631 \u0628\u0642\u0627\u06cc\u0627 \u062c\u0627\u062a 10 \u062a\u0627\u0631\u06cc\u062e \u0633\u06d2 \u067e\u06c1\u0644\u06d2 \u0627\u062f\u0627 \u06a9\u0631\u06cc\u06ba \u0627\u0648\u0631 \u0627\u067e\u0646\u06d2 \u0627\u062d\u0633\u0627\u0633\u0650 \u0630\u0645\u06c1 \u062f\u0627\u0631\u06cc \u06a9\u0627 \u062b\u0628\u0648\u062a \u062f\u06cc\u06ba\u060c \u0622\u067e \u06a9\u06cc \u062a\u0648\u062c\u06c1 \u06a9\u0627 \u0628\u06c1\u062a \u0634\u06a9\u0631\u06cc\u06c1\u06d4</span>' +
-  '<span style="white-space:nowrap;border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:center;">Accountant / Principal</span>' +
+          '<span class="tlz-urdu-slip" style="flex:1;min-width:0;">\u0645\u062d\u062a\u0631\u0645 \u0648\u0627\u0644\u062f\u06cc\u0646 \u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645\u060c \u0622\u067e \u0633\u06d2 \u06af\u0632\u0627\u0631\u0634 \u06c1\u06d2 \u06a9\u0647 \u0627\u067e\u0646\u06d2 \u0628\u0686\u0648\u06ba \u06a9\u06cc \u0641\u06cc\u0633 \u0627\u0648\u0631 \u0628\u0642\u0627\u06cc\u0627 \u062c\u0627\u062a 10 \u062a\u0627\u0631\u06cc\u062e \u0633\u06d2 \u067e\u06c1\u0644\u06d2 \u0627\u062f\u0627 \u06a9\u0631\u06cc\u06ba \u0627\u0648\u0631 \u0627\u067e\u0646\u06d2 \u0627\u062d\u0633\u0627\u0633\u0650 \u0630\u0645\u06c1 \u062f\u0627\u0631\u06cc \u06a9\u0627 \u062b\u0628\u0648\u062a \u062f\u06cc\u06ba\u060c \u0622\u067e \u06a9\u06cc \u062a\u0648\u062c\u06c1 \u06a9\u0627 \u0628\u06c1\u062a \u0634\u06a9\u0631\u06cc\u06c1\u06d4</span>' +
+          '<span style="white-space:nowrap;border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:center;">Accountant / Principal</span>' +
+        '</div>' +
 '</div>' +
     );
   }
