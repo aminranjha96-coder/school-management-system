@@ -618,56 +618,107 @@ window.tlzPrintStudentLedger = function () {
   }, 500);
 };
 window.tlzBuildStartMonthSlip = function (studentId) {
-  var st = (typeof studentById !== 'undefined' && (studentById[studentId] || (students && students[0]))) || {};
-  var fam = (typeof familyById !== 'undefined' && familyById[st.family_id]) || {};
-  var stBills = (typeof safeBills !== 'undefined' ? safeBills : []).filter(function (b) {
-    return String(b.student_id) === String(st.id);
-  });
+  var ctx = window.__TLZ_RECEIPT_CTX || {};
+  var list = (typeof students !== 'undefined' && Array.isArray(students) && students) || ctx.students || [];
+  var stMap = (typeof studentById !== 'undefined' && studentById) || {};
+  var famMap = (typeof familyById !== 'undefined' && familyById) || {};
+  var billsList = (typeof safeBills !== 'undefined' && Array.isArray(safeBills) && safeBills) || ctx.bills || [];
+  var payList = (typeof safePayments !== 'undefined' && Array.isArray(safePayments) && safePayments) || ctx.payments || [];
+
+  var st = stMap[studentId] || list.find(function (x) { return String(x.id) === String(studentId); }) || list[0] || {};
+  var selEl = document.getElementById('slipStudentSelect');
+  var stName = st.full_name || st.name || (selEl && selEl.selectedOptions[0] ? selEl.selectedOptions[0].text.split(' (')[0] : '-');
+  var stClass = st.class_name || st.class || (selEl && selEl.selectedOptions[0] && selEl.selectedOptions[0].text.match(/\(([^)]+)\)/) ? selEl.selectedOptions[0].text.match(/\(([^)]+)\)/)[1] : '-');
+  var fam = famMap[st.family_id] || {};
+  var fn = fam.family_number || st.family_number || st.fn || '-';
+
+  var stBills = billsList.filter(function (b) { return String(b.student_id) === String(st.id); });
   var latestBill = stBills[0] || {};
   var monthlyFee = Number(latestBill._net || latestBill.net_amount || st.monthly_fee || 1500);
   var arrears = Math.max(0, Number(latestBill._balance || 0));
   var totalPayable = monthlyFee + (stBills.length > 1 ? arrears : 0);
-  var fn = fam.family_number || st.family_number || '-';
+
+  var stPays = payList
+    .filter(function (p) { return String(p.student_id) === String(st.id); })
+    .sort(function (a, b) {
+      return String(b.payment_date || b.created_at || '').localeCompare(String(a.payment_date || a.created_at || ''));
+    });
+  var lastPay = stPays[0] || null;
+
   var dNow = new Date();
   var dd = String(dNow.getDate()).padStart(2, '0');
   var mm = String(dNow.getMonth() + 1).padStart(2, '0');
   var yyyy = String(dNow.getFullYear());
   var curDisplayDate = (typeof displayDate !== 'undefined' && displayDate) ? displayDate : (dd + '-' + mm + '-' + yyyy);
-  var monthLabel = latestBill.billing_month ||curDisplayDate.slice(3);
+  var monthLabel = latestBill.billing_month || (mm + '-' + yyyy);
+  var slipNo = 'SLIP-' + String(fn).replace(/[^A-Za-z0-9]/g, '') + '-' + monthLabel.replace(/[^0-9]/g, '');
+
+  function fmtDate(raw) {
+    if (!raw) return '-';
+    var s = String(raw).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s.slice(8, 10) + '-' + s.slice(5, 7) + '-' + s.slice(0, 4);
+    return escapeHtml(s);
+  }
+
+  var lastDepositText = lastPay
+    ? (pkr(Number(lastPay.amount || lastPay.paid_amount || 0)) + ' on ' + fmtDate(lastPay.payment_date || lastPay.created_at))
+    : 'No prior deposit recorded';
 
   function copyCard(copyTitle) {
     return (
-      '<div style="border:1.5px solid #1e3a8a;border-radius:10px;padding:12px 14px;background:#fff;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #eab308;padding-bottom:6px;margin-bottom:8px;">' +
+      '<div style="border:1px solid #1e3a8a;border-radius:8px;overflow:hidden;background:#fff;font-family:Segoe UI,Arial,sans-serif;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#1e3a8a 0%,#312e81 100%);color:#fff;padding:9px 14px;">' +
           '<div>' +
-            '<div style="font-size:15px;font-weight:800;color:#1e3a8a;">THE LEARNING ZONE SYSTEM OF EDUCATION</div>' +
-            '<div style="font-size:11px;color:#475569;">Adda 143 Murad, Hasilpur — Start-of-Month Fee Slip</div>' +
+            '<div style="font-size:14px;font-weight:700;letter-spacing:0.4px;">THE LEARNING ZONE SYSTEM OF EDUCATION</div>' +
+            '<div style="font-size:11px;color:#fde68a;">Adda 143 Murad, Hasilpur &bull; Official Start-of-Month Fee Slip</div>' +
           '</div>' +
-          '<span style="background:#0f766e;color:#fff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;">' + copyTitle + '</span>' +
+          '<div style="text-align:right;">' +
+            '<span style="display:inline-block;background:#eab308;color:#0f172a;font-size:10px;font-weight:800;padding:2px 8px;border-radius:4px;">' + copyTitle + '</span>' +
+            '<div style="font-size:10px;color:#e2e8f0;margin-top:2px;">' + escapeHtml(slipNo) + '</div>' +
+          '</div>' +
         '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;margin-bottom:8px;">' +
-          '<div><strong>Student:</strong> ' + escapeHtml(st.full_name || '-') + '</div>' +
-          '<div><strong>Class:</strong> ' + escapeHtml(st.class_name || '-') + '</div>' +
-          '<div><strong>FN:</strong> ' + escapeHtml(fn) + '</div>' +
-          '<div><strong>Month:</strong> ' + escapeHtml(monthLabel) + '</div>' +
-          '<div><strong>Issue Date:</strong> ' + curDisplayDate + '</div>' +
-          '<div><strong>Due Date:</strong> 10-' + escapeHtml(monthLabel) + '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;padding:9px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:12px;">' +
+          '<div><span style="color:#64748b;">Student:</span> <strong>' + escapeHtml(stName) + '</strong></div>' +
+          '<div><span style="color:#64748b;">Class:</span> <strong>' + escapeHtml(stClass) + '</strong></div>' +
+          '<div><span style="color:#64748b;">Family No (FN):</span> <strong>' + escapeHtml(fn) + '</strong></div>' +
+          '<div><span style="color:#64748b;">Billing Month:</span> <strong>' + escapeHtml(monthLabel) + '</strong></div>' +
+          '<div><span style="color:#64748b;">Issue Date:</span> <strong>' + curDisplayDate + '</strong></div>' +
+          '<div><span style="color:#64748b;">Due Date:</span> <strong style="color:#b91c1c;">10-' + escapeHtml(monthLabel.slice(-7)) + '</strong></div>' +
         '</div>' +
-        '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
-          '<thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Particulars</th><th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Amount (PKR)</th></tr></thead>' +
-          '<tbody>' +
-            '<tr><td style="border:1px solid #cbd5e1;padding:6px;">Monthly Tuition Fee</td><td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">' + pkr(monthlyFee) + '</td></tr>' +
-            '<tr><td style="border:1px solid #cbd5e1;padding:6px;">Previous Arrears / Fine</td><td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">' + pkr(stBills.length > 1 ? arrears : 0) + '</td></tr>' +
-            '<tr><td style="border:1px solid #cbd5e1;padding:6px;font-weight:700;">Total Payable Within Due Date</td><td style="border:1px solid #cbd5e1;padding:6px;text-align:right;font-weight:800;color:#1e3a8a;">' + pkr(totalPayable) + '</td></tr>' +
-          '</tbody>' +
-        '</table>' +
-        '<div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-top:10px;">' +
-          '<span>Note: Please submit fee by the 10th to avoid late fine.</span>' +
-          '<span>Accountant / Principal Sign</span>' +
+        '<div style="padding:10px 14px;">' +
+          '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+            '<thead>' +
+              '<tr style="background:#eef2ff;color:#1e3a8a;">' +
+                '<th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">Fee Particulars</th>' +
+                '<th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;width:150px;">Amount (PKR)</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody>' +
+              '<tr><td style="border:1px solid #cbd5e1;padding:6px 8px;">Monthly Tuition Fee</td><td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">' + pkr(monthlyFee) + '</td></tr>' +
+              '<tr><td style="border:1px solid #cbd5e1;padding:6px 8px;">Previous Arrears / Late Fine</td><td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">' + pkr(stBills.length > 1 ? arrears : 0) + '</td></tr>' +
+              '<tr style="background:#f1f5f9;"><td style="border:1px solid #cbd5e1;padding:7px 8px;font-weight:700;color:#0f172a;">Total Payable Within Due Date</td><td style="border:1px solid #cbd5e1;padding:7px 8px;text-align:right;font-weight:800;color:#1e3a8a;">' + pkr(totalPayable) + '</td></tr>' +
+            '</tbody>' +
+          '</table>' +
+          '<div style="margin-top:8px;padding:6px 10px;background:#ecfdf5;border-left:3px solid #0f766e;font-size:11.5px;color:#065f46;">' +
+            '<strong>Last Fee Deposited:</strong> ' + escapeHtml(lastDepositText) +
+          '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-end;font-size:11px;color:#475569;margin-top:14px;">' +
+            '<span>Kindly clear dues by the 10th to avoid late fee. Please ignore if already settled.</span>' +
+            '<span style="border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:center;">Accountant / Principal</span>' +
+          '</div>' +
         '</div>' +
       '</div>'
     );
   }
+
+  return (
+    '<div id="startMonthSlipPrintable" style="display:grid;gap:10px;">' +
+      copyCard('PARENT COPY') +
+      '<div style="border-top:1px dashed #64748b;text-align:center;font-size:11px;color:#475569;padding-top:2px;">&#9986; Tear Here</div>' +
+      copyCard('SCHOOL COPY') +
+    '</div>'
+  );
+};
 
   return (
     '<div id="startMonthSlipPrintable" style="display:grid;gap:12px;">' +
