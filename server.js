@@ -616,7 +616,12 @@ window.tlzBuildStartMonthSlip = function (studentId) {
   var arrears = Math.max(0, Number(latestBill._balance || 0));
   var totalPayable = monthlyFee + (stBills.length > 1 ? arrears : 0);
   var fn = fam.family_number || st.family_number || '-';
-  var monthLabel = latestBill.billing_month || displayDate.slice(3);
+  var dNow = new Date();
+  var dd = String(dNow.getDate()).padStart(2, '0');
+  var mm = String(dNow.getMonth() + 1).padStart(2, '0');
+  var yyyy = String(dNow.getFullYear());
+  var curDisplayDate = (typeof displayDate !== 'undefined' && displayDate) ? displayDate : (dd + '-' + mm + '-' + yyyy);
+  var monthLabel = latestBill.billing_month ||curDisplayDate.slice(3);
 
   function copyCard(copyTitle) {
     return (
