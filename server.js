@@ -619,11 +619,14 @@ window.tlzPrintStudentLedger = function () {
 };
 window.tlzBuildStartMonthSlip = function (studentId) {
   var ctx = window.__TLZ_RECEIPT_CTX || {};
-  var list = (typeof students !== 'undefined' && Array.isArray(students) && students) || ctx.students || [];
+var rawList = (typeof students !== 'undefined' && students) || ctx.students || [];
+  var list = Array.isArray(rawList) ? rawList : Object.values(rawList || {});
   var stMap = (typeof studentById !== 'undefined' && studentById) || {};
   var famMap = (typeof familyById !== 'undefined' && familyById) || {};
-  var billsList = (typeof safeBills !== 'undefined' && Array.isArray(safeBills) && safeBills) || ctx.bills || [];
-  var payList = (typeof safePayments !== 'undefined' && Array.isArray(safePayments) && safePayments) || ctx.payments || [];
+  var rawBills = (typeof safeBills !== 'undefined' && safeBills) || ctx.bills || [];
+  var billsList = Array.isArray(rawBills) ? rawBills : Object.values(rawBills || {});
+  var rawPays = (typeof safePayments !== 'undefined' && safePayments) || ctx.payments || [];
+  var payList = Array.isArray(rawPays) ? rawPays : Object.values(rawPays || {});
 
   var st = stMap[studentId] || list.find(function (x) { return String(x.id) === String(studentId); }) || list[0] || {};
   var selEl = document.getElementById('slipStudentSelect');
