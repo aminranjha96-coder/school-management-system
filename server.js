@@ -2237,13 +2237,17 @@ const escapeHtml = (v) =>
         '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + feeTabsHtml + '</div>' +
         '<div id="feeActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#059669;"></div>' +
         '<div id="feeTabPanel"></div>' +
-        feeBody +
+      '<div id="feeBodyWrap">' + feeBody + '</div>' +
         receiptPrintModalHtml +
       '</div>';
 
     const renderFeeSubPanel = (tabKey) => {
       const panel = container.querySelector('#feeTabPanel');
       if (!panel) return;
+      const feeBodyWrap = container.querySelector('#feeBodyWrap');
+      if (feeBodyWrap) {
+        feeBodyWrap.style.display = tabKey === 'dashboard' ? '' : 'none';
+      }
       const titles = {
         dashboard: '0-Dashboard — Expected / Collected / Outstanding Overview',
         generate:
