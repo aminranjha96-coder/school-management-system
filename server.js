@@ -595,7 +595,16 @@ window.tlzPrintCollectionReport = function () {
   if (m) m.style.display = 'none';
   window.print();
 };
-
+window.tlzPrintStudentLedger = function () {
+  var m = document.getElementById('tlz-receipt-modal');
+  if (m) m.style.display = 'none';
+  document.body.classList.remove('tlz-print-report-mode');
+  document.body.classList.add('tlz-print-ledger-mode');
+  window.print();
+  setTimeout(function () {
+    document.body.classList.remove('tlz-print-ledger-mode');
+  }, 500);
+};
 window.tlzQuickFillBill = function (sid, bn, bal) {
   var s = document.getElementById('spStudentSelect');
   if (s && sid) s.value = sid;
