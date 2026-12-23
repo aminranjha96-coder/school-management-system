@@ -605,6 +605,72 @@ window.tlzPrintStudentLedger = function () {
     document.body.classList.remove('tlz-print-ledger-mode');
   }, 500);
 };
+window.tlzBuildStartMonthSlip = function (studentId) {
+  var st = (typeof studentById !== 'undefined' && (studentById[studentId] || (students && students[0]))) || {};
+  var fam = (typeof familyById !== 'undefined' && familyById[st.family_id]) || {};
+  var stBills = (typeof safeBills !== 'undefined' ? safeBills : []).filter(function (b) {
+    return String(b.student_id) === String(st.id);
+  });
+  var latestBill = stBills[0] || {};
+  var monthlyFee = Number(latestBill._net || latestBill.net_amount || st.monthly_fee || 1500);
+  var arrears = Math.max(0, Number(latestBill._balance || 0));
+  var totalPayable = monthlyFee + (stBills.length > 1 ? arrears : 0);
+  var fn = fam.family_number || st.family_number || '-';
+  var monthLabel = latestBill.billing_month || displayDate.slice(3);
+
+  function copyCard(copyTitle) {
+    return (
+      '<div style="border:1.5px solid #1e3a8a;border-radius:10px;padding:12px 14px;background:#fff;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #eab308;padding-bottom:6px;margin-bottom:8px;">' +
+          '<div>' +
+            '<div style="font-size:15px;font-weight:800;color:#1e3a8a;">THE LEARNING ZONE SYSTEM OF EDUCATION</div>' +
+            '<div style="font-size:11px;color:#475569;">Adda 143 Murad, Hasilpur — Start-of-Month Fee Slip</div>' +
+          '</div>' +
+          '<span style="background:#0f766e;color:#fff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;">' + copyTitle + '</span>' +
+        '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;margin-bottom:8px;">' +
+          '<div><strong>Student:</strong> ' + escapeHtml(st.full_name || '-') + '</div>' +
+          '<div><strong>Class:</strong> ' + escapeHtml(st.class_name || '-') + '</div>' +
+          '<div><strong>FN:</strong> ' + escapeHtml(fn) + '</div>' +
+          '<div><strong>Month:</strong> ' + escapeHtml(monthLabel) + '</div>' +
+          '<div><strong>Issue Date:</strong> ' + displayDate + '</div>' +
+          '<div><strong>Due Date:</strong> 10-' + escapeHtml(monthLabel) + '</div>' +
+        '</div>' +
+        '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+          '<thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Particulars</th><th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Amount (PKR)</th></tr></thead>' +
+          '<tbody>' +
+            '<tr><td style="border:1px solid #cbd5e1;padding:6px;">Monthly Tuition Fee</td><td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">' + pkr(monthlyFee) + '</td></tr>' +
+            '<tr><td style="border:1px solid #cbd5e1;padding:6px;">Previous Arrears / Fine</td><td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">' + pkr(stBills.length > 1 ? arrears : 0) + '</td></tr>' +
+            '<tr><td style="border:1px solid #cbd5e1;padding:6px;font-weight:700;">Total Payable Within Due Date</td><td style="border:1px solid #cbd5e1;padding:6px;text-align:right;font-weight:800;color:#1e3a8a;">' + pkr(totalPayable) + '</td></tr>' +
+          '</tbody>' +
+        '</table>' +
+        '<div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-top:10px;">' +
+          '<span>Note: Please submit fee by the 10th to avoid late fine.</span>' +
+          '<span>Accountant / Principal Sign</span>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  return (
+    '<div id="startMonthSlipPrintable" style="display:grid;gap:12px;">' +
+      copyCard('PARENT COPY') +
+      '<div style="border-top:1px dashed #64748b;text-align:center;font-size:11px;color:#64748b;line-height:1;">✂ Tear Here</div>' +
+      copyCard('SCHOOL COPY') +
+    '</div>'
+  );
+};
+
+window.tlzPrintStartMonthSlip = function () {
+  var sel = document.getElementById('slipStudentSelect');
+  var wrap = document.getElementById('startMonthSlipWrap');
+  if (sel && wrap) {
+    wrap.innerHTML = window.tlzBuildStartMonthSlip(sel.value);
+  }
+  var m = document.getElementById('tlz-receipt-modal');
+  if (m) m.style.display = 'none';
+  window.print();
+};
 window.tlzQuickFillBill = function (sid, bn, bal) {
   var s = document.getElementById('spStudentSelect');
   if (s && sid) s.value = sid;
@@ -2267,7 +2333,21 @@ const escapeHtml = (v) =>
             '</div>' +
             '<div id="chgStatusMsg" style="font-size:12px;font-weight:600;color:#0f766e;"></div>' +
           '</div>',
-        pay_print: '2-Pay & Print Challan — FN Range, Fine, Discount, Pay Full & Print',
+      pay_print:
+  '<div style="display:grid;gap:12px;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+      '<strong>2-Pay &amp; Print Challan — Start-of-Month Student Fee Slip</strong>' +
+      '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+        '<select id="slipStudentSelect" class="input" style="width:auto;padding:6px 10px;">' +
+          students.map(function (s) {
+            return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.full_name) + ' (' + escapeHtml(s.class_name || '') + ')</option>';
+          }).join('') +
+        '</select>' +
+        '<button type="button" onclick="window.tlzPrintStartMonthSlip()" style="padding:7px 14px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Start-of-Month Slip</button>' +
+      '</div>' +
+    '</div>' +
+    '<div id="startMonthSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
+  '</div>',
         class_print: '3-Class / Section Print — Batch Challan Print',
         student_print: '4-Student Wise Print — Single Student Challan & History',
         family_print: '5-Family Wise Print — Combined Sibling (FN) Challan',
@@ -2292,7 +2372,13 @@ const escapeHtml = (v) =>
           renderFeeSubPanel('student_ledger');
         });
       }
-
+const slipSel = document.getElementById('slipStudentSelect');
+if (slipSel) {
+  slipSel.addEventListener('change', (e) => {
+    const wrap = document.getElementById('startMonthSlipWrap');
+    if (wrap) wrap.innerHTML = window.tlzBuildStartMonthSlip(e.target.value);
+  });
+}
       function upgradeChallanGenerateControls(targetPanel, stCtx) {
         if (!targetPanel) return;
         const monthEl = targetPanel.querySelector('#chgMonth');
