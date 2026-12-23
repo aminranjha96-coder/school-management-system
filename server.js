@@ -460,6 +460,18 @@ app.get('/', (req, res) => {
       }
     }
   </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  .tlz-urdu-slip {
+    font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', Tahoma, Arial, sans-serif;
+    direction: rtl;
+    text-align: right;
+    line-height: 2.1;
+    font-size: 13px;
+  }
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -705,9 +717,7 @@ var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
             '<strong>Last Fee Deposited:</strong> ' + escapeHtml(lastDepositText) +
           '</div>' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;font-size:11px;color:#475569;margin-top:14px;">' +
-          '<span dir="rtl" style="font-family:\'Noto Nastaliq Urdu\',\'Jameel Noori Nastaleeq\',Tahoma,Arial,sans-serif;text-align:right;line-height:1.7;">\u0645\u062d\u062a\u0631\u0645 \u0648\u0627\u0644\u062f\u06cc\u0646 \u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645\u060c \u0622\u067e \u0633\u06d2 \u06af\u0632\u0627\u0631\u0634 \u06c1\u06d2 \u06a9\u0647 \u0627\u067e\u0646\u06d2 \u0628\u0686\u0648\u06ba \u06a9\u06cc \u0641\u06cc\u0633 \u0627\u0648\u0631 \u0628\u0642\u0627\u06cc\u0627 \u062c\u0627\u062a 10 \u062a\u0627\u0631\u06cc\u062e \u0633\u06d2 \u067e\u06c1\u0644\u06d2 \u0627\u062f\u0627 \u06a9\u0631\u06cc\u06ba \u0627\u0648\u0631 \u0627\u067e\u0646\u06d2 \u0627\u062d\u0633\u0627\u0633\u0650 \u0630\u0645\u06c1 \u062f\u0627\u0631\u06cc \u06a9\u0627 \u062b\u0628\u0648\u062a \u062f\u06cc\u06ba\u060c \u0622\u067e \u06a9\u06cc \u062a\u0648\u062c\u06c1 \u06a9\u0627 \u0628\u06c1\u062a \u0634\u06a9\u0631\u06cc\u06c1\u06d4</span>' +
-          '<span style="white-space:nowrap;border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:center;">Accountant / Principal</span>' +
-        '</div>' +
+'<span class="tlz-urdu-slip">\u0645\u062d\u062a\u0631\u0645 \u0648\u0627\u0644\u062f\u06cc\u0646 \u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645\u060c \u0622\u067e \u0633\u06d2 \u06af\u0632\u0627\u0631\u0634 \u06c1\u06d2 \u06a9\u0647 \u0627\u067e\u0646\u06d2 \u0628\u0686\u0648\u06ba \u06a9\u06cc \u0641\u06cc\u0633 \u0627\u0648\u0631 \u0628\u0642\u0627\u06cc\u0627 \u062c\u0627\u062a 10 \u062a\u0627\u0631\u06cc\u062e \u0633\u06d2 \u067e\u06c1\u0644\u06d2 \u0627\u062f\u0627 \u06a9\u0631\u06cc\u06ba \u0627\u0648\u0631 \u0627\u067e\u0646\u06d2 \u0627\u062d\u0633\u0627\u0633\u0650 \u0630\u0645\u06c1 \u062f\u0627\u0631\u06cc \u06a9\u0627 \u062b\u0628\u0648\u062a \u062f\u06cc\u06ba\u060c \u0622\u067e \u06a9\u06cc \u062a\u0648\u062c\u06c1 \u06a9\u0627 \u0628\u06c1\u062a \u0634\u06a9\u0631\u06cc\u06c1\u06d4</span>' +        '</div>' +
       '</div>'
     );
   }
