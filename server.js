@@ -595,6 +595,13 @@ window.tlzPrintCollectionReport = function () {
   if (m) m.style.display = 'none';
   window.print();
 };
+var escapeHtml = window.escapeHtml = function (v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+};
 window.tlzPrintStudentLedger = function () {
   var m = document.getElementById('tlz-receipt-modal');
   if (m) m.style.display = 'none';
