@@ -602,6 +602,16 @@ var escapeHtml = window.escapeHtml = function (v) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 };
+var pkr = window.pkr = function (n) {
+  var num = Number(n || 0);
+  return 'PKR ' + num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+};
+```[cite: 29]
+
+### Agla Step
+* **Commit changes...** par click karein
+* Vercel deploy `Ready` hone ke baad live app par **`Ctrl + Shift + R`** se hard refresh karein
+* **4. Fee Collection** → **2-Pay & Print Challan** khol kar **Start-of-Month Fee Slip** aur **Print Start-of-Month Slip** test karein[cite: 29]
 window.tlzPrintStudentLedger = function () {
   var m = document.getElementById('tlz-receipt-modal');
   if (m) m.style.display = 'none';
