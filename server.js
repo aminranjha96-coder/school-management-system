@@ -683,8 +683,7 @@ window.tlzBuildStartMonthSlip = function (studentId) {
           '<div><span style="color:#64748b;">Family No (FN):</span> <strong>' + escapeHtml(fn) + '</strong></div>' +
           '<div><span style="color:#64748b;">Billing Month:</span> <strong>' + escapeHtml(monthLabel) + '</strong></div>' +
           '<div><span style="color:#64748b;">Issue Date:</span> <strong>' + curDisplayDate + '</strong></div>' +
-          '<div><span style="color:#64748b;">Due Date:</span> <strong style="color:#b91c1c;">10-' + escapeHtml(monthLabel.slice(-7)) + '</strong></div>' +
-        '</div>' +
+'<div><span style="color:#64748b;">Due Date:</span> <strong style="color:#b91c1c;">10-' + escapeHtml(String(monthLabel || '').slice(-7)) + '</strong></div>' +        '</div>' +
         '<div style="padding:10px 14px;">' +
           '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
             '<thead>' +
