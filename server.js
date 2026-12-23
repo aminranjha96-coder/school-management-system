@@ -723,8 +723,9 @@ var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
     );
   }
 
-  return (
-'<div id="startMonthSlipPrintable" style="display:grid;grid-template-columns:1fr;gap:10px;width:100%;">' +      copyCard('PARENT COPY') +
+ return (
+    '<div id="startMonthSlipPrintable" style="display:grid;grid-template-columns:1fr;gap:10px;width:100%;">' +
+      copyCard('PARENT COPY') +
       '<div style="border-top:1px dashed #64748b;text-align:center;font-size:11px;color:#475569;padding-top:2px;">&#9986; Tear Here</div>' +
       copyCard('SCHOOL COPY') +
     '</div>'
