@@ -1993,7 +1993,12 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const studentOpts = students
       .map((s) => '<option value="' + s.id + '"' + (appState.feeSelectedStudentId === s.id ? ' selected' : '') + '>' + s.full_name + ' (' + (s.class_name || '') + ')</option>')
       .join('');
-
+const escapeHtml = (v) =>
+  String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
   const buildStudentLedgerHtml = (targetStudentId) => {
   const stObj = studentById[targetStudentId] || students[0] || null;
   if (!stObj) {
