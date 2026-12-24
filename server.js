@@ -765,21 +765,39 @@ window.tlzPrintStartMonthSlip = function (studentId, onlyParent) {
 window.tlzPrintParentOnlySlip = function () {
   window.tlzPrintStartMonthSlip(null, true);
 };
-window.tlzPrintBatchClassSlips = function () {
-  var cls = (document.getElementById('classPrintSelect') || {}).value || '';
+window.tlzFilterSlipCopy = function (html, copyMode) {
+  if (!copyMode || copyMode === 'both') return html;
+  var tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  var targetLabel = copyMode === 'school' ? 'SCHOOL COPY' : 'PARENT COPY';
+  var blocks = Array.from(tmp.children || []);
+  var matched = blocks.filter(function (el) {
+    return (el.textContent || '').toUpperCase().indexOf(targetLabel) !== -1;
+  });
+  return matched.length ? matched.map(function (el) { return el.outerHTML; }).join('') : html;
+};
+
+window.tlzPrintBatchClassSlips = function (copyMode) {
+  var mode = copyMode || 'both';
+  var cls = (document.getElementById('classPrintClassSelect') || {}).value || 'ALL';
+  var sec = (document.getElementById('classPrintSectionSelect') || {}).value || 'ALL';
   var wrap = document.getElementById('classBatchSlipWrap');
   var ctx = window.__TLZ_RECEIPT_CTX || {};
   var list = Array.isArray(ctx.students) ? ctx.students : Object.values(ctx.students || {});
+
   var matched = list.filter(function (s) {
-    var label = (s.class_name || '') + (s.section_name ? ' - ' + s.section_name : '');
-    return !cls || cls === 'ALL' || label === cls || s.class_name === cls;
+    var okCls = (cls === 'ALL') || String(s.class_name || '').trim() === cls;
+    var okSec = (sec === 'ALL') || String(s.section_name || '').trim() === sec;
+    return okCls && okSec;
   });
-  if (!matched.length) matched = list;
+  if (!matched.length) matched = list.slice(0, 1);
+
   if (wrap) {
     wrap.innerHTML = matched.map(function (st, i) {
+      var slipHtml = window.tlzFilterSlipCopy(window.tlzBuildStartMonthSlip(st.id, mode === 'parent'), mode);
       return (
         '<div style="' + (i > 0 ? 'page-break-before:always;margin-top:12px;' : '') + '">' +
-          window.tlzBuildStartMonthSlip(st.id, false) +
+          slipHtml +
         '</div>'
       );
     }).join('');
@@ -789,15 +807,44 @@ window.tlzPrintBatchClassSlips = function () {
   window.print();
 };
 
-window.tlzPrintSingleStudentSlip = function () {
+window.tlzPrintSingleStudentSlip = function (copyMode) {
+  var mode = copyMode || 'both';
   var sid = (document.getElementById('stuPrintSelect') || {}).value || '';
   var wrap = document.getElementById('studentSingleSlipWrap');
-  if (wrap) wrap.innerHTML = window.tlzBuildStartMonthSlip(sid, false);
+  if (wrap) {
+    var raw = window.tlzBuildStartMonthSlip(sid, mode === 'parent');
+    wrap.innerHTML = window.tlzFilterSlipCopy(raw, mode);
+  }
   var m = document.getElementById('tlz-receipt-modal');
   if (m) m.style.display = 'none';
   window.print();
 };
 
+window.tlzFilterStudentPrintList = function () {
+  var q = ((document.getElementById('stuPrintSearchInput') || {}).value || '').trim().toLowerCase();
+  var sel = document.getElementById('stuPrintSelect');
+  var ctx = window.__TLZ_RECEIPT_CTX || {};
+  var list = Array.isArray(ctx.students) ? ctx.students : Object.values(ctx.students || {});
+  if (!sel) return;
+
+  var filtered = list.filter(function (s) {
+    if (!q) return true;
+    var hay = [s.full_name, s.class_name, s.section_name, s.family_number, s.family_code, s.admission_no]
+      .filter(Boolean).join(' ').toLowerCase();
+    return hay.indexOf(q) !== -1;
+  });
+  var pool = filtered.length ? filtered : list;
+
+  sel.innerHTML = pool.map(function (s) {
+    var meta = (s.class_name || '') + (s.section_name ? ' - ' + s.section_name : '');
+    return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.full_name) + (meta ? ' (' + escapeHtml(meta) + ')' : '') + '</option>';
+  }).join('');
+
+  var wrap = document.getElementById('studentSingleSlipWrap');
+  if (wrap && pool[0]) {
+    wrap.innerHTML = window.tlzBuildStartMonthSlip(pool[0].id, false);
+  }
+};
 window.tlzPrintFamilyChallan = function () {
   var fnVal = (document.getElementById('famPrintSelect') || {}).value || '';
   var wrap = document.getElementById('familyChallanWrap');
@@ -2529,20 +2576,29 @@ return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g
     '</div>' +
     '<div id="startMonthSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
   '</div>',
-      class_print: (function () {
-          var labels = [...new Set(students.map(function (s) {
-            return (s.class_name || '') + (s.section_name ? ' - ' + s.section_name : '');
-          }).filter(Boolean))];
-          var opts = '<option value="ALL">All Classes &amp; Sections</option>' + labels.map(function (l) {
-            return '<option value="' + escapeHtml(l) + '">' + escapeHtml(l) + '</option>';
+    class_print: (function () {
+          var defaultClasses = ['Play Group', 'Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
+          var defaultSections = ['Butterfly', 'Rainbow', 'Dolphin', 'Rose', 'Tulip', 'Marigold', 'Limelight', 'Sapphire', 'Biology', 'Computer'];
+          var classes = [...new Set(defaultClasses.concat(students.map(function (s) { return (s.class_name || '').trim(); }).filter(Boolean)))];
+          var sections = [...new Set(defaultSections.concat(students.map(function (s) { return (s.section_name || '').trim(); }).filter(Boolean)))];
+
+          var clsOpts = '<option value="ALL">All Classes</option>' + classes.map(function (c) {
+            return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>';
           }).join('');
+          var secOpts = '<option value="ALL">All Sections</option>' + sections.map(function (sc) {
+            return '<option value="' + escapeHtml(sc) + '">' + escapeHtml(sc) + '</option>';
+          }).join('');
+
           return (
             '<div style="display:grid;gap:12px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
                 '<strong class="no-print">3-Class / Section Print — Batch Challan Print</strong>' +
-                '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">' +
-                  '<select id="classPrintSelect" class="input" style="width:auto;padding:6px 10px;">' + opts + '</select>' +
-                  '<button type="button" onclick="window.tlzPrintBatchClassSlips()" style="padding:7px 14px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Class Batch</button>' +
+                '<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+                  '<select id="classPrintClassSelect" class="input" style="width:auto;padding:6px 10px;">' + clsOpts + '</select>' +
+                  '<select id="classPrintSectionSelect" class="input" style="width:auto;padding:6px 10px;">' + secOpts + '</select>' +
+                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'both\')" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Batch</button>' +
+                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'parent\')" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
+                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'school\')" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
                 '</div>' +
               '</div>' +
               '<div id="classBatchSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
@@ -2551,15 +2607,20 @@ return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g
         })(),
         student_print: (function () {
           var opts = students.map(function (s) {
-            return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.full_name) + ' (' + escapeHtml(s.class_name || '') + ')</option>';
+            var meta = (s.class_name || '') + (s.section_name ? ' - ' + s.section_name : '');
+            return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.full_name) + (meta ? ' (' + escapeHtml(meta) + ')' : '') + '</option>';
           }).join('');
           return (
             '<div style="display:grid;gap:12px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
                 '<strong class="no-print">4-Student Wise Print — Single Student Challan &amp; History</strong>' +
-                '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">' +
-                  '<select id="stuPrintSelect" class="input" style="width:auto;padding:6px 10px;">' + opts + '</select>' +
-                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip()" style="padding:7px 14px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Print Student Slip</button>' +
+                '<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+                  '<input id="stuPrintSearchInput" type="text" placeholder="Search student / class / FN..." class="input" style="width:190px;padding:6px 10px;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.tlzFilterStudentPrintList();}" />' +
+                  '<button type="button" onclick="window.tlzFilterStudentPrintList()" style="padding:7px 12px;border:none;border-radius:7px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Search</button>' +
+                  '<select id="stuPrintSelect" class="input" style="width:auto;padding:6px 10px;" onchange="var w=document.getElementById(\'studentSingleSlipWrap\');if(w)w.innerHTML=window.tlzBuildStartMonthSlip(this.value,false);">' + opts + '</select>' +
+                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'both\')" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Slip</button>' +
+                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'parent\')" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
+                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'school\')" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
                 '</div>' +
               '</div>' +
               '<div id="studentSingleSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
