@@ -455,7 +455,7 @@ app.get('/', (req, res) => {
         inset: 0 !important;
         background: #fff !important;
       }
-      }
+      
       #tlz-receipt-modal[style*="display: flex"] *, #tlz-receipt-modal[style*="display: block"] * {
         visibility: visible !important;
       }
@@ -843,7 +843,7 @@ window.tlzFilterStudentPrintList = function () {
   var wrap = document.getElementById('studentSingleSlipWrap');
   if (wrap && pool[0]) {
     wrap.innerHTML = window.tlzBuildStartMonthSlip(pool[0].id, false);
-  }
+  };
 document.addEventListener('change', function (e) {
   if (e.target && e.target.id === 'stuPrintSelect') {
     var w = document.getElementById('studentSingleSlipWrap');
@@ -2603,9 +2603,9 @@ return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g
                 '<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
                   '<select id="classPrintClassSelect" class="input" style="width:auto;padding:6px 10px;">' + clsOpts + '</select>' +
                   '<select id="classPrintSectionSelect" class="input" style="width:auto;padding:6px 10px;">' + secOpts + '</select>' +
-                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'both\')" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Batch</button>' +
-                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'parent\')" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
-                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'school\')" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
+                 '<button type="button" onclick="window.tlzPrintBatchClassSlips()" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Batch</button>' +
+                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(&quot;parent&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
+                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(&quot;school&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
                 '</div>' +
               '</div>' +
               '<div id="classBatchSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
