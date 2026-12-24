@@ -1917,38 +1917,44 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
               '<input name="father_name" placeholder="Father Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="father_cnic" placeholder="Father CNIC (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
               '<input name="father_mobile" placeholder="Father Mobile (03XXXXXXXXX) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                '<input id="admFatherWaInput" name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-                '<small id="admFatherWaStatus" style="font-size:11px;color:#475569;">Optional: if empty, Father Mobile will be used for WhatsApp.</small>' +
-              '</div>' +
-              '<input name="mother_name" placeholder="Mother Name (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="mother_mobile" placeholder="Mother Mobile (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '</div>' +
-          '</div>' +
-          '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
-            '<h4 style="margin-top:0;color:#7c3aed;">C. Class & Emergency Contact (Optional)</h4>' +
-            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
-              '<select id="admClassSelect" name="applying_class" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNamesList.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
-              '<select id="admSectionSelect" name="applying_section" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sectionNamesList.map((sec) => '<option value="' + sec + '">' + sec + '</option>').join('') + '</select>' +
-              '<input name="emergency_contact_name" placeholder="Emergency Contact Person (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="emergency_relation" placeholder="Emergency Relationship (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '<input name="emergency_phone" placeholder="Emergency Phone (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '</div>' +
-          '</div>' +
-          '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:11px 22px;border-radius:8px;font-weight:700;cursor:pointer;max-width:260px;">Submit Admission Application</button>' +
-        '</form>' +
-        feeAndChallanBlockHtml +
-        whatsAppBilingualBoxHtml;
-    } else if (appState.admSubTab === 'fee_challan') {
-      bodyHtml = feeAndChallanBlockHtml + whatsAppBilingualBoxHtml;
-    } else if (appState.admSubTab === 'family_reg') {
-      bodyHtml =
-        '<table><thead><tr><th>FN</th><th>Head of Family</th><th>Primary Contact</th><th>WhatsApp</th><th>Address</th></tr></thead><tbody>' +
-        (families.map((f) => '<tr><td><strong>' + f.family_number + '</strong></td><td>' + f.household_head_name + '</td><td>' + f.primary_contact + '</td><td>' + f.whatsapp_number + '</td><td>' + f.household_address + '</td></tr>').join('') || '<tr><td colspan="5">No families registered yet.</td></tr>') +
-        '</tbody></table>';
-    } else if (appState.admSubTab === 'sessions_seats') {
-      bodyHtml =
-        '<h4>Academic Sessions</h4><table><thead><tr><th>Code</th><th>Opening</th><th>Closing</th><th>Current</th></tr></thead><tbody>' +
+            '<div style="display:flex;flex-direction:column;gap:4px;">' +
+          '<input id="admFatherWaInput" name="father_whatsapp" placeholder="Father WhatsApp (03XXXXXXXXX)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<small id="admFatherWaStatus" style="font-size:11px;color:#475569;">Optional: if empty, Father Mobile will be used for WhatsApp.</small>' +
+        '</div>' +
+        '<input name="mother_name" placeholder="Mother Name (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+        '<input name="mother_mobile" placeholder="Mother Mobile (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+      '</div>' +
+    '</div>' +
+    '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;">' +
+      '<h4 style="margin-top:0;color:#7c3aed;">C. Class & Emergency Contact (Optional)</h4>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
+        '<select id="admClassSelect" name="applying_class" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + classNamesList.map((c) => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>').join('') + '</select>' +
+        '<select id="admSectionSelect" name="applying_section" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + sectionNamesList.map((sec) => '<option value="' + escapeHtml(sec) + '">' + escapeHtml(sec) + '</option>').join('') + '</select>' +
+        '<input name="emergency_contact_name" placeholder="Emergency Contact Person (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+        '<input name="emergency_relation" placeholder="Emergency Relationship (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+        '<input name="emergency_phone" placeholder="Emergency Phone (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+      '</div>' +
+    '</div>' +
+    '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:11px 22px;border-radius:8px;font-weight:700;cursor:pointer;max-width:260px;">Submit Admission Application</button>' +
+  '</form>' +
+  feeAndChallanBlockHtml +
+  whatsAppBilingualBoxHtml;
+} else if (appState.admSubTab === 'fee_challan') {
+  bodyHtml = feeAndChallanBlockHtml + whatsAppBilingualBoxHtml;
+} else if (appState.admSubTab === 'family_reg') {
+  bodyHtml =
+    '<table><thead><tr><th>FN</th><th>Head of Family</th><th>Primary Contact</th><th>WhatsApp</th><th>Address</th></tr></thead><tbody>' +
+    (families.map((f) => '<tr><td><strong>' + escapeHtml(f.family_number) + '</strong></td><td>' + escapeHtml(f.household_head_name) + '</td><td>' + escapeHtml(f.primary_contact) + '</td><td>' + escapeHtml(f.whatsapp_number) + '</td><td>' + escapeHtml(f.household_address) + '</td></tr>').join('') || '<tr><td colspan="5">No families registered yet.</td></tr>') +
+    '</tbody></table>';
+} else if (appState.admSubTab === 'sessions_seats') {
+  bodyHtml =
+    '<h4>Academic Sessions</h4><table><thead><tr><th>Code</th><th>Opening</th><th>Closing</th><th>Current</th></tr></thead><tbody>' +
+    (sessions.map((s) => '<tr><td><strong>' + escapeHtml(s.session_code) + '</strong></td><td>' + escapeHtml(formatToDDMMYYYY(s.opening_date)) + '</td><td>' + escapeHtml(formatToDDMMYYYY(s.closing_date)) + '</td><td>' + (s.is_current ? 'Yes' : 'No') + '</td></tr>').join('') || '<tr><td colspan="4">No sessions found.</td></tr>') +
+    '</tbody></table>' +
+    '<h4>Class Seat Capacity</h4><table><thead><tr><th>Class</th><th>Section</th><th>Total Seats</th></tr></thead><tbody>' +
+    (seats.map((sc) => '<tr><td>' + escapeHtml(sc.class_name) + '</td><td>' + escapeHtml(sc.section_name) + '</td><td>' + escapeHtml(sc.total_seats) + '</td></tr>').join('') || '<tr><td colspan="3">No seat capacity rows found.</td></tr>') +
+    '</tbody></table>';
+}        '<h4>Academic Sessions</h4><table><thead><tr><th>Code</th><th>Opening</th><th>Closing</th><th>Current</th></tr></thead><tbody>' +
         (sessions.map((s) => '<tr><td><strong>' + s.session_code + '</strong></td><td>' + formatToDDMMYYYY(s.opening_date) + '</td><td>' + formatToDDMMYYYY(s.closing_date) + '</td><td>' + (s.is_current ? 'Yes' : 'No') + '</td></tr>').join('') || '<tr><td colspan="4">No sessions found.</td></tr>') +
         '</tbody></table>' +
         '<h4>Class Seat Capacity</h4><table><thead><tr><th>Class</th><th>Section</th><th>Total Seats</th></tr></thead><tbody>' +
