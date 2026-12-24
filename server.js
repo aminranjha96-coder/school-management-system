@@ -844,7 +844,14 @@ window.tlzFilterStudentPrintList = function () {
   if (wrap && pool[0]) {
     wrap.innerHTML = window.tlzBuildStartMonthSlip(pool[0].id, false);
   }
-};
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.id === 'stuPrintSelect') {
+    var w = document.getElementById('studentSingleSlipWrap');
+    if (w && window.tlzBuildStartMonthSlip) {
+      w.innerHTML = window.tlzBuildStartMonthSlip(e.target.value, false);
+    }
+  }
+});
 window.tlzPrintFamilyChallan = function () {
   var fnVal = (document.getElementById('famPrintSelect') || {}).value || '';
   var wrap = document.getElementById('familyChallanWrap');
@@ -2617,7 +2624,7 @@ return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g
                 '<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
                   '<input id="stuPrintSearchInput" type="text" placeholder="Search student / class / FN..." class="input" style="width:190px;padding:6px 10px;" />' +
                   '<button type="button" onclick="window.tlzFilterStudentPrintList()" style="padding:7px 12px;border:none;border-radius:7px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Search</button>' +
-                  '<select id="stuPrintSelect" class="input" style="width:auto;padding:6px 10px;" onchange="var w=document.getElementById(\'studentSingleSlipWrap\');if(w)w.innerHTML=window.tlzBuildStartMonthSlip(this.value,false);">' + opts + '</select>' +
+                 '<select id="stuPrintSelect" class="input" style="width:auto;padding:6px 10px;">' + opts + '</select>' +
                   '<button type="button" onclick="window.tlzPrintSingleStudentSlip()" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Slip</button>' +
                   '<button type="button" onclick="window.tlzPrintSingleStudentSlip(&quot;parent&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
                   '<button type="button" onclick="window.tlzPrintSingleStudentSlip(&quot;school&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
