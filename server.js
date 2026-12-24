@@ -436,6 +436,7 @@ app.get('/', (req, res) => {
   .topbar, .nav, #navButtons, .no-print, #feeTabPanel > div > strong, #feeActionMsg, #collectFeeForm,
    .card > div:first-child, .card > div:nth-child(2), .card > div:nth-child(5), .card > h4, .card > table {
         display: none !important;
+        #feeTabPanel strong, #feeTabPanel .no-print { display: none !important; }
       }
      #feePrintableArea, #feeLedgerPrintableArea, #startMonthSlipWrap, #startMonthSlipPrintable {
         display: block !important;
@@ -2429,8 +2430,7 @@ const escapeHtml = (v) =>
       pay_print:
   '<div style="display:grid;gap:12px;">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-      '<strong>2-Pay &amp; Print Challan — Start-of-Month Student Fee Slip</strong>' +
-      '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+'<strong class="no-print">2-Pay &amp; Print Challan — Start-of-Month Student Fee Slip</strong>' +      '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
         '<select id="slipStudentSelect" class="input" style="width:auto;padding:6px 10px;">' +
           students.map(function (s) {
 return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + '">' + String(s.full_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + ' (' + String(s.class_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + ')</option>';          }).join('') +
