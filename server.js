@@ -1732,42 +1732,39 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           return out;
         })
         .join(' ');
-    };
+   const formatToDDMMYYYY = (val) => {
+  if (!val) return todayDDMMYYYY();
+  const s = String(val).slice(0, 10);
+  const parts = s.split('-');
+  return parts.length === 3 && parts[0].length === 4
+    ? parts[2] + '-' + parts[1] + '-' + parts[0]
+    : s;
+};
 
-    const formatToDDMMYYYY = (val) => {
-      if (!val) return todayDDMMYYYY();
-      const s = String(val).slice(0, 10);
-      const parts = s.split('-');
-      return parts.length === 3 && parts[0].length === 4
-        ? parts[2] + '-' + parts[1] + '-' + parts[0]
-        : s;
-    };
+const buildBilingualWhatsAppText = (info) => {
+  const stName = info.student_name || 'Student';
+  const stUrdu = info.student_urdu_name ? ' (' + info.student_urdu_name + ')' : '';
+  const cls = info.class_name || 'Class';
+  const sec = info.section_name || 'Section';
+  const dob = formatToDDMMYYYY(info.dob);
+  const doa = formatToDDMMYYYY(info.doa || new Date().toISOString().slice(0, 10));
 
-    const buildBilingualWhatsAppText = (info) => {
-      const stName = info.student_name || 'Student';
-      const stUrdu = info.student_urdu_name ? ' (' + info.student_urdu_name + ')' : '';
-      const cls = info.class_name || 'Class';
-      const sec = info.section_name || 'Section';
-      const dob = formatToDDMMYYYY(info.dob);
-      const doa = formatToDDMMYYYY(info.doa || new Date().toISOString().slice(0, 10));
-
-      return [
-        'Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!',
-        'Admission Confirmation:',
-        '• Student Name: ' + stName + stUrdu,
-        '• Class: ' + cls + ' | Section: ' + sec,
-        '• Date of Birth (DOB): ' + dob,
-        '• Date of Admission (DOA): ' + doa,
-        '',
-        'دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!',
-        'داخلے کی تصدیق:',
-        '• طالب علم کا نام: ' + (info.student_urdu_name || stName) + ' (' + stName + ')',
-        '• کلاس: ' + cls + ' | سیکشن: ' + sec,
-        '• تاریخِ پیدائش (DOB): ' + dob,
-        '• تاریخِ داخلہ (DOA): ' + doa
-      ].join('\\n');
-    };
-
+  return [
+    'Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!',
+    'Admission Confirmation:',
+    '• Student Name: ' + stName + stUrdu,
+    '• Class: ' + cls + ' | Section: ' + sec,
+    '• Date of Birth (DOB): ' + dob,
+    '• Date of Admission (DOA): ' + doa,
+    '',
+    'دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!',
+    'داخلے کی تصدیق:',
+    '• طالب علم کا نام: ' + (info.student_urdu_name || stName) + ' (' + stName + ')',
+    '• کلاس: ' + cls + ' | سیکشن: ' + sec,
+    '• تاریخِ پیدائش (DOB): ' + dob,
+    '• تاریخِ داخلہ (DOA): ' + doa
+  ].join('\n');
+};
     const ovRes = await fetch('/api/admission/overview', {
       headers: { 'x-user-role': appState.admRole, 'x-user-name': appState.admRole }
     });
