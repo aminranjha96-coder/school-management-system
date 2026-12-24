@@ -433,8 +433,8 @@ app.get('/', (req, res) => {
     @media print {
       @page { size: A4 portrait; margin: 10mm; }
       html, body { height: auto !important; overflow: visible !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
-      .topbar, .nav, #navButtons, .no-print, #feeTabPanel > div > strong, #feeActionMsg, #collectFeeForm,
-      .card > div:first-child, .card > div:nth-child(2), .card > div:nth-child(5), .card > h4, .card > table {
+    .topbar, .nav, #navButtons, .no-print, #feeTabPanel > div:first-child, #feeTabPanel > div > strong, #feeActionMsg, #collectFeeForm,
+  .card > div:first-child, .card > div:nth-child(2), .card > div:nth-child(5), .card > h4, .card > table {
         display: none !important;
       }
       #feePrintableArea, #feeLedgerPrintableArea {
@@ -685,12 +685,13 @@ window.tlzBuildStartMonthSlip = function (studentId, onlyParent) {
   function copyCard(copyTitle) {
     return (
       '<div style="border:1px solid #1e3a8a;border-radius:8px;overflow:hidden;background:#fff;font-family:Segoe UI,Arial,sans-serif;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#1e3a8a 0%,#312e81 100%);color:#fff;padding:9px 14px;">' +
-          '<div>' +
+'<div style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#1e3a8a 0%,#312e81 100%);color:#fff;padding:9px 14px;gap:10px;">' +         
+         '<div style="width:92px;"></div>' +
+          '<div style="flex:1;text-align:center;">' +
             '<div style="font-size:14px;font-weight:700;letter-spacing:0.4px;">THE LEARNING ZONE SYSTEM OF EDUCATION</div>' +
             '<div style="font-size:11px;color:#fde68a;">Adda 143 Murad, Hasilpur &bull; Monthly Fee Slip/Challan</div>' +
           '</div>' +
-          '<div style="text-align:right;">' +
+          '<div style="text-align:right;min-width:92px;">' +
             '<span style="display:inline-block;background:#eab308;color:#0f172a;font-size:10px;font-weight:800;padding:2px 8px;border-radius:4px;">' + copyTitle + '</span>' +
             '<div style="font-size:10px;color:#e2e8f0;margin-top:2px;">' + escapeHtml(slipNo) + '</div>' +
           '</div>' +
