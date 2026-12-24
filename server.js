@@ -629,9 +629,9 @@ window.tlzPrintStudentLedger = function () {
     document.body.classList.remove('tlz-print-ledger-mode');
   }, 500);
 };
-window.tlzBuildStartMonthSlip = function (studentId) {
+window.tlzBuildStartMonthSlip = function (studentId, onlyParent) {
   var ctx = window.__TLZ_RECEIPT_CTX || {};
-var rawList = (typeof students !== 'undefined' && students) || ctx.students || [];
+  var rawList = (typeof students !== 'undefined' && students) || ctx.students || [];
   var list = Array.isArray(rawList) ? rawList : Object.values(rawList || {});
   var stMap = (typeof studentById !== 'undefined' && studentById) || {};
   var famMap = (typeof familyById !== 'undefined' && familyById) || {};
@@ -665,10 +665,11 @@ var rawList = (typeof students !== 'undefined' && students) || ctx.students || [
   var mm = String(dNow.getMonth() + 1).padStart(2, '0');
   var yyyy = String(dNow.getFullYear());
   var curDisplayDate = (typeof displayDate !== 'undefined' && displayDate) ? displayDate : (dd + '-' + mm + '-' + yyyy);
-  var monthLabel = latestBill.billing_month || (mm + '-' + yyyy);
-  var slipNo = 'SLIP-' + String(fn).replace(/[^A-Za-z0-9]/g, '') + '-' + monthLabel.replace(/[^0-9]/g, '');
-var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
-  var dueYm = mMatch ? (mMatch[2] + '-' + mMatch[1]) : monthLabel;
+  var monthLabel = latestBill.billing_month || (yyyy + '-' + mm);
+  var slipNo = 'SLIP-' + String(fn).replace(/[^A-Za-z0-9]/g, '') + '-' + String(monthLabel).replace(/[^0-9]/g, '');
+  var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
+  var dueYm = mMatch ? (mMatch[2] + '-' + mMatch[1]) : String(monthLabel || (mm + '-' + yyyy));
+
   function fmtDate(raw) {
     if (!raw) return '-';
     var s = String(raw).slice(0, 10);
@@ -687,7 +688,8 @@ var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
         '<div style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#1e3a8a 0%,#312e81 100%);color:#fff;padding:9px 14px;">' +
           '<div>' +
             '<div style="font-size:14px;font-weight:700;letter-spacing:0.4px;">THE LEARNING ZONE SYSTEM OF EDUCATION</div>' +
-'<div style="font-size:11px;color:#fde68a;">Adda 143 Murad, Hasilpur &bull; Monthly Fee Slip/Challan</div>' +          '</div>' +
+            '<div style="font-size:11px;color:#fde68a;">Adda 143 Murad, Hasilpur &bull; Monthly Fee Slip/Challan</div>' +
+          '</div>' +
           '<div style="text-align:right;">' +
             '<span style="display:inline-block;background:#eab308;color:#0f172a;font-size:10px;font-weight:800;padding:2px 8px;border-radius:4px;">' + copyTitle + '</span>' +
             '<div style="font-size:10px;color:#e2e8f0;margin-top:2px;">' + escapeHtml(slipNo) + '</div>' +
@@ -699,7 +701,9 @@ var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
           '<div><span style="color:#64748b;">Family No (FN):</span> <strong>' + escapeHtml(fn) + '</strong></div>' +
           '<div><span style="color:#64748b;">Billing Month:</span> <strong>' + escapeHtml(monthLabel) + '</strong></div>' +
           '<div><span style="color:#64748b;">Issue Date:</span> <strong>' + curDisplayDate + '</strong></div>' +
-'<div><span style="color:#64748b;">Due Date:</span> <strong style="color:#b91c1c;">10-' + escapeHtml(dueYm) + '</strong></div>' +        '<div style="padding:10px 14px;">' +
+          '<div><span style="color:#64748b;">Due Date:</span> <strong style="color:#b91c1c;">10-' + escapeHtml(dueYm) + '</strong></div>' +
+        '</div>' +
+        '<div style="padding:10px 14px;">' +
           '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
             '<thead>' +
               '<tr style="background:#eef2ff;color:#1e3a8a;">' +
@@ -715,15 +719,25 @@ var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
           '</table>' +
           '<div style="margin-top:8px;padding:6px 10px;background:#ecfdf5;border-left:3px solid #0f766e;font-size:11.5px;color:#065f46;">' +
             '<strong>Last Fee Deposited:</strong> ' + escapeHtml(lastDepositText) +
-       '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:14px;">' +
-          '<span class="tlz-urdu-slip" style="flex:1;min-width:0;">\u0645\u062d\u062a\u0631\u0645 \u0648\u0627\u0644\u062f\u06cc\u0646 \u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645\u060c \u0622\u067e \u0633\u06d2 \u06af\u0632\u0627\u0631\u0634 \u06c1\u06d2 \u06a9\u0647 \u0627\u067e\u0646\u06d2 \u0628\u0686\u0648\u06ba \u06a9\u06cc \u0641\u06cc\u0633 \u0627\u0648\u0631 \u0628\u0642\u0627\u06cc\u0627 \u062c\u0627\u062a 10 \u062a\u0627\u0631\u06cc\u062e \u0633\u06d2 \u067e\u06c1\u0644\u06d2 \u0627\u062f\u0627 \u06a9\u0631\u06cc\u06ba \u0627\u0648\u0631 \u0627\u067e\u0646\u06d2 \u0627\u062d\u0633\u0627\u0633\u0650 \u0630\u0645\u06c1 \u062f\u0627\u0631\u06cc \u06a9\u0627 \u062b\u0628\u0648\u062a \u062f\u06cc\u06ba\u060c \u0622\u067e \u06a9\u06cc \u062a\u0648\u062c\u06c1 \u06a9\u0627 \u0628\u06c1\u062a \u0634\u06a9\u0631\u06cc\u06c1\u06d4</span>' +
-          '<span style="white-space:nowrap;border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:center;">Accountant / Principal</span>' +
+          '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:14px;">' +
+            '<span class="tlz-urdu-slip" style="flex:1;min-width:0;">\u0645\u062d\u062a\u0631\u0645 \u0648\u0627\u0644\u062f\u06cc\u0646 \u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645\u060c \u0622\u067e \u0633\u06d2 \u06af\u0632\u0627\u0631\u0634 \u06c1\u06d2 \u06a9\u0647 \u0627\u067e\u0646\u06d2 \u0628\u0686\u0648\u06ba \u06a9\u06cc \u0641\u06cc\u0633 \u0627\u0648\u0631 \u0628\u0642\u0627\u06cc\u0627 \u062c\u0627\u062a 10 \u062a\u0627\u0631\u06cc\u062e \u0633\u06d2 \u067e\u06c1\u0644\u06d2 \u0627\u062f\u0627 \u06a9\u0631\u06cc\u06ba \u0627\u0648\u0631 \u0627\u067e\u0646\u06d2 \u0627\u062d\u0633\u0627\u0633\u0650 \u0630\u0645\u06c1 \u062f\u0627\u0631\u06cc \u06a9\u0627 \u062b\u0628\u0648\u062a \u062f\u06cc\u06ba\u060c \u0622\u067e \u06a9\u06cc \u062a\u0648\u062c\u06c1 \u06a9\u0627 \u0628\u06c1\u062a \u0634\u06a9\u0631\u06cc\u06c1\u06d4</span>' +
+            '<span style="white-space:nowrap;border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:center;font-size:11px;color:#475569;">Accountant / Principal</span>' +
+          '</div>' +
         '</div>' +
-'</div>' +
+      '</div>'
     );
   }
 
- return (
+  if (onlyParent) {
+    return (
+      '<div id="startMonthSlipPrintable" style="display:grid;grid-template-columns:1fr;gap:10px;width:100%;">' +
+        copyCard('PARENT COPY') +
+      '</div>'
+    );
+  }
+
+  return (
     '<div id="startMonthSlipPrintable" style="display:grid;grid-template-columns:1fr;gap:10px;width:100%;">' +
       copyCard('PARENT COPY') +
       '<div style="border-top:1px dashed #64748b;text-align:center;font-size:11px;color:#475569;padding-top:2px;">&#9986; Tear Here</div>' +
@@ -745,6 +759,7 @@ window.tlzPrintStartMonthSlip = function (studentId, onlyParent) {
   if (m) m.style.display = 'none';
   window.print();
 };
+
 window.tlzPrintParentOnlySlip = function () {
   window.tlzPrintStartMonthSlip(null, true);
 };
@@ -2420,6 +2435,7 @@ const escapeHtml = (v) =>
 return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + '">' + String(s.full_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + ' (' + String(s.class_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + ')</option>';          }).join('') +
         '</select>' +
         '<button type="button" onclick="window.tlzPrintStartMonthSlip()" style="padding:7px 14px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Start-of-Month Slip</button>' +
+        '<button type="button" onclick="window.tlzPrintParentOnlySlip()" style="padding:7px 14px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Print Parent Copy Only</button>' +
       '</div>' +
     '</div>' +
     '<div id="startMonthSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
