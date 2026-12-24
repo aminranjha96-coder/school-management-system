@@ -1731,40 +1731,42 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           }
           return out;
         })
-        .join(' ');
-   const formatToDDMMYYYY = (val) => {
-  if (!val) return todayDDMMYYYY();
-  const s = String(val).slice(0, 10);
-  const parts = s.split('-');
-  return parts.length === 3 && parts[0].length === 4
-    ? parts[2] + '-' + parts[1] + '-' + parts[0]
-    : s;
-};
+    .join(' ');
+    };
 
-const buildBilingualWhatsAppText = (info) => {
-  const stName = info.student_name || 'Student';
-  const stUrdu = info.student_urdu_name ? ' (' + info.student_urdu_name + ')' : '';
-  const cls = info.class_name || 'Class';
-  const sec = info.section_name || 'Section';
-  const dob = formatToDDMMYYYY(info.dob);
-  const doa = formatToDDMMYYYY(info.doa || new Date().toISOString().slice(0, 10));
+    const formatToDDMMYYYY = (val) => {
+      if (!val) return todayDDMMYYYY();
+      const s = String(val).slice(0, 10);
+      const parts = s.split('-');
+      return parts.length === 3 && parts[0].length === 4
+        ? parts[2] + '-' + parts[1] + '-' + parts[0]
+        : s;
+    };
 
-  return [
-    'Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!',
-    'Admission Confirmation:',
-    '• Student Name: ' + stName + stUrdu,
-    '• Class: ' + cls + ' | Section: ' + sec,
-    '• Date of Birth (DOB): ' + dob,
-    '• Date of Admission (DOA): ' + doa,
-    '',
-    'دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!',
-    'داخلے کی تصدیق:',
-    '• طالب علم کا نام: ' + (info.student_urdu_name || stName) + ' (' + stName + ')',
-    '• کلاس: ' + cls + ' | سیکشن: ' + sec,
-    '• تاریخِ پیدائش (DOB): ' + dob,
-    '• تاریخِ داخلہ (DOA): ' + doa
-  ].join('\n');
-};
+    const buildBilingualWhatsAppText = (info) => {
+      const stName = info.student_name || 'Student';
+      const stUrdu = info.student_urdu_name ? ' (' + info.student_urdu_name + ')' : '';
+      const cls = info.class_name || 'Class';
+      const sec = info.section_name || 'Section';
+      const dob = formatToDDMMYYYY(info.dob);
+      const doa = formatToDDMMYYYY(info.doa || new Date().toISOString().slice(0, 10));
+
+      return [
+        'Welcome to The Learning Zone School (Adda 143 Murad, Hasilpur)!',
+        'Admission Confirmation:',
+        '• Student Name: ' + stName + stUrdu,
+        '• Class: ' + cls + ' | Section: ' + sec,
+        '• Date of Birth (DOB): ' + dob,
+        '• Date of Admission (DOA): ' + doa,
+        '',
+        'دی لرننگ زون سکول (اڈہ 143 مراد، حاصل پور) میں خوش آمدید!',
+        'داخلے کی تصدیق:',
+        '• طالب علم کا نام: ' + (info.student_urdu_name || stName) + ' (' + stName + ')',
+        '• کلاس: ' + cls + ' | سیکشن: ' + sec,
+        '• تاریخِ پیدائش (DOB): ' + dob,
+        '• تاریخِ داخلہ (DOA): ' + doa
+      ].join('\\n');
+    };
     const ovRes = await fetch('/api/admission/overview', {
       headers: { 'x-user-role': appState.admRole, 'x-user-name': appState.admRole }
     });
@@ -1945,19 +1947,15 @@ const buildBilingualWhatsAppText = (info) => {
     '</tbody></table>';
 } else if (appState.admSubTab === 'sessions_seats') {
   bodyHtml =
+   } else if (appState.admSubTab === 'sessions_seats') {
+  bodyHtml =
     '<h4>Academic Sessions</h4><table><thead><tr><th>Code</th><th>Opening</th><th>Closing</th><th>Current</th></tr></thead><tbody>' +
     (sessions.map((s) => '<tr><td><strong>' + escapeHtml(s.session_code) + '</strong></td><td>' + escapeHtml(formatToDDMMYYYY(s.opening_date)) + '</td><td>' + escapeHtml(formatToDDMMYYYY(s.closing_date)) + '</td><td>' + (s.is_current ? 'Yes' : 'No') + '</td></tr>').join('') || '<tr><td colspan="4">No sessions found.</td></tr>') +
     '</tbody></table>' +
     '<h4>Class Seat Capacity</h4><table><thead><tr><th>Class</th><th>Section</th><th>Total Seats</th></tr></thead><tbody>' +
     (seats.map((sc) => '<tr><td>' + escapeHtml(sc.class_name) + '</td><td>' + escapeHtml(sc.section_name) + '</td><td>' + escapeHtml(sc.total_seats) + '</td></tr>').join('') || '<tr><td colspan="3">No seat capacity rows found.</td></tr>') +
     '</tbody></table>';
-}        '<h4>Academic Sessions</h4><table><thead><tr><th>Code</th><th>Opening</th><th>Closing</th><th>Current</th></tr></thead><tbody>' +
-        (sessions.map((s) => '<tr><td><strong>' + s.session_code + '</strong></td><td>' + formatToDDMMYYYY(s.opening_date) + '</td><td>' + formatToDDMMYYYY(s.closing_date) + '</td><td>' + (s.is_current ? 'Yes' : 'No') + '</td></tr>').join('') || '<tr><td colspan="4">No sessions found.</td></tr>') +
-        '</tbody></table>' +
-        '<h4>Class Seat Capacity</h4><table><thead><tr><th>Class</th><th>Section</th><th>Total Seats</th></tr></thead><tbody>' +
-        (seats.map((sc) => '<tr><td>' + sc.class_name + '</td><td>' + sc.section_name + '</td><td>' + sc.total_seats + '</td></tr>').join('') || '<tr><td colspan="3">No seat capacity rows found.</td></tr>') +
-        '</tbody></table>';
-    } else if (appState.admSubTab === 'family_profile') {
+} else if (appState.admSubTab === 'family_profile') {
       const targetFn = String(appState.admFnSearch || 'FN-001').trim().toUpperCase();
       const famObj = families.find((f) => String(f.family_number || '').toUpperCase() === targetFn) || families[0] || null;
       const linkedStudents = famObj ? students.filter((st) => st.family_id === famObj.id) : [];
@@ -2416,8 +2414,8 @@ const buildBilingualWhatsAppText = (info) => {
             '<select id="classPrintSectionSelect" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' + uniqueSections.map((sec) => '<option value="' + sec + '">' + sec + '</option>').join('') + '</select>' +
           '</div>' +
           '<div style="display:flex;gap:6px;margin-top:8px;">' +
-            '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'both\')" style="flex:1;background:#1e3a8a;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Both</button>' +
-            '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'parent\')" style="flex:1;background:#0f766e;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Parent Copy</button>' +
+            '<button type="button" onclick="window.tlzPrintBatchClassSlips(\\'both\\')" style="flex:1;background:#1e3a8a;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Both</button>' +
+            '<button type="button" onclick="window.tlzPrintBatchClassSlips(\\'parent\\')" style="flex:1;background:#0f766e;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Parent Copy</button>' +
           '</div>' +
         '</div>' +
         '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc;">' +
@@ -2425,8 +2423,8 @@ const buildBilingualWhatsAppText = (info) => {
           '<input id="stuPrintSearchInput" oninput="window.tlzFilterStudentPrintList()" placeholder="Search student / FN..." style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:8px;" />' +
           '<select id="stuPrintSelect" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:6px;">' + studentOpts + '</select>' +
           '<div style="display:flex;gap:6px;margin-top:8px;">' +
-            '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'both\')" style="flex:1;background:#1e3a8a;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Both</button>' +
-            '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'parent\')" style="flex:1;background:#0f766e;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Parent Copy</button>' +
+            '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\\'both\\')" style="flex:1;background:#1e3a8a;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Both</button>' +
+            '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\\'parent\\')" style="flex:1;background:#0f766e;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Parent Copy</button>' +
           '</div>' +
         '</div>' +
         '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc;">' +
@@ -2487,7 +2485,7 @@ const buildBilingualWhatsAppText = (info) => {
         '<div id="tlz-receipt-sheet" style="background:#fff;border-radius:12px;max-width:460px;width:100%;padding:20px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">' +
             '<div><strong style="font-size:16px;color:#1e3a8a;">Fee Payment Receipt</strong><div style="font-size:11px;color:#64748b;">The Learning Zone System of Education</div></div>' +
-            '<button type="button" onclick="document.getElementById(\'tlz-receipt-modal\').style.display=\'none\'" style="border:none;background:#f1f5f9;padding:4px 10px;border-radius:6px;cursor:pointer;font-weight:700;">✕</button>' +
+            '<button type="button" onclick="document.getElementById(\\'tlz-receipt-modal\\').style.display=\\'none\\'" style="border:none;background:#f1f5f9;padding:4px 10px;border-radius:6px;cursor:pointer;font-weight:700;">✕</button>' +
           '</div>' +
           '<div style="font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">' +
             '<div>Receipt: <strong id="rcptNo">-</strong></div><div>Date: <strong id="rcptDate">-</strong></div>' +
@@ -2505,8 +2503,7 @@ const buildBilingualWhatsAppText = (info) => {
           '</div>' +
         '</div>' +
       '</div>';
-
-    container.innerHTML =
+      container.innerHTML =
       '<div class="card">' +
         '<div class="no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
           '<div><h2 style="margin:0;">4. Fee Collection & Ledger Module</h2><small style="color:#475569;">The Learning Zone School — Adda 143 Murad, Hasilpur</small></div>' +
