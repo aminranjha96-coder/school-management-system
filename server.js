@@ -433,11 +433,11 @@ app.get('/', (req, res) => {
     @media print {
       @page { size: A4 portrait; margin: 10mm; }
       html, body { height: auto !important; overflow: visible !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
-    .topbar, .nav, #navButtons, .no-print, #feeTabPanel > div:first-child, #feeTabPanel > div > strong, #feeActionMsg, #collectFeeForm,
-  .card > div:first-child, .card > div:nth-child(2), .card > div:nth-child(5), .card > h4, .card > table {
+  .topbar, .nav, #navButtons, .no-print, #feeTabPanel > div > strong, #feeActionMsg, #collectFeeForm,
+   .card > div:first-child, .card > div:nth-child(2), .card > div:nth-child(5), .card > h4, .card > table {
         display: none !important;
       }
-      #feePrintableArea, #feeLedgerPrintableArea {
+     #feePrintableArea, #feeLedgerPrintableArea, #startMonthSlipWrap, #startMonthSlipPrintable {
         display: block !important;
         visibility: visible !important;
         position: static !important;
@@ -447,7 +447,7 @@ app.get('/', (req, res) => {
         border: none !important;
         box-shadow: none !important;
       }
-      #feePrintableArea *, #feeLedgerPrintableArea * { visibility: visible !important; }
+    #feePrintableArea *, #feeLedgerPrintableArea *, #startMonthSlipWrap *, #startMonthSlipPrintable * { visibility: visible !important; }
       #tlz-receipt-modal[style*="display: flex"], #tlz-receipt-modal[style*="display: block"] {
         display: block !important;
         visibility: visible !important;
