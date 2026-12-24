@@ -2605,7 +2605,7 @@ return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g
             '</div>'
           );
         })(),
-        student_print: (function () {
+    student_print: (function () {
           var opts = students.map(function (s) {
             var meta = (s.class_name || '') + (s.section_name ? ' - ' + s.section_name : '');
             return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.full_name) + (meta ? ' (' + escapeHtml(meta) + ')' : '') + '</option>';
@@ -2615,12 +2615,12 @@ return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g
               '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
                 '<strong class="no-print">4-Student Wise Print — Single Student Challan &amp; History</strong>' +
                 '<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-                  '<input id="stuPrintSearchInput" type="text" placeholder="Search student / class / FN..." class="input" style="width:190px;padding:6px 10px;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.tlzFilterStudentPrintList();}" />' +
+                  '<input id="stuPrintSearchInput" type="text" placeholder="Search student / class / FN..." class="input" style="width:190px;padding:6px 10px;" />' +
                   '<button type="button" onclick="window.tlzFilterStudentPrintList()" style="padding:7px 12px;border:none;border-radius:7px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Search</button>' +
                   '<select id="stuPrintSelect" class="input" style="width:auto;padding:6px 10px;" onchange="var w=document.getElementById(\'studentSingleSlipWrap\');if(w)w.innerHTML=window.tlzBuildStartMonthSlip(this.value,false);">' + opts + '</select>' +
-                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'both\')" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Slip</button>' +
-                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'parent\')" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
-                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'school\')" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
+                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip()" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Slip</button>' +
+                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(&quot;parent&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
+                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(&quot;school&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
                 '</div>' +
               '</div>' +
               '<div id="studentSingleSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
