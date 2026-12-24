@@ -372,22 +372,10 @@ app.get('/', (req, res) => {
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
     th { background: #f8fafc; }
-/* Approved Colorful Student Fee Ledger & Receipt Styles */
-    .tlz-ledger-sheet {
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
-      margin-top: 12px;
-    }
-    .tlz-ledger-banner {
-      background: linear-gradient(90deg, #1e3a8a 0%, #0f766e 100%);
-      color: #ffffff;
-      padding: 20px 24px;
-      text-align: center;
-      border-bottom: 4px solid #eab308;
-    }
+
+    /* Approved Colorful Student Fee Ledger & Receipt Styles */
+    .tlz-ledger-sheet { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06); margin-top: 12px; }
+    .tlz-ledger-banner { background: linear-gradient(90deg, #1e3a8a 0%, #0f766e 100%); color: #ffffff; padding: 20px 24px; text-align: center; border-bottom: 4px solid #eab308; }
     .tlz-ledger-banner h3 { margin: 0; font-size: 22px; letter-spacing: 0.4px; font-weight: 800; }
     .tlz-ledger-banner p { margin: 4px 0 0; font-size: 13px; opacity: 0.92; }
     .tlz-ledger-body { padding: 20px 24px 24px; }
@@ -421,24 +409,22 @@ app.get('/', (req, res) => {
     .tlz-ledger-sign-row { display: flex; justify-content: space-between; align-items: flex-end; font-size: 13px; padding-top: 6px; }
     .tlz-ledger-sign-line { min-width: 160px; border-bottom: 1.5px solid #475569; padding-bottom: 3px; text-align: center; font-weight: 700; }
     .tlz-ledger-bottom-tag { margin: 16px auto 0; width: fit-content; padding: 5px 18px; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 12px; font-weight: 600; }
-
-    /* Receipt Modal Colorful Accent */
-    #tlz-receipt-sheet {
-      border-top: 6px solid #1e3a8a !important;
-      border-bottom: 4px solid #0f766e !important;
-      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22);
-    }
+    #tlz-receipt-sheet { border-top: 6px solid #1e3a8a !important; border-bottom: 4px solid #0f766e !important; box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22); }
 
     @media (max-width: 700px) { .tlz-ledger-cards { grid-template-columns: 1fr; } }
+
+    /* Fixed @media print CSS */
     @media print {
       @page { size: A4 portrait; margin: 10mm; }
       html, body { height: auto !important; overflow: visible !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
-  .topbar, .nav, #navButtons, .no-print, #feeTabPanel > div > strong, #feeActionMsg, #collectFeeForm,
-   .card > div:first-child, .card > div:nth-child(2), .card > div:nth-child(5), .card > h4, .card > table {
+      .topbar, .nav, #navButtons, .no-print, #feeTabPanel strong.no-print, #feeTabPanel .no-print,
+      #feeActionMsg, #collectFeeForm, .card > div:first-child, .card > div:nth-child(2),
+      .card > div:nth-child(5), .card > h4, .card > table {
         display: none !important;
-        #feeTabPanel strong, #feeTabPanel .no-print { display: none !important; }
       }
-#feePrintableArea, #feeLedgerPrintableArea, #startMonthSlipWrap, #startMonthSlipPrintable, #classBatchSlipWrap, #studentSingleSlipWrap, #familyChallanWrap {        display: block !important;
+      #feePrintableArea, #feeLedgerPrintableArea, #startMonthSlipWrap, #startMonthSlipPrintable,
+      #classBatchSlipWrap, #studentSingleSlipWrap, #familyChallanWrap {
+        display: block !important;
         visibility: visible !important;
         position: static !important;
         width: 100% !important;
@@ -447,7 +433,10 @@ app.get('/', (req, res) => {
         border: none !important;
         box-shadow: none !important;
       }
-#feePrintableArea *, #feeLedgerPrintableArea *, #startMonthSlipWrap *, #startMonthSlipPrintable *, #classBatchSlipWrap *, #studentSingleSlipWrap *, #familyChallanWrap * { visibility: visible !important; }
+      #feePrintableArea *, #feeLedgerPrintableArea *, #startMonthSlipWrap *, #startMonthSlipPrintable *,
+      #classBatchSlipWrap *, #studentSingleSlipWrap *, #familyChallanWrap * {
+        visibility: visible !important;
+      }
       #tlz-receipt-modal[style*="display: flex"], #tlz-receipt-modal[style*="display: block"] {
         display: block !important;
         visibility: visible !important;
@@ -455,24 +444,23 @@ app.get('/', (req, res) => {
         inset: 0 !important;
         background: #fff !important;
       }
-      
       #tlz-receipt-modal[style*="display: flex"] *, #tlz-receipt-modal[style*="display: block"] * {
         visibility: visible !important;
       }
     }
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-  .tlz-urdu-slip {
-    font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', Tahoma, Arial, sans-serif;
-    direction: rtl;
-    text-align: right;
-    line-height: 2.1;
-    font-size: 13px;
-  }
-</style>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    .tlz-urdu-slip {
+      font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', Tahoma, Arial, sans-serif;
+      direction: rtl;
+      text-align: right;
+      line-height: 2.1;
+      font-size: 13px;
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -491,7 +479,6 @@ app.get('/', (req, res) => {
 </body>
 </html>`);
 });
-
 const MODULE_RENDERER_JS = `
 const PRESET_CLASSES = [
   { class_name: 'Play Group', section_name: 'Butterfly' },
@@ -630,6 +617,7 @@ window.tlzPrintStudentLedger = function () {
     document.body.classList.remove('tlz-print-ledger-mode');
   }, 500);
 };
+
 window.tlzBuildStartMonthSlip = function (studentId, onlyParent) {
   var ctx = window.__TLZ_RECEIPT_CTX || {};
   var rawList = (typeof students !== 'undefined' && students) || ctx.students || [];
@@ -644,7 +632,7 @@ window.tlzBuildStartMonthSlip = function (studentId, onlyParent) {
   var st = stMap[studentId] || list.find(function (x) { return String(x.id) === String(studentId); }) || list[0] || {};
   var selEl = document.getElementById('slipStudentSelect');
   var stName = st.full_name || st.name || (selEl && selEl.selectedOptions[0] ? selEl.selectedOptions[0].text.split(' (')[0] : '-');
-  var stClass = st.class_name || st.class || (selEl && selEl.selectedOptions[0] && selEl.selectedOptions[0].text.match(/\(([^)]+)\)/) ? selEl.selectedOptions[0].text.match(/\(([^)]+)\)/)[1] : '-');
+  var stClass = st.class_name || st.class || (selEl && selEl.selectedOptions[0] && selEl.selectedOptions[0].text.match(/\\(([^)]+)\\)/) ? selEl.selectedOptions[0].text.match(/\\(([^)]+)\\)/)[1] : '-');
   var fam = famMap[st.family_id] || {};
   var fn = fam.family_number || st.family_number || st.fn || '-';
 
@@ -668,13 +656,13 @@ window.tlzBuildStartMonthSlip = function (studentId, onlyParent) {
   var curDisplayDate = (typeof displayDate !== 'undefined' && displayDate) ? displayDate : (dd + '-' + mm + '-' + yyyy);
   var monthLabel = latestBill.billing_month || (yyyy + '-' + mm);
   var slipNo = 'SLIP-' + String(fn).replace(/[^A-Za-z0-9]/g, '') + '-' + String(monthLabel).replace(/[^0-9]/g, '');
-  var mMatch = String(monthLabel || '').match(/^(\d{4})[-/](\d{2})$/);
+  var mMatch = String(monthLabel || '').match(/^(\\d{4})[-/](\\d{2})$/);
   var dueYm = mMatch ? (mMatch[2] + '-' + mMatch[1]) : String(monthLabel || (mm + '-' + yyyy));
 
   function fmtDate(raw) {
     if (!raw) return '-';
     var s = String(raw).slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s.slice(8, 10) + '-' + s.slice(5, 7) + '-' + s.slice(0, 4);
+    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return s.slice(8, 10) + '-' + s.slice(5, 7) + '-' + s.slice(0, 4);
     return escapeHtml(s);
   }
 
@@ -686,8 +674,8 @@ window.tlzBuildStartMonthSlip = function (studentId, onlyParent) {
   function copyCard(copyTitle) {
     return (
       '<div style="border:1px solid #1e3a8a;border-radius:8px;overflow:hidden;background:#fff;font-family:Segoe UI,Arial,sans-serif;">' +
-'<div style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#1e3a8a 0%,#312e81 100%);color:#fff;padding:9px 14px;gap:10px;">' +         
-         '<div style="width:92px;"></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#1e3a8a 0%,#312e81 100%);color:#fff;padding:9px 14px;gap:10px;">' +
+          '<div style="width:92px;"></div>' +
           '<div style="flex:1;text-align:center;">' +
             '<div style="font-size:14px;font-weight:700;letter-spacing:0.4px;">THE LEARNING ZONE SYSTEM OF EDUCATION</div>' +
             '<div style="font-size:11px;color:#fde68a;">Adda 143 Murad, Hasilpur &bull; Monthly Fee Slip/Challan</div>' +
@@ -723,7 +711,7 @@ window.tlzBuildStartMonthSlip = function (studentId, onlyParent) {
             '<strong>Last Fee Deposited:</strong> ' + escapeHtml(lastDepositText) +
           '</div>' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:14px;">' +
-            '<span class="tlz-urdu-slip" style="flex:1;min-width:0;">\u0645\u062d\u062a\u0631\u0645 \u0648\u0627\u0644\u062f\u06cc\u0646 \u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645\u060c \u0622\u067e \u0633\u06d2 \u06af\u0632\u0627\u0631\u0634 \u06c1\u06d2 \u06a9\u0647 \u0627\u067e\u0646\u06d2 \u0628\u0686\u0648\u06ba \u06a9\u06cc \u0641\u06cc\u0633 \u0627\u0648\u0631 \u0628\u0642\u0627\u06cc\u0627 \u062c\u0627\u062a 10 \u062a\u0627\u0631\u06cc\u062e \u0633\u06d2 \u067e\u06c1\u0644\u06d2 \u0627\u062f\u0627 \u06a9\u0631\u06cc\u06ba \u0627\u0648\u0631 \u0627\u067e\u0646\u06d2 \u0627\u062d\u0633\u0627\u0633\u0650 \u0630\u0645\u06c1 \u062f\u0627\u0631\u06cc \u06a9\u0627 \u062b\u0628\u0648\u062a \u062f\u06cc\u06ba\u060c \u0622\u067e \u06a9\u06cc \u062a\u0648\u062c\u06c1 \u06a9\u0627 \u0628\u06c1\u062a \u0634\u06a9\u0631\u06cc\u06c1\u06d4</span>' +
+            '<span class="tlz-urdu-slip" style="flex:1;min-width:0;">\\u0645\\u062d\\u062a\\u0631\\u0645 \\u0648\\u0627\\u0644\\u062f\\u06cc\\u0646 \\u0627\\u0644\\u0633\\u0644\\u0627\\u0645 \\u0639\\u0644\\u06cc\\u06a9\\u0645\\u060c \\u0622\\u067e \\u0633\\u06d2 \\u06af\\u0632\\u0627\\u0631\\u0634 \\u06c1\\u06d2 \\u06a9\\u0647 \\u0627\\u067e\\u0646\\u06d2 \\u0628\\u0686\\u0648\\u06ba \\u06a9\\u06cc \\u0641\\u06cc\\u0633 \\u0627\\u0648\\u0631 \\u0628\\u0642\\u0627\\u06cc\\u0627 \\u062c\\u0627\\u062a 10 \\u062a\\u0627\\u0631\\u06cc\\u062e \\u0633\\u06d2 \\u067e\\u06c1\\u0644\\u06d2 \\u0627\\u062f\\u0627 \\u06a9\\u0631\\u06cc\\u06ba \\u0627\\u0648\\u0631 \\u0627\\u067e\\u0646\\u06d2 \\u0627\\u062d\\u0633\\u0627\\u0633\\u0650 \\u0630\\u0645\\u06c1 \\u062f\\u0627\\u0631\\u06cc \\u06a9\\u0627 \\u062b\\u0628\\u0648\\u062a \\u062f\\u06cc\\u06ba\\u060c \\u0622\\u067e \\u06a9\\u06cc \\u062a\\u0648\\u062c\\u06c1 \\u06a9\\u0627 \\u0628\\u06c1\\u062a \\u0634\\u06a9\\u0631\\u06cc\\u06c1\\u06d4</span>' +
             '<span style="white-space:nowrap;border-top:1px solid #64748b;padding-top:3px;min-width:150px;text-align:center;font-size:11px;color:#475569;">Accountant / Principal</span>' +
           '</div>' +
         '</div>' +
@@ -765,6 +753,7 @@ window.tlzPrintStartMonthSlip = function (studentId, onlyParent) {
 window.tlzPrintParentOnlySlip = function () {
   window.tlzPrintStartMonthSlip(null, true);
 };
+
 window.tlzFilterSlipCopy = function (html, copyMode) {
   if (!copyMode || copyMode === 'both') return html;
   var tmp = document.createElement('div');
@@ -843,7 +832,9 @@ window.tlzFilterStudentPrintList = function () {
   var wrap = document.getElementById('studentSingleSlipWrap');
   if (wrap && pool[0]) {
     wrap.innerHTML = window.tlzBuildStartMonthSlip(pool[0].id, false);
-  };
+  }
+};
+
 document.addEventListener('change', function (e) {
   if (e.target && e.target.id === 'stuPrintSelect') {
     var w = document.getElementById('studentSingleSlipWrap');
@@ -852,6 +843,7 @@ document.addEventListener('change', function (e) {
     }
   }
 });
+
 window.tlzPrintFamilyChallan = function () {
   var fnVal = (document.getElementById('famPrintSelect') || {}).value || '';
   var wrap = document.getElementById('familyChallanWrap');
@@ -907,6 +899,7 @@ window.tlzPrintFamilyChallan = function () {
   if (m) m.style.display = 'none';
   window.print();
 };
+
 window.tlzQuickFillBill = function (sid, bn, bal) {
   var s = document.getElementById('spStudentSelect');
   if (s && sid) s.value = sid;
@@ -1028,7 +1021,6 @@ window.tlzSubmitStudentPay = async function () {
     receipt_no: data.payment && data.payment.receipt_no ? data.payment.receipt_no : data.receipt_no
   });
 };
-
 window.renderSchoolModule = async function renderSchoolModule(key, container, appState) {
   // ==========================================================================
   // 3. ATTENDANCE MODULE
@@ -1672,7 +1664,6 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     });
     return;
   }
-
   // ==========================================================================
   // 2. ADMISSION MODULE
   // ==========================================================================
@@ -2214,731 +2205,509 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     });
     return;
   }
-
   // ==========================================================================
-  // 4. FEE COLLECTION MODULE (with Student Fee Ledger & History)
+  // 4. FEE COLLECTION MODULE
   // ==========================================================================
   if (key === 'fee_collection') {
+    const FEE_ROLES = ['Admin', 'Principal', 'Accountant', 'Fee Clerk', 'Teacher'];
     appState.feeRole = appState.feeRole || 'Accountant';
-    appState.feeTab = appState.feeTab || 'dashboard';
-    appState.feeSelectedStudentId = appState.feeSelectedStudentId || '';
+    appState.feeTab = appState.feeTab || 'collect';
+    appState.feeFilterClass = appState.feeFilterClass || 'ALL';
+    appState.feeFilterFn = appState.feeFilterFn || '';
+    appState.feeSearch = appState.feeSearch || '';
     appState.feeLedgerStudentId = appState.feeLedgerStudentId || '';
-
-    const FEE_TABS = [
-      ['dashboard', '0-Dashboard'],
-      ['generate', '1-Challan Generate'],
-      ['pay_print', '2-Pay & Print Challan'],
-      ['class_print', '3-Class / Section Print'],
-      ['student_print', '4-Student Wise Print'],
-      ['family_print', '5-Family Wise Print'],
-      ['student_pay', '6-Student Wise Payment'],
-      ['family_pay', '7-Family Wise Payment'],
-      ['def_total', '8-Defaulter Total'],
-      ['def_month', '9-Defaulter Month Wise'],
-      ['def_family', '10-Defaulter Family Wise'],
-      ['reports', '11-Collection Reports'],
-      ['whatsapp', '12-WhatsApp Reminder & Receipt'],
-      ['student_ledger', '13-Student Fee Ledger & History']
-    ];
+    appState.feeRptFrom = appState.feeRptFrom || new Date().toISOString().slice(0, 8) + '01';
+    appState.feeRptTo = appState.feeRptTo || new Date().toISOString().slice(0, 10);
 
     const todayIso = new Date().toISOString().slice(0, 10);
+    const displayDate = todayDDMMYYYY();
 
-    const fmtDmy = (val) => {
-      if (!val) return todayIso.split('-').reverse().join('-');
-      const s = String(val).slice(0, 10);
-      const p = s.split('-');
-      return p.length === 3 ? (p[0].length === 4 ? p[2] + '-' + p[1] + '-' + p[0] : s) : s;
-    };
-
-    const computeFeeStatus = (net, paid) => {
-      const n = Number(net || 0);
-      const p = Number(paid || 0);
-      const bal = Math.max(0, n - p);
-      if (n > 0 && bal === 0) return { balance: 0, status: 'Paid' };
-      if (p > 0 && bal > 0) return { balance: bal, status: 'Partial' };
-      return { balance: bal, status: n === 0 ? 'Draft' : 'Unpaid' };
-    };
-
-    const res = await fetch('/api/fee/overview', {
+    const ovRes = await fetch('/api/fee/overview', {
       headers: { 'x-user-role': appState.feeRole, 'x-user-name': appState.feeRole }
     });
-    const ov = await res.json();
-    if (!res.ok || !ov.ok) {
-      container.innerHTML = '<div class="card error-box"><strong>Fee Module Notice:</strong> ' + (ov.error || 'Error loading fee data') + '</div>';
+    const ov = await ovRes.json().catch(() => ({ ok: false }));
+
+    if (!ovRes.ok || !ov.ok) {
+      container.innerHTML =
+        '<div class="card error-box"><strong>Fee Collection Setup Notice:</strong> ' +
+        (ov.error || 'Unable to load Fee Collection data.') +
+        '</div>';
       return;
     }
 
-    const pkr = (n) => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
-    const { students = [], families = [], bills = [], payments = [] } = ov;
-    const safePayments = Array.isArray(payments) ? payments : [];
-    const studentById = Object.fromEntries(students.map((s) => [s.id, s]));
+    const students = Array.isArray(ov.students) ? ov.students : [];
+    const families = Array.isArray(ov.families) ? ov.families : [];
+    const bills = Array.isArray(ov.bills) ? ov.bills : [];
+    const payments = Array.isArray(ov.payments) ? ov.payments : [];
+    const structures = Array.isArray(ov.structures) ? ov.structures : [];
+    const concessions = Array.isArray(ov.concessions) ? ov.concessions : [];
     const familyById = Object.fromEntries(families.map((f) => [f.id, f]));
-    if (!appState.feeSelectedStudentId && students.length) appState.feeSelectedStudentId = students[0].id;
-    if (!appState.feeLedgerStudentId && students.length) appState.feeLedgerStudentId = students[0].id;
+    const studentById = Object.fromEntries(students.map((s) => [s.id, s]));
 
-    const safeBills = (bills || []).map((b) => {
-      const net = Number(b.net_payable ?? b.net_amount ?? b.total_amount ?? 0);
-      const paidDirect = Number(b.paid_amount ?? b.amount_paid ?? 0);
-      const paidFromPayments = safePayments
-        .filter((p) => p.bill_id === b.id && p.status !== 'Cancelled')
-        .reduce((s, p) => s + Number(p.amount_received ?? p.amount_paid ?? p.amount ?? 0), 0);
-      const paid = Math.max(paidDirect, paidFromPayments);
-      const st = computeFeeStatus(net, paid);
-      return { ...b, _net: net, _paid: paid, _balance: st.balance, _status: st.status };
+    const paidByBill = {};
+    payments.forEach((p) => {
+      const k = p.bill_id || p.bill_no || '';
+      if (k) paidByBill[k] = (paidByBill[k] || 0) + (Number(p.amount_received ?? p.amount_paid ?? 0) || 0);
+    });
+
+    const safeBills = bills.map((b) => {
+      const net = Number(b.net_payable ?? b.net_amount ?? b.total_amount ?? 0) || 0;
+      const paid = Math.max(Number(b.paid_amount || 0) || 0, paidByBill[b.id] || paidByBill[b.bill_no] || 0);
+      const bal = Math.max(0, Number(b.balance_amount != null ? b.balance_amount : net - paid) || 0);
+      return Object.assign({}, b, { _net: net, _paid: paid, _balance: bal });
     });
 
     window.__TLZ_RECEIPT_CTX = {
+      payments,
       bills: safeBills,
-      payments: safePayments,
       students: studentById,
       families: familyById,
-      todayIso: todayIso,
+      todayIso,
       feeRole: appState.feeRole
     };
 
-    const totalExpected = safeBills.reduce((s, b) => s + b._net, 0);
-    const totalCollected = safeBills.reduce((s, b) => s + b._paid, 0);
-    const totalOutstanding = safeBills.reduce((s, b) => s + b._balance, 0);
-    const displayDate = fmtDmy(todayIso);
+    const totalBilled = safeBills.reduce((a, b) => a + b._net, 0);
+    const totalPaid = safeBills.reduce((a, b) => a + b._paid, 0);
+    const totalBalance = safeBills.reduce((a, b) => a + b._balance, 0);
+    const todayCollected = payments
+      .filter((p) => String(p.payment_date || p.created_at || '').slice(0, 10) === todayIso)
+      .reduce((a, p) => a + (Number(p.amount_received ?? p.amount_paid ?? 0) || 0), 0);
 
+    const activeStudentId = appState.feeLedgerStudentId || (students[0] && students[0].id) || '';
+    const activeStudent = studentById[activeStudentId] || students[0] || null;
+    const activeStudentBills = activeStudent
+      ? safeBills.filter((b) => String(b.student_id) === String(activeStudent.id))
+      : [];
+    const activeStudentPays = activeStudent
+      ? payments.filter((p) => String(p.student_id) === String(activeStudent.id))
+      : [];
+    const stTotalDues = activeStudentBills.reduce((a, b) => a + b._net, 0);
+    const stTotalPaid = activeStudentPays.reduce((a, p) => a + (Number(p.amount_received ?? p.amount_paid ?? 0) || 0), 0);
+    const stTotalBal = Math.max(0, stTotalDues - stTotalPaid);
+    const activeFamily = activeStudent ? familyById[activeStudent.family_id] || {} : {};
+
+    const classList = [...new Set(students.map((s) => s.class_name).filter(Boolean))];
     const studentOpts = students
-      .map((s) => '<option value="' + s.id + '"' + (appState.feeSelectedStudentId === s.id ? ' selected' : '') + '>' + s.full_name + ' (' + (s.class_name || '') + ')</option>')
+      .map((s) => {
+        const fn = familyById[s.family_id]?.family_number || '';
+        return (
+          '<option value="' + s.id + '"' + (String(s.id) === String(activeStudentId) ? ' selected' : '') + '>' +
+          s.full_name + ' (' + (s.class_name || '') + (fn ? ' • ' + fn : '') + ')' +
+          '</option>'
+        );
+      })
       .join('');
-const escapeHtml = (v) =>
-  String(v == null ? '' : v)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-  const buildStudentLedgerHtml = (targetStudentId) => {
-  const stObj = studentById[targetStudentId] || students[0] || null;
-  if (!stObj) {
-    return '<div style="padding:12px;color:#64748b;">No students found.</div>';
-  }
-  const famObj = familyById[stObj.family_id] || {};
-  const stBills = safeBills.filter((b) => String(b.student_id) === String(stObj.id));
-  const stPays = safePayments.filter(
-    (p) => String(p.student_id) === String(stObj.id) && p.status !== 'Cancelled'
-  );
 
-  const entries = [];
-  stBills.forEach((b) => {
-    entries.push({
-      date: String(b.created_at || b.due_date || todayIso).slice(0, 10),
-      ref: b.bill_no || '-',
-      type: 'Bill Generated (' + (b.billing_month || '') + ')',
-      debit: b._net,
-      credit: 0
-    });
-  });
-  stPays.forEach((p) => {
-    entries.push({
-      date: String(p.payment_date || p.created_at || todayIso).slice(0, 10),
-      ref: p.receipt_no || '-',
-      type: 'Payment Received (' + (p.payment_method || 'Cash') + ')',
-      debit: 0,
-      credit: Number(p.amount_received != null ? p.amount_received : p.amount_paid || 0)
-    });
-  });
-  entries.sort((a, b) => (a.date > b.date ? 1 : a.date < b.date ? -1 : 0));
+    const feeTabs = [
+      { id: 'collect', label: '1. Collect Fee' },
+      { id: 'ledger', label: '2. Student Ledger' },
+      { id: 'challans', label: '3. Challan / Slips' },
+      { id: 'reports', label: '4. Reports' },
+      { id: 'setup', label: '5. Fee Setup' }
+    ];
 
-  let running = 0;
-  const totalDues = entries.reduce((s, e) => s + e.debit, 0);
-  const totalCredit = entries.reduce((s, e) => s + e.credit, 0);
-  const outstandingBalance = Math.max(0, totalDues - totalCredit);
-  const isSettled = outstandingBalance === 0;
-
-  const rowsHtml = entries.length
-    ? entries
-        .map((e) => {
-          running += e.debit - e.credit;
-          const balColor = running <= 0 ? '#0d9488' : '#0f172a';
+    const collectHtml =
+      '<form id="collectFeeForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #e2e8f0;">' +
+        '<select id="feeStudentSelect" name="student_id" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + studentOpts + '</select>' +
+        '<input name="bill_no" placeholder="Bill No (optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+        '<input name="amount_received" type="number" min="1" step="1" placeholder="Amount (PKR) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+        '<select name="payment_method" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Cash">Cash</option><option value="Bank Transfer">Bank Transfer</option><option value="JazzCash">JazzCash</option><option value="EasyPaisa">EasyPaisa</option><option value="Cheque">Cheque</option></select>' +
+        '<input name="payment_date" type="date" value="' + todayIso + '" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+        '<button type="submit" style="background:#059669;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Collect & Print Receipt</button>' +
+      '</form>' +
+      '<div style="overflow-x:auto;"><table><thead><tr><th>Bill No</th><th>Student</th><th>FN</th><th>Class</th><th>Month</th><th>Net</th><th>Paid</th><th>Balance</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+      (safeBills
+        .filter((b) => {
+          const st = studentById[b.student_id] || {};
+          const fn = (familyById[b.family_id || st.family_id]?.family_number || '').toLowerCase();
+          const okCls = appState.feeFilterClass === 'ALL' || st.class_name === appState.feeFilterClass;
+          const okFn = !appState.feeFilterFn || fn.includes(appState.feeFilterFn.toLowerCase());
+          const q = (appState.feeSearch || '').toLowerCase();
+          const okQ = !q || String(st.full_name || '').toLowerCase().includes(q) || String(b.bill_no || '').toLowerCase().includes(q);
+          return okCls && okFn && okQ;
+        })
+        .slice(0, 60)
+        .map((b) => {
+          const st = studentById[b.student_id] || {};
+          const fn = familyById[b.family_id || st.family_id]?.family_number || '-';
+          const status = b._balance <= 0 ? 'Paid' : b._paid > 0 ? 'Partial' : 'Unpaid';
           return (
             '<tr>' +
-              '<td>' + fmtDmy(e.date) + '</td>' +
-              '<td><strong>' + escapeHtml(e.ref) + '</strong></td>' +
-              '<td>' + escapeHtml(e.type) + '</td>' +
-              '<td>' + (e.debit > 0 ? pkr(e.debit) : '-') + '</td>' +
-              '<td style="color:#059669;font-weight:600;">' + (e.credit > 0 ? pkr(e.credit) : '-') + '</td>' +
-              '<td style="color:' + balColor + ';font-weight:700;">' + pkr(running) + '</td>' +
+            '<td><strong>' + (b.bill_no || '-') + '</strong></td>' +
+            '<td>' + (st.full_name || '-') + '</td>' +
+            '<td>' + fn + '</td>' +
+            '<td>' + (st.class_name || '-') + '</td>' +
+            '<td>' + (b.billing_month || '-') + '</td>' +
+            '<td>PKR ' + b._net.toLocaleString() + '</td>' +
+            '<td style="color:#059669;font-weight:700;">PKR ' + b._paid.toLocaleString() + '</td>' +
+            '<td style="color:#b45309;font-weight:700;">PKR ' + b._balance.toLocaleString() + '</td>' +
+            '<td>' + status + '</td>' +
+            '<td style="white-space:nowrap;">' +
+              '<button type="button" class="fee-open-ledger-btn" data-sid="' + b.student_id + '" style="background:#1e3a8a;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">Ledger</button>' +
+              '<button type="button" class="fee-quick-rcpt-btn" data-sid="' + b.student_id + '" data-billno="' + (b.bill_no || '') + '" data-bal="' + b._balance + '" style="background:#0f766e;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;font-size:11px;">Receipt</button>' +
+            '</td>' +
             '</tr>'
           );
         })
-        .join('')
-    : '<tr><td colspan="6" style="padding:12px;text-align:center;color:#64748b;">No fee history found for this student.</td></tr>';
+        .join('') || '<tr><td colspan="10">No fee bills match the current filter.</td></tr>') +
+      '</tbody></table></div>';
 
-  const ledgerSelectOpts = students
-    .map(
-      (s) =>
-        '<option value="' +
-        escapeHtml(s.id) +
-        '"' +
-        (String(s.id) === String(stObj.id) ? ' selected' : '') +
-        '>' +
-        escapeHtml(s.full_name) +
-        ' (' +
-        escapeHtml(s.class_name || '') +
-        ')</option>'
-    )
-    .join('');
+    const ledgerRowsHtml =
+      activeStudentBills
+        .map((b, idx) => {
+          const stText = b._balance <= 0 ? 'PAID' : b._paid > 0 ? 'PARTIAL' : 'PENDING';
+          const stColor = b._balance <= 0 ? '#15803d' : b._paid > 0 ? '#b45309' : '#dc2626';
+          return (
+            '<tr>' +
+            '<td>' + (idx + 1) + '</td>' +
+            '<td><strong>' + (b.bill_no || '-') + '</strong></td>' +
+            '<td>' + (b.billing_month || '-') + '</td>' +
+            '<td>PKR ' + b._net.toLocaleString() + '</td>' +
+            '<td style="color:#15803d;font-weight:700;">PKR ' + b._paid.toLocaleString() + '</td>' +
+            '<td style="color:#b45309;font-weight:700;">PKR ' + b._balance.toLocaleString() + '</td>' +
+            '<td style="color:' + stColor + ';font-weight:700;">' + stText + '</td>' +
+            '</tr>'
+          );
+        })
+        .join('') || '<tr><td colspan="7">No bills recorded for this student yet.</td></tr>';
 
-  return (
-    '<div id="feeLedgerPrintableArea" style="margin-top:12px;">' +
-      '<div class="no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
-        '<label style="font-size:13px;font-weight:600;">Select Student: <select id="ledgerStudentSelect" class="input" style="width:auto;display:inline-block;margin-left:6px;">' +
-          ledgerSelectOpts +
-        '</select></label>' +
-        '<button type="button" onclick="window.tlzPrintStudentLedger()" style="padding:7px 14px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Print Fee Ledger</button>' +
+    const ledgerHtml =
+      '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">' +
+        '<select id="ledgerStudentSelect" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;min-width:260px;">' + studentOpts + '</select>' +
+        '<button type="button" onclick="window.tlzPrintStudentLedger()" style="background:#1e3a8a;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Print Student Ledger</button>' +
       '</div>' +
-      '<div class="tlz-ledger-sheet">' +
-        '<div class="tlz-ledger-banner"><h3>THE LEARNING ZONE SYSTEM OF EDUCATION</h3><p>Adda 143 Murad, Hasilpur</p></div>' +
+      '<div id="feeLedgerPrintableArea" class="tlz-ledger-sheet">' +
+        '<div class="tlz-ledger-banner">' +
+          '<h3>THE LEARNING ZONE SYSTEM OF EDUCATION</h3>' +
+          '<p>Adda 143 Murad, Hasilpur &bull; Student Fee Ledger Statement</p>' +
+        '</div>' +
         '<div class="tlz-ledger-body">' +
-          '<div class="tlz-ledger-pill-wrap"><div class="tlz-ledger-pill">STUDENT FEE LEDGER &amp; FEE HISTORY</div></div>' +
+          '<div class="tlz-ledger-pill-wrap"><div class="tlz-ledger-pill">' + (activeStudent?.full_name || 'Student') + '</div></div>' +
           '<div class="tlz-ledger-meta">' +
-            '<div><strong>Student:</strong> ' + escapeHtml(stObj.full_name || '-') + '</div>' +
-            '<div><strong>Class:</strong> ' + escapeHtml(stObj.class_name || '-') + (stObj.section_name ? ' - ' + escapeHtml(stObj.section_name) : '') + '</div>' +
-            '<div><span class="tlz-ledger-fn-badge">FN</span><strong>' + escapeHtml(famObj.family_number || stObj.family_number || '-') + '</strong></div>' +
+            '<div><span class="tlz-ledger-fn-badge">FN</span><strong>' + (activeFamily.family_number || '-') + '</strong></div>' +
+            '<div>Class: <strong>' + (activeStudent?.class_name || '-') + (activeStudent?.section_name ? ' - ' + activeStudent.section_name : '') + '</strong></div>' +
+            '<div>Date: <strong>' + displayDate + '</strong></div>' +
           '</div>' +
           '<div class="tlz-ledger-cards">' +
-            '<div class="tlz-ledger-card dues"><div class="tlz-ledger-card-label">TOTAL DUES</div><div class="tlz-ledger-card-val">' + pkr(totalDues) + '</div></div>' +
-            '<div class="tlz-ledger-card paid"><div class="tlz-ledger-card-label">TOTAL PAID</div><div class="tlz-ledger-card-val">' + pkr(totalCredit) + '</div></div>' +
-            '<div class="tlz-ledger-card balance"><div class="tlz-ledger-card-label">OUTSTANDING BALANCE</div><div class="tlz-ledger-card-val">' + pkr(outstandingBalance) + '</div>' + (isSettled ? '<div class="tlz-settled-pill">SETTLED</div>' : '') + '</div>' +
+            '<div class="tlz-ledger-card dues"><div class="tlz-ledger-card-label">TOTAL DUES</div><div class="tlz-ledger-card-val">PKR ' + stTotalDues.toLocaleString() + '</div></div>' +
+            '<div class="tlz-ledger-card paid"><div class="tlz-ledger-card-label">TOTAL PAID</div><div class="tlz-ledger-card-val">PKR ' + stTotalPaid.toLocaleString() + '</div></div>' +
+            '<div class="tlz-ledger-card balance"><div class="tlz-ledger-card-label">BALANCE</div><div class="tlz-ledger-card-val">PKR ' + stTotalBal.toLocaleString() + '</div>' + (stTotalBal <= 0 ? '<div class="tlz-settled-pill">SETTLED</div>' : '') + '</div>' +
           '</div>' +
-          '<table class="tlz-ledger-table"><thead><tr><th>Date</th><th>Ref #</th><th>Description</th><th>Billed (Debit)</th><th>Paid (Credit)</th><th>Balance</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+          '<table class="tlz-ledger-table"><thead><tr><th>#</th><th>Bill No</th><th>Month</th><th>Net Dues</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' + ledgerRowsHtml + '</tbody></table>' +
           '<div class="tlz-ledger-footer-bars"><span></span><span></span><span></span></div>' +
-          '<div class="tlz-ledger-sign-row"><div><strong>Date:</strong> <span class="tlz-ledger-sign-line">' + displayDate + '</span></div><div class="tlz-ledger-sign-line">Principal</div></div>' +
-          '<div class="tlz-ledger-bottom-tag">The Learning Zone System of Education — Student Ledger</div>' +
+          '<div class="tlz-ledger-sign-row"><div class="tlz-ledger-sign-line">Accountant</div><div class="tlz-ledger-sign-line">Principal / Director</div></div>' +
+          '<div class="tlz-ledger-bottom-tag">System Generated Fee Ledger &bull; ' + displayDate + '</div>' +
+        '</div>' +
+      '</div>';
+
+    const uniqueClasses = ['ALL', ...new Set(students.map((s) => String(s.class_name || '').trim()).filter(Boolean))];
+    const uniqueSections = ['ALL', ...new Set(students.map((s) => String(s.section_name || '').trim()).filter(Boolean))];
+    const uniqueFNs = [...new Set(students.map((s) => (familyById[s.family_id] && familyById[s.family_id].family_number) || s.family_number || s.family_code || '').filter(Boolean))];
+
+    const challansHtml =
+      '<div class="no-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:16px;">' +
+        '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc;">' +
+          '<strong style="color:#1e3a8a;">Class Batch Challan Print</strong>' +
+          '<div style="display:flex;gap:6px;margin-top:8px;">' +
+            '<select id="classPrintClassSelect" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' + uniqueClasses.map((c) => '<option value="' + c + '">' + c + '</option>').join('') + '</select>' +
+            '<select id="classPrintSectionSelect" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' + uniqueSections.map((sec) => '<option value="' + sec + '">' + sec + '</option>').join('') + '</select>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;margin-top:8px;">' +
+            '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'both\')" style="flex:1;background:#1e3a8a;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Both</button>' +
+            '<button type="button" onclick="window.tlzPrintBatchClassSlips(\'parent\')" style="flex:1;background:#0f766e;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Parent Copy</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc;">' +
+          '<strong style="color:#1e3a8a;">Single Student Challan</strong>' +
+          '<input id="stuPrintSearchInput" oninput="window.tlzFilterStudentPrintList()" placeholder="Search student / FN..." style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:8px;" />' +
+          '<select id="stuPrintSelect" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:6px;">' + studentOpts + '</select>' +
+          '<div style="display:flex;gap:6px;margin-top:8px;">' +
+            '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'both\')" style="flex:1;background:#1e3a8a;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Both</button>' +
+            '<button type="button" onclick="window.tlzPrintSingleStudentSlip(\'parent\')" style="flex:1;background:#0f766e;color:#fff;border:none;padding:6px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Parent Copy</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc;">' +
+          '<strong style="color:#1e3a8a;">Combined Family (FN) Challan</strong>' +
+          '<select id="famPrintSelect" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:8px;">' + (uniqueFNs.map((fn) => '<option value="' + fn + '">' + fn + '</option>').join('') || '<option value="">No FN</option>') + '</select>' +
+          '<button type="button" onclick="window.tlzPrintFamilyChallan()" style="width:100%;margin-top:14px;background:#d97706;color:#fff;border:none;padding:7px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Print Family Challan</button>' +
         '</div>' +
       '</div>' +
-    '</div>'
-  );
-};
-    const feeBody =
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">' +
-        '<div style="background:#1e3a8a;color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">EXPECTED FEE</div><div style="font-size:22px;font-weight:800;">' + pkr(totalExpected) + '</div></div>' +
-        '<div style="background:#047857;color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">COLLECTED FEE</div><div style="font-size:22px;font-weight:800;">' + pkr(totalCollected) + '</div></div>' +
-        '<div style="background:#b91c1c;color:#fff;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:700;">OUTSTANDING DUES</div><div style="font-size:22px;font-weight:800;">' + pkr(totalOutstanding) + '</div></div>' +
+      '<div id="startMonthSlipWrap">' + (window.tlzBuildStartMonthSlip ? window.tlzBuildStartMonthSlip(activeStudentId, false) : '') + '</div>' +
+      '<div id="classBatchSlipWrap"></div>' +
+      '<div id="studentSingleSlipWrap"></div>' +
+      '<div id="familyChallanWrap"></div>';
+
+    const rptPayments = payments.filter((p) => {
+      const dt = String(p.payment_date || p.created_at || '').slice(0, 10);
+      return (!appState.feeRptFrom || dt >= appState.feeRptFrom) && (!appState.feeRptTo || dt <= appState.feeRptTo);
+    });
+    const rptSum = rptPayments.reduce((a, p) => a + (Number(p.amount_received ?? p.amount_paid ?? 0) || 0), 0);
+
+    const reportsHtml =
+      '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">' +
+        '<label style="font-size:12px;">From: <input id="feeRptFromInput" type="date" value="' + appState.feeRptFrom + '" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<label style="font-size:12px;">To: <input id="feeRptToInput" type="date" value="' + appState.feeRptTo + '" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
+        '<button type="button" id="feeRptApplyBtn" style="background:#1e3a8a;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;cursor:pointer;">Apply</button>' +
+        '<button type="button" onclick="window.tlzExportReportsCsv()" style="background:#0f766e;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;cursor:pointer;">Export CSV</button>' +
+        '<button type="button" onclick="window.tlzPrintCollectionReport()" style="background:#0f172a;color:#fff;border:none;padding:7px 12px;border-radius:6px;font-weight:700;cursor:pointer;">Print Report</button>' +
       '</div>' +
-      '<form id="collectFeeForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px;">' +
-        '<div style="grid-column:1/-1;"><h4 style="margin:0;">Quick Fee Collection</h4></div>' +
-        '<select name="student_id" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' + studentOpts + '</select>' +
-        '<input type="date" name="payment_date" value="' + todayIso + '" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-        '<input type="number" name="amount_received" placeholder="Amount Received (PKR) *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-        '<select name="payment_method" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Cash">Cash</option><option value="Bank Transfer">Bank Transfer</option><option value="JazzCash">JazzCash</option></select>' +
-        '<button type="submit" style="background:#059669;color:#fff;border:none;padding:9px 16px;border-radius:6px;font-weight:700;cursor:pointer;">Save Payment & Receipt</button>' +
-      '</form>' +
-      '<h4>Recent Fee Bills</h4>' +
-      '<table><thead><tr><th>Bill No</th><th>Month</th><th>Student</th><th>FN</th><th>Net</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>' +
-      (safeBills.slice(0, 30).map((b) => {
-        const st = studentById[b.student_id] || {};
-        const fn = familyById[b.family_id || st.family_id]?.family_number || '-';
-        return '<tr><td><strong>' + b.bill_no + '</strong></td><td>' + b.billing_month + '</td><td>' + (st.full_name || '-') + '</td><td>' + fn + '</td><td>' + pkr(b._net) + '</td><td style="color:#059669;">' + pkr(b._paid) + '</td><td style="color:#dc2626;">' + pkr(b._balance) + '</td><td>' + b._status + '</td></tr>';
-      }).join('') || '<tr><td colspan="8">No bills found.</td></tr>') +
-      '</tbody></table>';
-
-    const reportsPanelHtml =
-      '<div id="feePrintableArea" style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#fff;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-          '<strong>Collection Reports (' + displayDate + ')</strong>' +
-          '<div class="no-print" style="display:flex;gap:8px;">' +
-            '<button type="button" class="no-print" onclick="window.tlzExportReportsCsv()" style="padding:6px 12px;border:none;border-radius:6px;background:#0f172a;color:#fff;font-weight:600;cursor:pointer;">Export CSV</button>' +
-            '<button type="button" class="no-print" onclick="window.tlzPrintCollectionReport()" style="padding:6px 12px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:600;cursor:pointer;">Print Report</button>' +
-          '</div>' +
-        '</div>' +
-        '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
-          '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Receipt</th><th style="padding:8px;">Date</th><th style="padding:8px;">Student</th><th style="padding:8px;">Method</th><th style="padding:8px;">Amount</th><th class="no-print" style="padding:8px;">Print</th></tr></thead>' +
-          '<tbody>' +
-            (safePayments.slice(0, 40).map(function (p) {
-              var st = studentById[p.student_id] || {};
-              var amt = Number(p.amount_received != null ? p.amount_received : (p.amount_paid || 0));
-              var pDate = fmtDmy(p.payment_date);
-              return '<tr>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>' + (p.receipt_no || '-') + '</strong></td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (pDate || '-') + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (st.full_name || p.student_id || '-') + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (p.payment_method || 'Cash') + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#059669;font-weight:600;">' + pkr(amt) + '</td>' +
-                '<td class="no-print" style="padding:8px;border-bottom:1px solid #e2e8f0;"><button type="button" onclick="window.tlzOpenReceipt(\\'' + String(p.id || '') + '\\')" style="padding:4px 9px;border:1px solid #0f172a;background:#fff;border-radius:5px;cursor:pointer;">Receipt</button></td>' +
-              '</tr>';
-            }).join('') || '<tr><td colspan="6" style="padding:10px;">No payments recorded yet.</td></tr>') +
-          '</tbody>' +
-        '</table>' +
+      '<div id="feePrintableArea" class="card" style="margin:0;">' +
+        '<strong>Fee Collection Report</strong> — Total Collected: <span style="color:#059669;font-weight:800;">PKR ' + rptSum.toLocaleString() + '</span> (' + rptPayments.length + ' receipts)' +
+        '<table><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Method</th><th>Amount</th></tr></thead><tbody>' +
+        (rptPayments.slice(0, 100).map((p) => {
+          const st = studentById[p.student_id] || {};
+          const amt = Number(p.amount_received ?? p.amount_paid ?? 0) || 0;
+          return '<tr><td>' + (p.receipt_no || '-') + '</td><td>' + String(p.payment_date || '').slice(0, 10).split('-').reverse().join('-') + '</td><td>' + (st.full_name || '-') + '</td><td>' + (p.payment_method || 'Cash') + '</td><td style="font-weight:700;">PKR ' + amt.toLocaleString() + '</td></tr>';
+        }).join('') || '<tr><td colspan="5">No receipts in selected range.</td></tr>') +
+        '</tbody></table>' +
       '</div>';
 
-    const studentPayPanelHtml =
-      '<div style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:14px;background:#fff;">' +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
-          '<select id="spStudentSelect" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;min-width:210px;">' + studentOpts + '</select>' +
-          '<input id="spBillNo" type="text" placeholder="Bill No (e.g. BILL-202612-LZ1001)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;min-width:210px;" />' +
-          '<input id="spAmount" type="number" min="1" placeholder="Amount (PKR)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;width:140px;" />' +
-          '<select id="spMethod" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;"><option value="Cash">Cash</option><option value="Bank Transfer">Bank Transfer</option><option value="JazzCash">JazzCash</option></select>' +
-          '<button type="button" onclick="window.tlzSubmitStudentPay()" style="padding:8px 14px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">Post & Print Receipt</button>' +
-        '</div>' +
-        '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
-          '<thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Bill No</th><th style="padding:8px;">Student</th><th style="padding:8px;">Net</th><th style="padding:8px;">Paid</th><th style="padding:8px;">Balance</th><th style="padding:8px;">Action</th></tr></thead>' +
-          '<tbody>' +
-            (safeBills.map(function (b) {
-              var st = studentById[b.student_id] || {};
-              return '<tr>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>' + b.bill_no + '</strong></td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + (st.full_name || '-') + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + pkr(b._net) + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#059669;">' + pkr(b._paid) + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#dc2626;">' + pkr(b._balance) + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><button type="button" onclick="window.tlzQuickFillBill(\\'' + String(b.student_id || '') + '\\',\\'' + String(b.bill_no || '') + '\\',' + b._balance + ')" style="padding:4px 9px;border:1px solid #059669;background:#ecfdf5;color:#065f46;border-radius:5px;cursor:pointer;">Pay Balance</button></td>' +
-              '</tr>';
-            }).join('') || '<tr><td colspan="6" style="padding:10px;">No bills found.</td></tr>') +
-          '</tbody>' +
-        '</table>' +
+    const setupHtml =
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">' +
+        '<div class="card" style="margin:0;"><h4 style="margin-top:0;">Fee Structures (' + structures.length + ')</h4><table><thead><tr><th>Class</th><th>Monthly Fee</th><th>Admission Fee</th></tr></thead><tbody>' +
+        (structures.map((s) => '<tr><td>' + (s.class_name || '-') + '</td><td>PKR ' + Number(s.monthly_fee || 0).toLocaleString() + '</td><td>PKR ' + Number(s.admission_fee || 0).toLocaleString() + '</td></tr>').join('') || '<tr><td colspan="3">No fee structures configured.</td></tr>') +
+        '</tbody></table></div>' +
+        '<div class="card" style="margin:0;"><h4 style="margin-top:0;">Active Concessions (' + concessions.length + ')</h4><table><thead><tr><th>Student</th><th>Type</th><th>Value</th></tr></thead><tbody>' +
+        (concessions.map((c) => '<tr><td>' + (studentById[c.student_id]?.full_name || c.student_id || '-') + '</td><td>' + (c.concession_type || '-') + '</td><td>' + (c.amount_or_percent || 0) + '</td></tr>').join('') || '<tr><td colspan="3">No concessions recorded.</td></tr>') +
+        '</tbody></table></div>' +
       '</div>';
 
-    const receiptPrintModalHtml =
-      '<div id="tlz-receipt-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;align-items:center;justify-content:center;padding:16px;">' +
-        '<div id="tlz-receipt-sheet" style="width:100%;max-width:560px;background:#fff;border-radius:10px;padding:22px;border:1px solid #cbd5e1;font-family:system-ui,sans-serif;">' +
-          '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:10px;">' +
-            '<div><div style="font-size:18px;font-weight:800;">The Learning Zone System of Education</div><div style="font-size:12px;color:#475569;">Adda 143 Murad, Hasilpur &bull; Fee Receipt</div></div>' +
-            '<div style="text-align:right;font-size:12px;"><div><strong>Receipt:</strong> <span id="rcptNo">-</span></div><div><strong>Date:</strong> <span id="rcptDate">' + displayDate + '</span></div></div>' +
+    const activeTabHtml =
+      appState.feeTab === 'ledger' ? ledgerHtml
+      : appState.feeTab === 'challans' ? challansHtml
+      : appState.feeTab === 'reports' ? reportsHtml
+      : appState.feeTab === 'setup' ? setupHtml
+      : collectHtml;
+
+    const receiptModalHtml =
+      '<div id="tlz-receipt-modal" class="no-print" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.6);z-index:9999;align-items:center;justify-content:center;padding:16px;">' +
+        '<div id="tlz-receipt-sheet" style="background:#fff;border-radius:12px;max-width:460px;width:100%;padding:20px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">' +
+            '<div><strong style="font-size:16px;color:#1e3a8a;">Fee Payment Receipt</strong><div style="font-size:11px;color:#64748b;">The Learning Zone System of Education</div></div>' +
+            '<button type="button" onclick="document.getElementById(\'tlz-receipt-modal\').style.display=\'none\'" style="border:none;background:#f1f5f9;padding:4px 10px;border-radius:6px;cursor:pointer;font-weight:700;">✕</button>' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0;font-size:13px;">' +
-            '<div><strong>Student:</strong> <span id="rcptStudent">-</span></div>' +
-            '<div><strong>Family No:</strong> <span id="rcptFn">-</span></div>' +
-            '<div><strong>Bill No:</strong> <span id="rcptBill">-</span></div>' +
-            '<div><strong>Method:</strong> <span id="rcptMethod">Cash</span></div>' +
+          '<div style="font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">' +
+            '<div>Receipt: <strong id="rcptNo">-</strong></div><div>Date: <strong id="rcptDate">-</strong></div>' +
+            '<div>Student: <strong id="rcptStudent">-</strong></div><div>FN: <strong id="rcptFn">-</strong></div>' +
+            '<div>Bill: <strong id="rcptBill">-</strong></div><div>Method: <strong id="rcptMethod">-</strong></div>' +
           '</div>' +
-          '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px;">' +
-            '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Net Fee</td><td id="rcptNet" style="padding:7px;border:1px solid #cbd5e1;text-align:right;">PKR 0</td></tr>' +
-            '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Received</td><td id="rcptPaid" style="padding:7px;border:1px solid #cbd5e1;text-align:right;color:#059669;font-weight:700;">PKR 0</td></tr>' +
-            '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Balance</td><td id="rcptBal" style="padding:7px;border:1px solid #cbd5e1;text-align:right;color:#dc2626;font-weight:700;">PKR 0</td></tr>' +
-          '</table>' +
-          '<div dir="rtl" style="font-size:12px;color:#334155;background:#f8fafc;padding:8px 10px;border-radius:6px;margin-bottom:14px;">والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔</div>' +
-          '<div class="no-print" style="display:flex;gap:8px;justify-content:flex-end;">' +
-            '<button type="button" onclick="window.tlzCopyWhatsAppReceipt()" style="padding:8px 12px;border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:6px;font-weight:600;cursor:pointer;">Copy WhatsApp</button>' +
-            '<button type="button" onclick="window.print()" style="padding:8px 14px;border:none;background:#0f172a;color:#fff;border-radius:6px;font-weight:600;cursor:pointer;">Print Receipt</button>' +
-            '<button type="button" onclick="document.getElementById(\\'tlz-receipt-modal\\').style.display=\\'none\\'" style="padding:8px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;">Close</button>' +
+          '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;font-size:13px;margin-bottom:14px;">' +
+            '<div>Net Bill: <strong id="rcptNet">PKR 0</strong></div>' +
+            '<div style="color:#059669;">Received: <strong id="rcptPaid">PKR 0</strong></div>' +
+            '<div style="color:#b45309;">Remaining Balance: <strong id="rcptBal">PKR 0</strong></div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" onclick="window.print()" style="flex:1;background:#1e3a8a;color:#fff;border:none;padding:8px;border-radius:6px;font-weight:700;cursor:pointer;">Print</button>' +
+            '<button type="button" onclick="window.tlzCopyWhatsAppReceipt()" style="flex:1;background:#16a34a;color:#fff;border:none;padding:8px;border-radius:6px;font-weight:700;cursor:pointer;">Copy WhatsApp</button>' +
           '</div>' +
         '</div>' +
       '</div>';
-
-    const activeFeeTab = appState.feeTab || 'dashboard';
-    const feeTabsHtml = FEE_TABS.map(([id, label]) => {
-      const isAct = activeFeeTab === id;
-      return (
-        '<button type="button" data-feetab="' + id + '" ' +
-        'style="padding:7px 11px;border-radius:6px;border:1px solid ' + (isAct ? '#1d4ed8' : '#cbd5e1') + ';' +
-        'background:' + (isAct ? '#1d4ed8' : '#f8fafc') + ';color:' + (isAct ? '#fff' : '#0f172a') + ';' +
-        'font-size:12px;font-weight:600;cursor:pointer;">' + label + '</button>'
-      );
-    }).join('');
 
     container.innerHTML =
       '<div class="card">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
-          '<h2 style="margin:0;">4. Fee Management Module</h2>' +
-          '<span id="feeActiveTabLabel" style="font-size:12px;color:#475569;">Date: ' + displayDate + ' | Active: ' + activeFeeTab + '</span>' +
+        '<div class="no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
+          '<div><h2 style="margin:0;">4. Fee Collection & Ledger Module</h2><small style="color:#475569;">The Learning Zone School — Adda 143 Murad, Hasilpur</small></div>' +
+          '<select id="feeRoleSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' + FEE_ROLES.map((r) => '<option value="' + r + '"' + (appState.feeRole === r ? ' selected' : '') + '>' + r + '</option>').join('') + '</select>' +
         '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + feeTabsHtml + '</div>' +
-        '<div id="feeActionMsg" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#059669;"></div>' +
-        '<div id="feeTabPanel"></div>' +
-      '<div id="feeBodyWrap">' + feeBody + '</div>' +
-        receiptPrintModalHtml +
-      '</div>';
-
-    const renderFeeSubPanel = (tabKey) => {
-      const panel = container.querySelector('#feeTabPanel');
-      if (!panel) return;
-      const feeBodyWrap = container.querySelector('#feeBodyWrap');
-      if (feeBodyWrap) {
-        feeBodyWrap.style.display = tabKey === 'dashboard' ? '' : 'none';
-      }
-      const titles = {
-        dashboard: '0-Dashboard — Expected / Collected / Outstanding Overview',
-        generate:
-          '<div style="display:grid;gap:10px;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-              '<strong>1-Challan Generate — The Learning Zone System Of Education</strong>' +
-              '<span style="font-size:12px;color:#475569;">Issue Date: ' + displayDate + '</span>' +
-            '</div>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
-              '<label style="font-size:12px;">Month <input id="chgMonth" value="2026-12" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
-              '<label style="font-size:12px;">Due Date <input id="chgDue" value="10-12-2026" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:115px;" /></label>' +
-              '<label style="font-size:12px;">Class <input id="chgClass" value="All" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
-              '<label style="font-size:12px;">Section <input id="chgSection" value="All" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:105px;" /></label>' +
-              '<label style="font-size:12px;"><input type="checkbox" id="chgFirst" /> First Time Payable</label>' +
-              '<label style="font-size:12px;"><input type="checkbox" id="chgArrears" /> Generate Arrears</label>' +
-              '<button type="button" id="chgRunBtn" style="padding:7px 14px;background:#1d4ed8;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Generate Challan</button>' +
-            '</div>' +
-            '<div id="chgStatusMsg" style="font-size:12px;font-weight:600;color:#0f766e;"></div>' +
-          '</div>',
-      pay_print:
-  '<div style="display:grid;gap:12px;">' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-'<strong class="no-print">2-Pay &amp; Print Challan — Start-of-Month Student Fee Slip</strong>' +      '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
-        '<select id="slipStudentSelect" class="input" style="width:auto;padding:6px 10px;">' +
-          students.map(function (s) {
-return '<option value="' + String(s.id ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + '">' + String(s.full_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + ' (' + String(s.class_name ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') + ')</option>';          }).join('') +
-        '</select>' +
-        '<button type="button" onclick="window.tlzPrintStartMonthSlip()" style="padding:7px 14px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Start-of-Month Slip</button>' +
-        '<button type="button" onclick="window.tlzPrintParentOnlySlip()" style="padding:7px 14px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Print Parent Copy Only</button>' +
+        '<div class="no-print" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px;">' +
+          '<div style="background:#1e3a8a;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;">TOTAL BILLED</div><div style="font-size:20px;font-weight:800;">PKR ' + totalBilled.toLocaleString() + '</div></div>' +
+          '<div style="background:#059669;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;">TOTAL PAID</div><div style="font-size:20px;font-weight:800;">PKR ' + totalPaid.toLocaleString() + '</div></div>' +
+          '<div style="background:#d97706;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;">BALANCE DUES</div><div style="font-size:20px;font-weight:800;">PKR ' + totalBalance.toLocaleString() + '</div></div>' +
+          '<div style="background:#0f766e;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;">TODAY (' + displayDate + ')</div><div style="font-size:20px;font-weight:800;">PKR ' + todayCollected.toLocaleString() + '</div></div>' +
+        '</div>' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:14px;">' +
+          feeTabs.map((t) => '<button type="button" class="fee-tab-btn" data-feetab="' + t.id + '" style="padding:7px 12px;border-radius:7px;border:1px solid ' + (appState.feeTab === t.id ? '#1e3a8a' : '#cbd5e1') + ';background:' + (appState.feeTab === t.id ? '#1e3a8a' : '#f8fafc') + ';color:' + (appState.feeTab === t.id ? '#fff' : '#0f172a') + ';font-weight:600;font-size:12px;cursor:pointer;">' + t.label + '</button>').join('') +
+        '</div>' +
+        '<div id="feeTabPanel">' +
+          '<div id="feeActionMsg" class="no-print" style="font-size:13px;font-weight:700;margin-bottom:10px;color:#1e3a8a;"></div>' +
+          (appState.feeTab === 'collect'
+            ? '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+                '<select id="feeFilterClass" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;">' + classList.map((c) => '<option value="' + c + '"' + (appState.feeFilterClass === c ? ' selected' : '') + '>' + c + '</option>').join('') + '<option value="ALL"' + (appState.feeFilterClass === 'ALL' ? ' selected' : '') + '>All Classes</option></select>' +
+                '<input id="feeFilterFn" value="' + (appState.feeFilterFn || '') + '" placeholder="Filter FN..." style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+                '<input id="feeSearchInput" value="' + (appState.feeSearch || '') + '" placeholder="Search student / bill..." style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+              '</div>'
+            : '') +
+          activeTabHtml +
+        '</div>' +
       '</div>' +
-    '</div>' +
-    '<div id="startMonthSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
-  '</div>',
-    class_print: (function () {
-          var defaultClasses = ['Play Group', 'Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
-          var defaultSections = ['Butterfly', 'Rainbow', 'Dolphin', 'Rose', 'Tulip', 'Marigold', 'Limelight', 'Sapphire', 'Biology', 'Computer'];
-          var classes = [...new Set(defaultClasses.concat(students.map(function (s) { return (s.class_name || '').trim(); }).filter(Boolean)))];
-          var sections = [...new Set(defaultSections.concat(students.map(function (s) { return (s.section_name || '').trim(); }).filter(Boolean)))];
+      receiptModalHtml;
 
-          var clsOpts = '<option value="ALL">All Classes</option>' + classes.map(function (c) {
-            return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>';
-          }).join('');
-          var secOpts = '<option value="ALL">All Sections</option>' + sections.map(function (sc) {
-            return '<option value="' + escapeHtml(sc) + '">' + escapeHtml(sc) + '</option>';
-          }).join('');
+    const rerenderFee = () => window.renderSchoolModule('fee_collection', container, appState);
+    document.getElementById('feeRoleSel')?.addEventListener('change', (e) => { appState.feeRole = e.target.value; rerenderFee(); });
+    container.querySelectorAll('.fee-tab-btn').forEach((btn) => btn.addEventListener('click', () => { appState.feeTab = btn.getAttribute('data-feetab'); rerenderFee(); }));
+    document.getElementById('feeFilterClass')?.addEventListener('change', (e) => { appState.feeFilterClass = e.target.value; rerenderFee(); });
+    document.getElementById('feeFilterFn')?.addEventListener('input', (e) => { appState.feeFilterFn = e.target.value; rerenderFee(); });
+    document.getElementById('feeSearchInput')?.addEventListener('input', (e) => { appState.feeSearch = e.target.value; rerenderFee(); });
+    document.getElementById('ledgerStudentSelect')?.addEventListener('change', (e) => { appState.feeLedgerStudentId = e.target.value; rerenderFee(); });
 
-          return (
-            '<div style="display:grid;gap:12px;">' +
-              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-                '<strong class="no-print">3-Class / Section Print — Batch Challan Print</strong>' +
-                '<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-                  '<select id="classPrintClassSelect" class="input" style="width:auto;padding:6px 10px;">' + clsOpts + '</select>' +
-                  '<select id="classPrintSectionSelect" class="input" style="width:auto;padding:6px 10px;">' + secOpts + '</select>' +
-                 '<button type="button" onclick="window.tlzPrintBatchClassSlips()" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Batch</button>' +
-                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(&quot;parent&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
-                  '<button type="button" onclick="window.tlzPrintBatchClassSlips(&quot;school&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
-                '</div>' +
-              '</div>' +
-              '<div id="classBatchSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
-            '</div>'
-          );
-        })(),
-    student_print: (function () {
-          var opts = students.map(function (s) {
-            var meta = (s.class_name || '') + (s.section_name ? ' - ' + s.section_name : '');
-            return '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.full_name) + (meta ? ' (' + escapeHtml(meta) + ')' : '') + '</option>';
-          }).join('');
-          return (
-            '<div style="display:grid;gap:12px;">' +
-              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-                '<strong class="no-print">4-Student Wise Print — Single Student Challan &amp; History</strong>' +
-                '<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-                  '<input id="stuPrintSearchInput" type="text" placeholder="Search student / class / FN..." class="input" style="width:190px;padding:6px 10px;" />' +
-                  '<button type="button" onclick="window.tlzFilterStudentPrintList()" style="padding:7px 12px;border:none;border-radius:7px;background:#334155;color:#fff;font-weight:700;cursor:pointer;">Search</button>' +
-                 '<select id="stuPrintSelect" class="input" style="width:auto;padding:6px 10px;">' + opts + '</select>' +
-                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip()" style="padding:7px 12px;border:none;border-radius:7px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Slip</button>' +
-                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(&quot;parent&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Parent Copy</button>' +
-                  '<button type="button" onclick="window.tlzPrintSingleStudentSlip(&quot;school&quot;)" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">School Copy</button>' +
-                '</div>' +
-              '</div>' +
-              '<div id="studentSingleSlipWrap">' + window.tlzBuildStartMonthSlip(students[0] ? students[0].id : '') + '</div>' +
-            '</div>'
-          );
-        })(),
-        family_print: (function () {
-          var fnList = [...new Set(families.map(function (f) { return f.family_number; }).filter(Boolean))];
-          if (!fnList.length) {
-            fnList = [...new Set(students.map(function (s) { return s.family_number || s.family_code; }).filter(Boolean))];
-          }
-          var opts = fnList.map(function (fn) {
-            return '<option value="' + escapeHtml(fn) + '">' + escapeHtml(fn) + '</option>';
-          }).join('');
-          return (
-            '<div style="display:grid;gap:12px;">' +
-              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-                '<strong class="no-print">5-Family Wise Print — Combined Sibling (FN) Challan</strong>' +
-                '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">' +
-                  '<select id="famPrintSelect" class="input" style="width:auto;padding:6px 10px;">' + opts + '</select>' +
-                  '<button type="button" onclick="window.tlzPrintFamilyChallan()" style="padding:7px 14px;border:none;border-radius:7px;background:#312e81;color:#fff;font-weight:700;cursor:pointer;">Print Family Challan</button>' +
-                '</div>' +
-              '</div>' +
-              '<div id="familyChallanWrap">Select FN and click Print Family Challan.</div>' +
-            '</div>'
-          );
-        })(),
-        student_pay: '6-Student Wise Payment — Partial / Full Payment' + studentPayPanelHtml,
-        family_pay: '7-Family Wise Payment — Sibling Dues Allocation',
-        def_total: '8-Defaulter Total — Total Unpaid / Partial Balance',
-        def_month: '9-Defaulter Month Wise — Month-wise Aging',
-        def_family: '10-Defaulter Family Wise — Family (FN) Arrears',
-        reports: '11-Collection Reports — Daily & Monthly Collection' + reportsPanelHtml,
-        whatsapp: '12-WhatsApp Reminder & Receipt — Fee Notice & Payment Slip',
-        student_ledger: buildStudentLedgerHtml(appState.feeLedgerStudentId)
-      };
-      panel.innerHTML =
-        '<div style="padding:10px 12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">' +
-          (titles[tabKey] || ('<strong>' + tabKey + '</strong>')) +
-        '</div>';
+    document.getElementById('feeRptApplyBtn')?.addEventListener('click', () => {
+      appState.feeRptFrom = document.getElementById('feeRptFromInput')?.value || appState.feeRptFrom;
+      appState.feeRptTo = document.getElementById('feeRptToInput')?.value || appState.feeRptTo;
+      rerenderFee();
+    });
 
-      const ledgerSel = panel.querySelector('#ledgerStudentSelect');
-      if (ledgerSel) {
-        ledgerSel.addEventListener('change', (e) => {
-          appState.feeLedgerStudentId = e.target.value;
-          renderFeeSubPanel('student_ledger');
-        });
-      }
-const slipSel = document.getElementById('slipStudentSelect');
-if (slipSel) {
-  slipSel.addEventListener('change', (e) => {
-    const wrap = document.getElementById('startMonthSlipWrap');
-    if (wrap) wrap.innerHTML = window.tlzBuildStartMonthSlip(e.target.value);
-  });
-}
-      function upgradeChallanGenerateControls(targetPanel, stCtx) {
-        if (!targetPanel) return;
-        const monthEl = targetPanel.querySelector('#chgMonth');
-        if (monthEl) {
-          const curVal = String(monthEl.value || '2026-12').trim();
-          const isoMonth = /^\\d{4}-\\d{2}$/.test(curVal) ? curVal : '2026-12';
-          if (monthEl.type !== 'month') monthEl.type = 'month';
-          monthEl.value = isoMonth;
-          monthEl.style.minWidth = '135px';
-          monthEl.style.cursor = 'pointer';
-          monthEl.onclick = () => {
-            if (typeof monthEl.showPicker === 'function') {
-              try { monthEl.showPicker(); } catch (_) {}
-            }
-          };
-        }
-
-        const dueEl = targetPanel.querySelector('#chgDue');
-        if (dueEl) {
-          const rawDue = String(dueEl.value || '10-12-2026').trim();
-          let isoDue = '2026-12-10';
-          if (/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDue)) {
-            isoDue = rawDue;
-          } else if (/^\\d{2}-\\d{2}-\\d{4}$/.test(rawDue)) {
-            const parts = rawDue.split('-');
-            isoDue = parts[2] + '-' + parts[1] + '-' + parts[0];
-          }
-          if (dueEl.type !== 'date') dueEl.type = 'date';
-          dueEl.value = isoDue;
-          dueEl.style.minWidth = '145px';
-          dueEl.style.cursor = 'pointer';
-          dueEl.onclick = () => {
-            if (typeof dueEl.showPicker === 'function') {
-              try { dueEl.showPicker(); } catch (_) {}
-            }
-          };
-        }
-
-        const defaultClassSections = {
-          'Play': ['Butterfly', 'Rainbow', 'Dolphin'],
-          'Nursery': ['Butterfly', 'Rainbow', 'Dolphin'],
-          'KG': ['Butterfly', 'Rainbow', 'Dolphin'],
-          'Class 1': ['Rose', 'Tulip', 'Marigold'],
-          'Class 2': ['Rose', 'Tulip', 'Marigold'],
-          'Class 3': ['Rose', 'Tulip', 'Marigold'],
-          'Class 4': ['Rose', 'Tulip', 'Marigold'],
-          'Class 5': ['Limelight', 'Sapphire'],
-          'Class 6': ['Limelight', 'Sapphire'],
-          'Class 7': ['Limelight', 'Sapphire'],
-          'Class 8': ['Limelight', 'Sapphire'],
-          'Pre-9th': ['Biology Group', 'Computer Group'],
-          '9th': ['Biology Group', 'Computer Group'],
-          '10th': ['Biology Group', 'Computer Group']
-        };
-
-        const classMap = new Map();
-        Object.entries(defaultClassSections).forEach(([cls, secs]) => {
-          classMap.set(cls, new Set(secs));
-        });
-
-        const rows = [
-          ...(Array.isArray(stCtx.classes) ? stCtx.classes : []),
-          ...(Array.isArray(stCtx.students) ? stCtx.students : [])
-        ];
-        rows.forEach((r) => {
-          const cls = String(r.class_name || r.name || '').trim();
-          const sec = String(r.section_name || r.section || '').trim();
-          if (!cls) return;
-          if (!classMap.has(cls)) classMap.set(cls, new Set());
-          if (sec) classMap.get(cls).add(sec);
-        });
-
-        const allClasses = Array.from(classMap.keys());
-        const allSections = Array.from(
-          new Set(Array.from(classMap.values()).flatMap((set) => Array.from(set)))
-        );
-
-        const ensureSelect = (oldEl, id, options, selectedVal) => {
-          if (!oldEl) return null;
-          let sel = oldEl;
-          if (oldEl.tagName !== 'SELECT') {
-            sel = document.createElement('select');
-            sel.id = id;
-            sel.className = oldEl.className || '';
-            sel.style.cssText = oldEl.style.cssText || '';
-            sel.style.minWidth = '115px';
-            oldEl.replaceWith(sel);
-          }
-          const prev = selectedVal || sel.value || 'All';
-          sel.innerHTML = '';
-          const optAll = document.createElement('option');
-          optAll.value = 'All';
-          optAll.textContent = 'All';
-          sel.appendChild(optAll);
-
-          options.forEach((item) => {
-            const opt = document.createElement('option');
-            opt.value = item;
-            opt.textContent = item;
-            sel.appendChild(opt);
-          });
-          sel.value = options.includes(prev) ? prev : 'All';
-          return sel;
-        };
-
-        const oldClassEl = targetPanel.querySelector('#chgClass');
-        const oldSecEl = targetPanel.querySelector('#chgSection');
-        const classSelect = ensureSelect(oldClassEl, 'chgClass', allClasses, oldClassEl?.value);
-
-        const syncSections = () => {
-          const chosenCls = classSelect ? classSelect.value : 'All';
-          const secList =
-            chosenCls && chosenCls !== 'All' && classMap.has(chosenCls)
-              ? Array.from(classMap.get(chosenCls))
-              : allSections;
-          const currentSecEl = targetPanel.querySelector('#chgSection');
-          ensureSelect(currentSecEl, 'chgSection', secList, currentSecEl?.value);
-        };
-
-        if (oldSecEl) syncSections();
-        if (classSelect && !classSelect.dataset.boundSecSync) {
-          classSelect.dataset.boundSecSync = '1';
-          classSelect.addEventListener('change', syncSections);
-        }
-      }
-
-      upgradeChallanGenerateControls(panel, {
-        classes: appState?.classes || [],
-        students: students || []
-      });
-
-      const runBtn = panel.querySelector('#chgRunBtn');
-      if (runBtn) {
-        runBtn.addEventListener('click', async () => {
-          const msgEl = panel.querySelector('#chgStatusMsg');
-          const payload = {
-            action: 'generate_challans',
-            month_key: (panel.querySelector('#chgMonth')?.value || '2026-12').trim(),
-            due_date: (panel.querySelector('#chgDue')?.value || '10-12-2026').trim(),
-            class_name: (panel.querySelector('#chgClass')?.value || 'All').trim(),
-            section_name: (panel.querySelector('#chgSection')?.value || 'All').trim(),
-            include_first_time: !!panel.querySelector('#chgFirst')?.checked,
-            include_arrears: !!panel.querySelector('#chgArrears')?.checked
-          };
-          if (msgEl) msgEl.textContent = 'Generating challans...';
-          try {
-            const resp = await fetch('/api/fee', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'x-user-role': appState.feeRole || 'Accountant',
-                'x-user-name': appState.feeRole || 'Accountant'
-              },
-              body: JSON.stringify(payload)
-            });
-            const data = await resp.json();
-            if (!resp.ok || !data.ok) {
-              if (msgEl) msgEl.textContent = data.error || 'Challan generation failed.';
-              return;
-            }
-            if (msgEl) msgEl.textContent = 'Generated ' + (data.created ?? 0) + ' challans for ' + payload.month_key + '. Refreshing...';
-            await window.renderSchoolModule('fee_collection', container, appState);
-          } catch (_) {
-            if (msgEl) msgEl.textContent = 'Network error while generating challans.';
-          }
-        });
-      }
-    };
-
-    renderFeeSubPanel(activeFeeTab);
-
-    container.querySelectorAll('[data-feetab]').forEach((btn) => {
+    container.querySelectorAll('.fee-open-ledger-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextTab = btn.getAttribute('data-feetab') || 'dashboard';
-        appState.feeTab = nextTab;
+        appState.feeLedgerStudentId = btn.getAttribute('data-sid') || '';
+        appState.feeTab = 'ledger';
+        rerenderFee();
+      });
+    });
 
-        container.querySelectorAll('[data-feetab]').forEach((b) => {
-          const active = b.getAttribute('data-feetab') === nextTab;
-          b.style.background = active ? '#1d4ed8' : '#f8fafc';
-          b.style.color = active ? '#fff' : '#0f172a';
-          b.style.borderColor = active ? '#1d4ed8' : '#cbd5e1';
+    container.querySelectorAll('.fee-quick-rcpt-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.tlzOpenReceipt('', {
+          student_id: btn.getAttribute('data-sid') || '',
+          bill_no: btn.getAttribute('data-billno') || '',
+          amount_received: Number(btn.getAttribute('data-bal') || 0)
         });
-
-        const activeLabel = container.querySelector('#feeActiveTabLabel');
-        if (activeLabel) activeLabel.textContent = 'Date: ' + displayDate + ' | Active: ' + nextTab;
-        renderFeeSubPanel(nextTab);
       });
     });
 
     document.getElementById('collectFeeForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const obj = Object.fromEntries(new FormData(e.target).entries());
-      obj.family_id = studentById[obj.student_id]?.family_id || null;
-      const r = await fetch('/api/fee/collect_payment', {
+      const fd = Object.fromEntries(new FormData(e.target).entries());
+      const msgEl = document.getElementById('feeActionMsg');
+      if (msgEl) msgEl.textContent = 'Saving payment...';
+      const res = await fetch('/api/fee/collect_payment', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-role': appState.feeRole },
-        body: JSON.stringify(obj)
+        headers: { 'Content-Type': 'application/json', 'x-user-role': appState.feeRole, 'x-user-name': appState.feeRole },
+        body: JSON.stringify(fd)
       });
-      const j = await r.json();
-      if (j.ok) {
-        await window.renderSchoolModule('fee_collection', container, appState);
-        window.tlzOpenReceipt(j.payment?.id || '', j.payment || obj);
-      } else {
-        alert(j.error || 'Payment failed');
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || out.ok === false) {
+        if (msgEl) { msgEl.style.color = '#dc2626'; msgEl.textContent = out.error || 'Payment failed'; }
+        return;
       }
+      await rerenderFee();
+      window.tlzOpenReceipt(out.payment?.id || '', {
+        student_id: fd.student_id,
+        bill_no: fd.bill_no,
+        amount_received: Number(fd.amount_received || 0),
+        payment_method: fd.payment_method,
+        payment_date: fd.payment_date,
+        receipt_no: out.payment?.receipt_no || out.receipt_no
+      });
     });
     return;
   }
 
   // ==========================================================================
-  // 12. SETTINGS MODULE
+  // 12. SETTING MODULE
   // ==========================================================================
   if (key === 'setting') {
-    const res = await fetch('/api/settings').then((r) => r.json()).catch(() => ({ settings: {} }));
-    const s = res.settings || {};
+    let settings = {
+      school_name: 'The Learning Zone',
+      system_label: 'Enterprise School OS',
+      campus_location: 'Adda 143 Murad, Hasilpur',
+      phone: '',
+      email: '',
+      session_year: '2026-2027',
+      logo_url: '',
+      date_format: 'DD-MM-YYYY',
+      theme_color: '#0f172a',
+      accent_color: '#1d4ed8'
+    };
+
+    try {
+      const res = await fetch('/api/settings');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.settings) settings = Object.assign({}, settings, data.settings);
+      }
+    } catch (_) {}
+
+    const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
     container.innerHTML =
-      '<div class="card">' +
-        '<h3 style="margin-top:0;">12. Setting — School Branding & Theme</h3>' +
-        '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">' +
-          '<label style="font-size:12px;">School Name<input name="school_name" value="' + String(s.school_name || 'The Learning Zone').replace(/"/g, '&quot;') + '" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
-          '<label style="font-size:12px;">System Label<input name="system_label" value="' + String(s.system_label || 'Enterprise School OS').replace(/"/g, '&quot;') + '" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
-          '<label style="font-size:12px;">Campus Location<input name="campus_location" value="' + String(s.campus_location || 'Adda 143 Murad, Hasilpur').replace(/"/g, '&quot;') + '" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
-          '<label style="font-size:12px;">Topbar Color<input type="color" name="theme_color" value="' + (s.theme_color || '#0f172a') + '" style="width:100%;height:38px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
-          '<label style="font-size:12px;">Accent Color<input type="color" name="accent_color" value="' + (s.accent_color || '#1d4ed8') + '" style="width:100%;height:38px;border:1px solid #cbd5e1;border-radius:6px;" /></label>' +
-          '<div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;">' +
-            '<button type="submit" style="background:#1d4ed8;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;cursor:pointer;">Save Settings</button>' +
-            '<span id="settingsStatusMsg" style="font-size:13px;font-weight:600;"></span>' +
-          '</div>' +
+      '<div class="card" style="max-width:820px;">' +
+        '<h2 style="margin-top:0;">12. School Settings & Branding</h2>' +
+        '<p style="color:#64748b;font-size:13px;margin-top:-6px;">Changes save to Supabase and immediately update the header, colors, logo, and browser title.</p>' +
+        '<form id="schoolSettingsForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">School Name<input name="school_name" value="' + esc(settings.school_name) + '" required style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;" /></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">System Label<input name="system_label" value="' + esc(settings.system_label) + '" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;" /></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">Campus Location<input name="campus_location" value="' + esc(settings.campus_location) + '" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;" /></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">Session Year<input name="session_year" value="' + esc(settings.session_year) + '" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;" /></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">Phone<input name="phone" value="' + esc(settings.phone) + '" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;" /></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">Email<input name="email" value="' + esc(settings.email) + '" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;" /></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">Date Format<select name="date_format" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;"><option value="DD-MM-YYYY"' + (settings.date_format === 'DD-MM-YYYY' ? ' selected' : '') + '>DD-MM-YYYY</option><option value="MM-DD-YYYY"' + (settings.date_format === 'MM-DD-YYYY' ? ' selected' : '') + '>MM-DD-YYYY</option><option value="YYYY-MM-DD"' + (settings.date_format === 'YYYY-MM-DD' ? ' selected' : '') + '>YYYY-MM-DD</option></select></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">Header Color<input type="color" name="theme_color" value="' + esc(settings.theme_color || '#0f172a') + '" style="height:38px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;" /></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;">Active Button Color<input type="color" name="accent_color" value="' + esc(settings.accent_color || '#1d4ed8') + '" style="height:38px;border:1px solid #cbd5e1;border-radius:8px;padding:2px;" /></label>' +
+          '<label style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;grid-column:1/-1;">Logo URL or Upload<input id="logoUrlInput" name="logo_url" value="' + esc(settings.logo_url) + '" placeholder="https://... or upload image below" style="padding:9px;border:1px solid #cbd5e1;border-radius:8px;" /><input id="logoFileInput" type="file" accept="image/*" style="margin-top:4px;" /></label>' +
+          '<div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;"><img id="logoPreviewImg" src="' + esc(settings.logo_url) + '" alt="Logo Preview" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;' + (settings.logo_url ? '' : 'display:none;') + '" /><span style="font-size:12px;color:#64748b;">Live Logo Preview</span></div>' +
+          '<div style="grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;"><button type="submit" style="background:var(--accent-color,#1d4ed8);color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer;">Save Settings</button><button type="button" id="resetSettingsBtn" style="background:#e2e8f0;color:#0f172a;border:none;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;">Reset Defaults</button></div>' +
         '</form>' +
+        '<div id="settingsStatusMsg" style="margin-top:12px;font-size:13px;font-weight:600;"></div>' +
       '</div>';
 
-    document.getElementById('schoolSettingsForm')?.addEventListener('submit', async (e) => {
+    const form = document.getElementById('schoolSettingsForm');
+    const logoUrlInput = document.getElementById('logoUrlInput');
+    const logoFileInput = document.getElementById('logoFileInput');
+    const logoPreviewImg = document.getElementById('logoPreviewImg');
+    const statusMsg = document.getElementById('settingsStatusMsg');
+
+    logoFileInput?.addEventListener('change', () => {
+      const file = logoFileInput.files && logoFileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        if (logoUrlInput) logoUrlInput.value = dataUrl;
+        if (logoPreviewImg) { logoPreviewImg.src = dataUrl; logoPreviewImg.style.display = 'inline-block'; }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    logoUrlInput?.addEventListener('input', () => {
+      const val = logoUrlInput.value.trim();
+      if (!logoPreviewImg) return;
+      if (val) { logoPreviewImg.src = val; logoPreviewImg.style.display = 'inline-block'; }
+      else { logoPreviewImg.removeAttribute('src'); logoPreviewImg.style.display = 'none'; }
+    });
+
+    form?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const statusEl = document.getElementById('settingsStatusMsg');
-      const payload = Object.fromEntries(new FormData(e.target).entries());
-      const resp = await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const saveJson = await resp.json();
-      if (resp.ok && saveJson.ok) {
-        if (window.applySchoolBranding) window.applySchoolBranding(saveJson.settings);
-        if (statusEl) { statusEl.style.color = '#16a34a'; statusEl.textContent = 'Saved successfully!'; }
-      } else if (statusEl) {
-        statusEl.style.color = '#dc2626';
-        statusEl.textContent = saveJson.error || 'Error saving settings';
+      const payload = Object.fromEntries(new FormData(form).entries());
+      statusMsg.style.color = '#334155';
+      statusMsg.textContent = 'Saving settings...';
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Failed to save settings');
+        if (typeof window.applySchoolBranding === 'function') window.applySchoolBranding(data.settings || payload);
+        statusMsg.style.color = '#15803d';
+        statusMsg.textContent = 'Settings saved and applied across the portal!';
+      } catch (err) {
+        statusMsg.style.color = '#b91c1c';
+        statusMsg.textContent = 'Error: ' + err.message;
       }
+    });
+
+    document.getElementById('resetSettingsBtn')?.addEventListener('click', () => {
+      form.school_name.value = 'The Learning Zone';
+      form.system_label.value = 'Enterprise School OS';
+      form.campus_location.value = 'Adda 143 Murad, Hasilpur';
+      form.session_year.value = '2026-2027';
+      form.phone.value = '';
+      form.email.value = '';
+      form.date_format.value = 'DD-MM-YYYY';
+      form.theme_color.value = '#0f172a';
+      form.accent_color.value = '#1d4ed8';
+      form.logo_url.value = '';
+      if (logoPreviewImg) { logoPreviewImg.removeAttribute('src'); logoPreviewImg.style.display = 'none'; }
     });
     return;
   }
 
+  // Fallback for remaining modules (5. Exam, 6. HRM, 7. Time Table, 8. Accounts, 9. Staff Allocation, 10. WhatsApp, 11. SMS Template)
+  const rows = await fetchJsonRows(key).catch(() => []);
   container.innerHTML =
-    '<div class="card">' +
-    '<h3>' + key.toUpperCase().replace(/_/g, ' ') + '</h3>' +
-    '<p>Module ready - iske forms aur Supabase CRUD actions agle step mein add kiye jayenge.</p>' +
+    '<div class="card"><h2 style="margin-top:0;">Module: ' + key + '</h2><p style="color:#64748b;font-size:13px;">Records loaded: ' + rows.length + '</p>' +
+    (rows.length ? '<pre style="background:#f8fafc;padding:12px;border-radius:8px;overflow:auto;font-size:12px;">' + JSON.stringify(rows.slice(0, 20), null, 2) + '</pre>' : '<p>No records found for this module yet.</p>') +
     '</div>';
 };
 `;
@@ -2947,536 +2716,367 @@ app.get('/module-renderer.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(MODULE_RENDERER_JS);
 });
-
 // ============================================================================
-// ATTENDANCE & REPORTS BACKEND API (/api/attendance/:action)
+// ATTENDANCE API ROUTES
 // ============================================================================
-app.all('/api/attendance/:action', async (req, res) => {
-  const action = String(req.params.action || '').trim();
-  if (!supabase) {
-    return res.status(500).json({ ok: false, error: 'Supabase is not configured.' });
-  }
-
+app.get('/api/attendance/bundle', async (req, res) => {
   try {
-    if (action === 'bundle' && req.method === 'GET') {
-      const targetDate = req.query.date || new Date().toISOString().slice(0, 10);
-      const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-
-      const [studentsRes, familiesRes, staffRes, stuAttRes, staffAttRes, leavesRes, recentRes] = await Promise.all([
-        supabase.from('students').select('*').eq('is_deleted', false).order('full_name', { ascending: true }),
-        supabase.from('families').select('*').eq('is_deleted', false),
-        supabase.from('staff').select('*').order('full_name', { ascending: true }),
-        supabase.from('student_attendance').select('*').eq('attendance_date', targetDate),
-        supabase.from('staff_attendance').select('*').eq('attendance_date', targetDate),
-        supabase.from('leave_requests').select('*').order('created_at', { ascending: false }),
-        supabase.from('student_attendance').select('*').gte('attendance_date', sevenDaysAgo).lte('attendance_date', targetDate)
-      ]);
-
+    if (!supabase) {
       return res.json({
         ok: true,
-        date: targetDate,
-        students: studentsRes.data || [],
-        families: familiesRes.data || [],
-        staff: staffRes.data || [],
-        studentAttendance: stuAttRes.data || [],
-        staffAttendance: staffAttRes.data || [],
-        leaves: leavesRes.data || [],
-        recentAttendance: recentRes.data || []
+        students: [],
+        studentAttendance: [],
+        recentAttendance: [],
+        staff: [],
+        leaves: []
       });
     }
 
-    if (action === 'save_student_attendance' && req.method === 'POST') {
-      const { date, records, marked_by } = req.body || {};
-      if (!date || !Array.isArray(records)) {
-        return res.status(400).json({ ok: false, error: 'Date and records array are required.' });
-      }
+    const activeDate = String(req.query.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const dObj = new Date(activeDate + 'T00:00:00');
+    const lookback = new Date(dObj);
+    lookback.setDate(dObj.getDate() - 35);
+    const lookbackIso = lookback.toISOString().slice(0, 10);
 
-      const rows = records.map((r) => ({
-        student_id: r.student_id,
-        class_name: r.class_name || '',
-        section_name: r.section_name || '',
-        attendance_date: date,
-        status: r.status || 'Present',
-        remarks: r.remarks || '',
-        marked_by: marked_by || 'Admin',
-        updated_at: new Date().toISOString()
-      }));
+    const [studentsRes, attRecentRes, staffRes, leavesRes] = await Promise.all([
+      supabase.from('students').select('*'),
+      supabase
+        .from('attendance')
+        .select('*')
+        .gte('attendance_date', lookbackIso)
+        .lte('attendance_date', activeDate),
+      supabase.from('staff').select('*'),
+      supabase.from('leave_requests').select('*')
+    ]);
 
-      const { error } = await supabase
-        .from('student_attendance')
-        .upsert(rows, { onConflict: 'student_id,attendance_date' });
+    const recentAttendance = Array.isArray(attRecentRes.data) ? attRecentRes.data : [];
+    const studentAttendance = recentAttendance.filter(
+      (r) => String(r.attendance_date || r.att_date || '').slice(0, 10) === activeDate
+    );
 
-      if (error) return res.status(400).json({ ok: false, error: error.message });
-      return res.json({ ok: true, message: `Saved attendance for ${rows.length} students.` });
-    }
-
-    return res.status(404).json({ ok: false, error: `Unknown attendance action: ${action}` });
+    return res.json({
+      ok: true,
+      students: studentsRes.data || [],
+      studentAttendance,
+      recentAttendance,
+      staff: staffRes.data || [],
+      leaves: leavesRes.data || []
+    });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err?.message || 'Attendance server error' });
+    return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-// ============================================================================
-// ADMISSION MANAGEMENT BACKEND API (/api/admission/:action)
-// ============================================================================
-const normalizePkWhatsApp = (raw) => {
-  const cleaned = String(raw || '').trim().replace(/[\s()\-]/g, '');
-  let digits = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
-  if (/^03\d{9}$/.test(digits)) digits = '92' + digits.slice(1);
-  return { valid: /^923\d{9}$/.test(digits), value: digits };
-};
-
-app.all('/api/admission/:action', async (req, res) => {
-  const action = String(req.params.action || '').trim();
-  const actorRole = String(req.headers['x-user-role'] || 'Admin').trim();
-  const actorName = String(req.headers['x-user-name'] || actorRole).trim();
-
-  if (!supabase) return res.status(500).json({ ok: false, error: 'Supabase not configured.' });
-
+app.post('/api/attendance/save_student_attendance', async (req, res) => {
   try {
-    if (action === 'overview' && req.method === 'GET') {
-      const [sessionsRes, seatsRes, familiesRes, studentsRes, parentageRes, appsRes, testsRes, interviewsRes, docsRes, feesRes] = await Promise.all([
-        supabase.from('academic_sessions').select('*').order('opening_date', { ascending: false }),
-        supabase.from('class_seat_capacity').select('*').order('class_name', { ascending: true }),
-        supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true }),
-        supabase.from('students').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
-        supabase.from('student_parentage').select('*'),
-        supabase.from('admission_applications').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
-        supabase.from('admission_tests').select('*'),
-        supabase.from('admission_interviews').select('*'),
-        supabase.from('admission_documents').select('*'),
-        supabase.from('admission_fee_records').select('*').order('created_at', { ascending: false })
-      ]);
+    if (!supabase) {
+      return res.status(400).json({ ok: false, error: 'Supabase is not configured.' });
+    }
+    const { date, marked_by, records } = req.body || {};
+    const attDate = String(date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const list = Array.isArray(records) ? records : [];
 
-      return res.json({
-        ok: true,
-        sessions: sessionsRes.data || [],
-        seats: seatsRes.data || [],
-        families: familiesRes.data || [],
-        students: studentsRes.data || [],
-        parentage: parentageRes.data || [],
-        applications: appsRes.data || [],
-        tests: testsRes.data || [],
-        interviews: interviewsRes.data || [],
-        documents: docsRes.data || [],
-        feeRecords: feesRes.data || []
-      });
+    if (!list.length) {
+      return res.status(400).json({ ok: false, error: 'No attendance records provided.' });
     }
 
-    if (action === 'submit_application' && req.method === 'POST') {
-      const b = req.body || {};
-      const fMobCheck = normalizePkWhatsApp(b.father_mobile);
-      if (!fMobCheck.valid) {
-        return res.status(400).json({ ok: false, error: 'Invalid Father Mobile. Use 03XXXXXXXXX or 923XXXXXXXXX.' });
-      }
-
-      let familyId = b.family_id || null;
-      if (!familyId) {
-        const { data: allFams } = await supabase.from('families').select('family_number');
-        let maxNum = 0;
-        (allFams || []).forEach((f) => {
-          const m = /^FN-(\d+)$/i.exec(String(f.family_number || '').trim());
-          if (m && parseInt(m[1], 10) > maxNum) maxNum = parseInt(m[1], 10);
-        });
-        const newFn = 'FN-' + String(maxNum + 1).padStart(3, '0');
-        const { data: createdFam, error: famErr } = await supabase
-          .from('families')
-          .insert({
-            family_number: newFn,
-            household_head_name: String(b.father_name).trim(),
-            primary_contact: fMobCheck.value,
-            whatsapp_number: fMobCheck.value,
-            household_address: String(b.present_address).trim(),
-            created_by: actorName
-          })
-          .select()
-          .single();
-        if (famErr) return res.status(400).json({ ok: false, error: famErr.message });
-        familyId = createdFam.id;
-      }
-
-      const appNo = 'ADM-' + new Date().getFullYear() + '-' + String(Math.floor(1000 + Math.random() * 9000));
-      const { data: appRow, error: appErr } = await supabase
-        .from('admission_applications')
-        .insert({
-          application_no: appNo,
-          session_id: b.session_id || null,
-          family_id: familyId,
-          student_full_name: String(b.student_full_name).trim(),
-          student_urdu_name: String(b.student_urdu_name || '').trim(),
-          gender: b.gender || 'Male',
-          dob: b.dob,
-          b_form_number: String(b.b_form_number || '').trim(),
-          present_address: String(b.present_address).trim(),
-          father_name: String(b.father_name).trim(),
-          father_cnic: String(b.father_cnic || '').trim(),
-          father_mobile: fMobCheck.value,
-          father_whatsapp: fMobCheck.value,
-          mother_name: String(b.mother_name || '').trim(),
-          mother_mobile: String(b.mother_mobile || '').trim(),
-          applying_class: String(b.applying_class || 'Play Group').trim(),
-          applying_section: String(b.applying_section || 'Butterfly').trim(),
-          emergency_contact_name: String(b.emergency_contact_name || '').trim(),
-          emergency_relation: String(b.emergency_relation || '').trim(),
-          emergency_phone: String(b.emergency_phone || '').trim(),
-          status: 'Application Submitted',
-          created_by: actorName
-        })
-        .select()
-        .single();
-
-      if (appErr) return res.status(400).json({ ok: false, error: appErr.message });
-      return res.json({ ok: true, application: appRow });
-    }
-
-    if (action === 'update_status' && req.method === 'POST') {
-      const { application_id, status } = req.body || {};
-      const { data, error } = await supabase
-        .from('admission_applications')
-        .update({ status, updated_at: new Date().toISOString() })
-        .eq('id', application_id)
-        .select()
-        .single();
-      if (error) return res.status(400).json({ ok: false, error: error.message });
-      return res.json({ ok: true, application: data });
-    }
-
-    if (action === 'confirm_admission' && req.method === 'POST') {
-      const { application_id, class_name, section_name } = req.body || {};
-      const { data: appObj } = await supabase.from('admission_applications').select('*').eq('id', application_id).single();
-      if (!appObj) return res.status(404).json({ ok: false, error: 'Application not found.' });
-      if (appObj.student_id) return res.json({ ok: true, student_id: appObj.student_id });
-
-      const { data: allSt } = await supabase.from('students').select('student_code');
-      let maxCode = 0;
-      (allSt || []).forEach((s) => {
-        const m = /^STU-(\d+)$/i.exec(String(s.student_code || '').trim());
-        if (m && parseInt(m[1], 10) > maxCode) maxCode = parseInt(m[1], 10);
-      });
-      const studentCode = 'STU-' + String(maxCode + 1).padStart(4, '0');
-      const admNo = 'TLZ-' + new Date().getFullYear() + '-' + String(maxCode + 1).padStart(4, '0');
-
-      const { data: createdStudent, error: stErr } = await supabase
-        .from('students')
-        .insert({
-          student_code: studentCode,
-          admission_no: admNo,
-          family_id: appObj.family_id,
-          full_name: appObj.student_full_name,
-          urdu_name: appObj.student_urdu_name,
-          gender: appObj.gender,
-          dob: appObj.dob,
-          b_form_number: appObj.b_form_number,
-          class_name: class_name || appObj.applying_class,
-          section_name: section_name || appObj.applying_section,
-          address: appObj.present_address,
-          status: 'Active',
-          admission_date: new Date().toISOString().slice(0, 10),
-          created_by: actorName
-        })
-        .select()
-        .single();
-
-      if (stErr) return res.status(400).json({ ok: false, error: stErr.message });
-
-      await supabase.from('student_parentage').insert({
-        student_id: createdStudent.id,
-        family_id: appObj.family_id,
-        father_name: appObj.father_name,
-        father_cnic: appObj.father_cnic,
-        father_mobile: appObj.father_mobile,
-        father_whatsapp: appObj.father_whatsapp,
-        mother_name: appObj.mother_name,
-        mother_mobile: appObj.mother_mobile,
-        emergency_contact_name: appObj.emergency_contact_name,
-        emergency_relation: appObj.emergency_relation,
-        emergency_phone: appObj.emergency_phone
-      });
-
-      await supabase
-        .from('admission_applications')
-        .update({ student_id: createdStudent.id, status: 'Admission Confirmed', confirmed_at: new Date().toISOString() })
-        .eq('id', appObj.id);
-
-      return res.json({ ok: true, student: createdStudent });
-    }
-
-    return res.status(404).json({ ok: false, error: `Unknown admission action: ${action}` });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err?.message || 'Admission server error' });
-  }
-});
-
-// ============================================================================
-// FEE MANAGEMENT BACKEND API (/api/fee & /api/fee/:action)
-// ============================================================================
-async function recalculateStudentFeeAccount(studentId) {
-  if (!supabase || !studentId) return;
-  const { data: stBills } = await supabase.from('fee_bills').select('*').eq('student_id', studentId).neq('status', 'Cancelled');
-  const list = stBills || [];
-  const totalBilled = list.reduce((s, b) => s + Number(b.gross_amount || 0), 0);
-  const totalDiscount = list.reduce((s, b) => s + Number(b.discount_amount || 0), 0);
-  const totalNet = list.reduce((s, b) => s + Number(b.net_payable || 0), 0);
-  const totalPaid = list.reduce((s, b) => s + Number(b.paid_amount || 0), 0);
-  const totalBalance = list.reduce((s, b) => s + Number(b.balance_amount || 0), 0);
-
-  const status = totalBalance <= 0 && totalNet > 0 ? 'Paid' : totalPaid > 0 ? 'Partially Paid' : 'Unpaid';
-  await supabase.from('student_fee_accounts').upsert(
-    {
-      student_id: studentId,
-      total_billed: totalBilled,
-      total_discount: totalDiscount,
-      total_net_payable: totalNet,
-      total_paid: totalPaid,
-      outstanding_balance: totalBalance,
-      status,
+    const rows = list.map((rec) => ({
+      student_id: rec.student_id,
+      class_name: rec.class_name || '',
+      section_name: rec.section_name || '',
+      attendance_date: attDate,
+      status: rec.status || 'Present',
+      marked_by: marked_by || 'Staff',
       updated_at: new Date().toISOString()
-    },
-    { onConflict: 'student_id' }
-  );
-}
+    }));
 
-app.post('/api/fee', async (req, res) => {
-  if (!supabase) return res.status(500).json({ ok: false, error: 'Supabase not configured.' });
-  try {
-    const b = req.body || {};
-    if (b.action === 'generate_challans') {
-      const monthKey = String(b.month_key || new Date().toISOString().slice(0, 7)).trim();
-      const dueDate = String(b.due_date || '').trim();
-      const classFilter = String(b.class_name || 'All').trim();
-      const sectionFilter = String(b.section_name || 'All').trim();
-      const includeFirstTime = Boolean(b.include_first_time);
-      const includeArrears = Boolean(b.include_arrears);
+    const { error } = await supabase
+      .from('attendance')
+      .upsert(rows, { onConflict: 'student_id,attendance_date' });
 
-      const [{ data: classesRows }, { data: feeHeadsRows }, { data: structsRows }] = await Promise.all([
-        supabase.from('classes').select('*'),
-        supabase.from('fee_heads').select('*'),
-        supabase.from('class_fee_structures').select('*')
-      ]);
-
-      const classById = new Map((classesRows || []).map((c) => [String(c.id), c]));
-      const headTypeById = new Map(
-        (feeHeadsRows || []).map((h) => [
-          String(h.id),
-          String(h.head_type || h.category || h.name || '').toLowerCase()
-        ])
-      );
-
-      const classFeeMap = new Map();
-      (structsRows || []).forEach((row) => {
-        const cid = String(row.class_id || '');
-        const amt = Number(row.amount || 0);
-        if (!cid || amt <= 0) return;
-
-        const headDesc = headTypeById.get(String(row.fee_head_id || '')) || '';
-        const isOneTime =
-          headDesc.includes('admission') ||
-          headDesc.includes('registration') ||
-          headDesc.includes('security');
-
-        if (isOneTime && !includeFirstTime) return;
-        classFeeMap.set(cid, (classFeeMap.get(cid) || 0) + amt);
-      });
-
-      let q = supabase.from('students').select('*').eq('is_deleted', false);
-      if (classFilter && classFilter.toLowerCase() !== 'all') q = q.eq('class_name', classFilter);
-      if (sectionFilter && sectionFilter.toLowerCase() !== 'all') q = q.eq('section_name', sectionFilter);
-
-      const { data: targetStudents, error: stErr } = await q;
-      if (stErr) return res.status(400).json({ ok: false, error: stErr.message });
-
-      const billsToInsert = [];
-      for (let i = 0; i < (targetStudents || []).length; i++) {
-        const st = targetStudents[i];
-        let matchedClassId = st.class_id ? String(st.class_id) : '';
-
-        if (!matchedClassId && (classesRows || []).length) {
-          const foundCls = (classesRows || []).find((c) => {
-            const cName = String(c.class_name || c.name || '').trim().toLowerCase();
-            const sName = String(c.section_name || c.section || '').trim().toLowerCase();
-            const stCls = String(st.class_name || '').trim().toLowerCase();
-            const stSec = String(st.section_name || '').trim().toLowerCase();
-            return cName === stCls && (!sName || !stSec || sName === stSec);
-          });
-          if (foundCls) matchedClassId = String(foundCls.id);
-        }
-
-        let baseAmt = matchedClassId ? classFeeMap.get(matchedClassId) || 0 : 0;
-        if (!baseAmt && (structsRows || []).length) {
-          const clsInfo = classById.get(matchedClassId);
-          if (clsInfo?.id && classFeeMap.has(String(clsInfo.id))) {
-            baseAmt = classFeeMap.get(String(clsInfo.id)) || 0;
-          }
-        }
-
-        let arrearsAmt = 0;
-        if (includeArrears) {
-          const { data: prevUnpaid } = await supabase
-            .from('fee_bills')
-            .select('balance_amount')
-            .eq('student_id', st.id)
-            .gt('balance_amount', 0);
-          arrearsAmt = (prevUnpaid || []).reduce((s, r) => s + Number(r.balance_amount || 0), 0);
-        }
-
-        const feeAmt = baseAmt + arrearsAmt;
-        if (feeAmt <= 0) continue;
-
-        billsToInsert.push({
-          bill_no: `CHL-${monthKey.replace('-', '')}-${String(st.id).slice(0, 6)}-${i + 1}`,
-          student_id: st.id,
-          family_id: st.family_id || null,
-          billing_month: monthKey,
-          due_date: dueDate || null,
-          gross_amount: feeAmt,
-          discount_amount: 0,
-          net_payable: feeAmt,
-          paid_amount: 0,
-          balance_amount: feeAmt,
-          status: 'Unpaid'
-        });
+    if (error) {
+      // Fallback insert if composite unique constraint is not present
+      const { error: insErr } = await supabase.from('attendance').insert(rows);
+      if (insErr) {
+        return res.status(400).json({ ok: false, error: insErr.message });
       }
-
-      if (!billsToInsert.length) {
-        return res.json({ ok: true, created: 0, message: 'No matching students found.' });
-      }
-
-      const { data: inserted, error: insErr } = await supabase.from('fee_bills').insert(billsToInsert).select();
-      if (insErr) return res.status(400).json({ ok: false, error: insErr.message });
-
-      for (const st of targetStudents || []) {
-        await recalculateStudentFeeAccount(st.id);
-      }
-
-      return res.json({ ok: true, created: (inserted || []).length });
     }
 
-    return res.status(400).json({ ok: false, error: 'Unsupported fee action.' });
+    return res.json({
+      ok: true,
+      message: `Attendance saved for ${rows.length} students on ${formatDateDDMMYYYY(attDate)}.`
+    });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err?.message || 'Fee API error' });
+    return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-app.all('/api/fee/:action', async (req, res) => {
-  const action = String(req.params.action || '').trim();
-  const actorRole = String(req.headers['x-user-role'] || 'Accountant').trim();
-  if (!supabase) return res.status(500).json({ ok: false, error: 'Supabase not configured.' });
-
+// ============================================================================
+// ADMISSION API ROUTES
+// ============================================================================
+app.get('/api/admission/overview', async (req, res) => {
   try {
-    if (action === 'overview' && req.method === 'GET') {
-      const [sessionsRes, familiesRes, studentsRes, parentageRes, headsRes, structRes, accRes, billsRes, payRes, allocRes] = await Promise.all([
-        supabase.from('academic_sessions').select('*').order('opening_date', { ascending: false }),
-        supabase.from('families').select('*').eq('is_deleted', false).order('family_number', { ascending: true }),
-        supabase.from('students').select('*').eq('is_deleted', false).order('full_name', { ascending: true }),
-        supabase.from('student_parentage').select('*'),
-        supabase.from('fee_heads').select('*').eq('is_active', true),
-        supabase.from('class_fee_structures').select('*'),
-        supabase.from('student_fee_accounts').select('*'),
-        supabase.from('fee_bills').select('*').order('created_at', { ascending: false }),
-        supabase.from('fee_payments').select('*').order('created_at', { ascending: false }),
-        supabase.from('fee_payment_allocations').select('*')
-      ]);
-
-      return res.json({
-        ok: true,
-        sessions: sessionsRes.data || [],
-        families: familiesRes.data || [],
-        students: studentsRes.data || [],
-        parentage: parentageRes.data || [],
-        feeHeads: headsRes.data || [],
-        feeStructures: structRes.data || [],
-        accounts: accRes.data || [],
-        bills: billsRes.data || [],
-        payments: payRes.data || [],
-        allocations: allocRes.data || []
+    if (!supabase) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Supabase environment variables are missing.'
       });
     }
 
-    if (action === 'collect_payment' && req.method === 'POST') {
-      const b = req.body || {};
-      const amtReceived = Number(b.amount_received ?? b.amount_paid ?? 0);
-      if (amtReceived <= 0) return res.status(400).json({ ok: false, error: 'Amount must be > 0.' });
+    const safeSelect = async (table) => {
+      const { data, error } = await supabase.from(table).select('*');
+      if (error) return [];
+      return data || [];
+    };
 
-      let studentId = b.student_id || b.studentId || null;
-      let familyId = b.family_id || b.familyId || null;
-      const billId = b.bill_id || b.billId || null;
-      const billNo = b.bill_no || b.billNo || null;
+    const [
+      sessions,
+      seats,
+      families,
+      students,
+      parentage,
+      applications,
+      tests,
+      interviews,
+      feeRecords
+    ] = await Promise.all([
+      safeSelect('admission_sessions'),
+      safeSelect('class_seat_capacity'),
+      safeSelect('families'),
+      safeSelect('students'),
+      safeSelect('student_parentage'),
+      safeSelect('admission_applications'),
+      safeSelect('admission_tests'),
+      safeSelect('admission_interviews'),
+      safeSelect('admission_fee_records')
+    ]);
 
-      if (!studentId && (billId || billNo)) {
-        let q = supabase.from('fee_bills').select('student_id, family_id');
-        q = billId ? q.eq('id', billId) : q.eq('bill_no', billNo);
-        const { data: billRow } = await q.maybeSingle();
-        if (billRow?.student_id) studentId = billRow.student_id;
-        if (!familyId && billRow?.family_id) familyId = billRow.family_id;
-      }
+    return res.json({
+      ok: true,
+      sessions: sessions.length
+        ? sessions
+        : [{ id: '2026-2027', session_code: '2026-2027', opening_date: '2026-04-01', closing_date: '2027-03-31', is_current: true }],
+      seats,
+      families,
+      students,
+      parentage,
+      applications,
+      tests,
+      interviews,
+      feeRecords
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
-      if (!studentId) {
-        return res.status(400).json({ ok: false, error: 'student_id is required.' });
-      }
+app.post('/api/admission/submit_application', async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(400).json({ ok: false, error: 'Supabase is not configured.' });
+    }
+    const body = req.body || {};
+    const appNo = 'APP-' + Date.now().toString().slice(-6);
 
-      const receiptNo = 'RCP-' + new Date().getFullYear() + '-' + String(Math.floor(100000 + Math.random() * 900000));
-      const { data: payRow, error: pErr } = await supabase
-        .from('fee_payments')
+    let familyId = body.family_id || null;
+    if (!familyId && body.father_name) {
+      const fnCode = 'FN-' + String(Math.floor(100 + Math.random() * 899));
+      const { data: famData } = await supabase
+        .from('families')
         .insert({
-          receipt_no: receiptNo,
-          student_id: studentId,
-          family_id: familyId,
-          payment_date: b.payment_date || new Date().toISOString().slice(0, 10),
-          amount_paid: amtReceived,
-          amount_received: amtReceived,
-          payment_method: b.payment_method || 'Cash',
-          status: 'Posted',
-          received_by: actorRole
+          family_number: fnCode,
+          household_head_name: body.father_name,
+          primary_contact: body.father_mobile || '',
+          whatsapp_number: body.father_whatsapp || body.father_mobile || '',
+          household_address: body.present_address || 'Adda 143 Murad, Hasilpur'
         })
         .select()
-        .single();
-
-      if (pErr) return res.status(400).json({ ok: false, error: pErr.message });
-
-      if (studentId) {
-        let rem = amtReceived;
-        const { data: openBills } = await supabase
-          .from('fee_bills')
-          .select('*')
-          .eq('student_id', studentId)
-          .gt('balance_amount', 0)
-          .order('billing_month', { ascending: true });
-
-        for (const ob of openBills || []) {
-          if (rem <= 0) break;
-          const take = Math.min(rem, Number(ob.balance_amount || 0));
-          const newPaid = Number(ob.paid_amount || 0) + take;
-          const newBal = Math.max(0, Number(ob.net_payable || 0) - newPaid);
-          await supabase
-            .from('fee_bills')
-            .update({ paid_amount: newPaid, balance_amount: newBal, status: newBal <= 0 ? 'Paid' : 'Partially Paid' })
-            .eq('id', ob.id);
-
-          await supabase.from('fee_payment_allocations').insert({
-            payment_id: payRow.id,
-            student_id: studentId,
-            bill_id: ob.id,
-            allocated_amount: take,
-            allocation_type: 'bill_payment'
-          });
-          rem -= take;
-        }
-        await recalculateStudentFeeAccount(studentId);
-      }
-
-      return res.json({ ok: true, payment: payRow, receipt_no: receiptNo });
+        .maybeSingle();
+      if (famData) familyId = famData.id;
     }
 
-    return res.status(404).json({ ok: false, error: `Unknown fee action: ${action}` });
+    const { data, error } = await supabase
+      .from('admission_applications')
+      .insert({
+        application_no: appNo,
+        session_id: body.session_id || '2026-2027',
+        family_id: familyId,
+        student_full_name: body.student_full_name,
+        student_urdu_name: body.student_urdu_name || '',
+        gender: body.gender || 'Male',
+        dob: body.dob || null,
+        b_form_number: body.b_form_number || '',
+        present_address: body.present_address || '',
+        father_name: body.father_name || '',
+        father_cnic: body.father_cnic || '',
+        father_mobile: body.father_mobile || '',
+        father_whatsapp: body.father_whatsapp || body.father_mobile || '',
+        mother_name: body.mother_name || '',
+        mother_mobile: body.mother_mobile || '',
+        applying_class: body.applying_class || 'Play Group',
+        applying_section: body.applying_section || 'Butterfly',
+        emergency_contact_name: body.emergency_contact_name || '',
+        emergency_relation: body.emergency_relation || '',
+        emergency_phone: body.emergency_phone || '',
+        status: 'Submitted'
+      })
+      .select()
+      .single();
+
+    if (error) {
+      return res.status(400).json({ ok: false, error: error.message });
+    }
+
+    return res.json({ ok: true, application: data });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err?.message || 'Fee server error' });
+    return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
+app.post('/api/admission/confirm_admission', async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(400).json({ ok: false, error: 'Supabase is not configured.' });
+    }
+    const { application_id, class_name, section_name } = req.body || {};
+    if (!application_id) {
+      return res.status(400).json({ ok: false, error: 'application_id is required.' });
+    }
+
+    const { data: appRow, error: appErr } = await supabase
+      .from('admission_applications')
+      .select('*')
+      .eq('id', application_id)
+      .single();
+
+    if (appErr || !appRow) {
+      return res.status(404).json({ ok: false, error: 'Application not found.' });
+    }
+
+    const studentCode = 'TLZ-' + Date.now().toString().slice(-5);
+    const { data: studentRow, error: stErr } = await supabase
+      .from('students')
+      .insert({
+        student_code: studentCode,
+        admission_no: studentCode,
+        family_id: appRow.family_id || null,
+        full_name: appRow.student_full_name,
+        urdu_name: appRow.student_urdu_name || '',
+        gender: appRow.gender || 'Male',
+        dob: appRow.dob || null,
+        admission_date: new Date().toISOString().slice(0, 10),
+        class_name: class_name || appRow.applying_class || 'Play Group',
+        section_name: section_name || appRow.applying_section || 'Butterfly',
+        phone: appRow.father_whatsapp || appRow.father_mobile || '',
+        address: appRow.present_address || ''
+      })
+      .select()
+      .single();
+
+    if (stErr) {
+      return res.status(400).json({ ok: false, error: stErr.message });
+    }
+
+    await supabase
+      .from('admission_applications')
+      .update({ status: 'Admission Confirmed' })
+      .eq('id', application_id);
+
+    return res.json({ ok: true, student: studentRow });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// FEE COLLECTION API ROUTES
+// ============================================================================
+app.get('/api/fee/overview', async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(400).json({ ok: false, error: 'Supabase is not configured.' });
+    }
+
+    const safeSelect = async (table) => {
+      const { data, error } = await supabase.from(table).select('*');
+      if (error) return [];
+      return data || [];
+    };
+
+    const [students, families, bills, payments, structures, concessions] = await Promise.all([
+      safeSelect('students'),
+      safeSelect('families'),
+      safeSelect('fee_ledger'),
+      safeSelect('fee_payments'),
+      safeSelect('fee_structures'),
+      safeSelect('fee_concessions')
+    ]);
+
+    return res.json({
+      ok: true,
+      students,
+      families,
+      bills,
+      payments,
+      structures,
+      concessions
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/fee/collect_payment', async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(400).json({ ok: false, error: 'Supabase is not configured.' });
+    }
+    const body = req.body || {};
+    const studentId = body.student_id;
+    const amountReceived = Number(body.amount_received || 0);
+
+    if (!studentId || amountReceived <= 0) {
+      return res.status(400).json({ ok: false, error: 'Valid student_id and amount_received are required.' });
+    }
+
+    const receiptNo = 'RCP-' + Date.now().toString().slice(-6);
+    const paymentDate = String(body.payment_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+
+    const { data: paymentRow, error: payErr } = await supabase
+      .from('fee_payments')
+      .insert({
+        receipt_no: receiptNo,
+        student_id: studentId,
+        bill_no: body.bill_no || '',
+        amount_received: amountReceived,
+        payment_method: body.payment_method || 'Cash',
+        payment_date: paymentDate,
+        received_by: req.headers['x-user-name'] || 'Accountant'
+      })
+      .select()
+      .single();
+
+    if (payErr) {
+      return res.status(400).json({ ok: false, error: payErr.message });
+    }
+
+    return res.json({
+      ok: true,
+      receipt_no: receiptNo,
+      payment: paymentRow || { receipt_no: receiptNo, amount_received: amountReceived }
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// SERVER STARTUP & VERCEL EXPORT
+// ============================================================================
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Enterprise School OS running on http://localhost:${PORT}`);
   });
 }
 
