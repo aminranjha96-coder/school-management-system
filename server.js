@@ -2948,8 +2948,15 @@ var fmtPkr = typeof pkrLocal === 'function' ? pkrLocal : (window.pkr || function
       linkBtn.style.opacity = clean ? '1' : '0.55';
     }
   };
-
-  syncWaPanel('');
+populateWaTemplates();
+syncWaPanel('');
+tplFolderSel && tplFolderSel.addEventListener('change', function () {
+  populateWaTemplates();
+  syncWaPanel();
+});
+tplItemSel && tplItemSel.addEventListener('change', function () {
+  syncWaPanel();
+});
   selSt && selSt.addEventListener('change', function () { syncWaPanel(''); });
   selMode && selMode.addEventListener('change', function () { syncWaPanel(); });
   inpPhone && inpPhone.addEventListener('input', function () { syncWaPanel(); });
