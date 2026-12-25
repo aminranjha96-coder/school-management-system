@@ -2846,22 +2846,22 @@ if (tabKey === 'whatsapp') {
     var mode = selMode ? selMode.value : 'reminder';
     var dt = (inpDate && inpDate.value) || ctxW.displayDate || todayDDMMYYYY();
     var cls = [st.class_name, st.section_name].filter(Boolean).join(' - ') || '-';
-
+var fmtPkr = typeof pkrLocal === 'function' ? pkrLocal : (window.pkr || function (n) { return 'PKR ' + Number(n || 0).toLocaleString('en-PK'); });
     var text = mode === 'receipt'
       ? [
           'The Learning Zone System of Education (Adda 143 Murad, Hasilpur)',
           'Fee Payment Receipt (' + (p0.receipt_no || 'RCP-AUTO') + ')',
           'Student: ' + (st.full_name || '-') + ' | Class: ' + cls + ' | FN: ' + fn,
-          'Date: ' + dt + ' | Paid: ' + pkrLocal(paid) + ' | Balance: ' + pkrLocal(bal),
+          'Date: ' + dt + ' | Paid: ' + fmtPkr(paid) + ' | Balance: ' + fmtPkr(bal),
           'محترم والدین! فیس کی وصولی کا شکریہ۔'
-        ].join('\n')
+       ].join('\\n')
       : [
           'The Learning Zone System of Education (Adda 143 Murad, Hasilpur)',
           'Fee Reminder (' + (b0.bill_no || b0.billing_month || 'Current') + ')',
           'Student: ' + (st.full_name || '-') + ' | Class: ' + cls + ' | FN: ' + fn,
-          'Due Date: ' + dt + ' | Payable Balance: ' + pkrLocal(bal),
+          'Due Date: ' + dt + ' | Payable Balance: ' + fmtPkr(bal),
           'محترم والدین! گزارش ہے کہ بقایا فیس مقررہ تاریخ تک ادا فرما دیں۔'
-        ].join('\n');
+       ].join('\\n');
 
     if (boxMsg) boxMsg.value = text;
     if (refTag) refTag.textContent = mode === 'receipt' ? (p0.receipt_no || 'RCP-AUTO') : (b0.bill_no || 'BILL');
@@ -2870,8 +2870,8 @@ if (tabKey === 'whatsapp') {
         '<strong>Student:</strong> ' + escapeHtml(st.full_name || '-') +
         ' &nbsp;|&nbsp; <strong>Class:</strong> ' + escapeHtml(cls) +
         ' &nbsp;|&nbsp; <strong>FN:</strong> ' + escapeHtml(fn) +
-        ' &nbsp;|&nbsp; <strong>Paid:</strong> ' + pkrLocal(paid) +
-        ' &nbsp;|&nbsp; <strong>Balance:</strong> ' + pkrLocal(bal);
+        ' &nbsp;|&nbsp; <strong>Paid:</strong> ' + fmtPkr(paid) +
+        ' &nbsp;|&nbsp; <strong>Balance:</strong> ' + fmtPkr(bal);
     }
 
     var clean = normWa(inpPhone ? inpPhone.value : '');
