@@ -2492,33 +2492,47 @@ const escapeHtml = (v) =>
         '</table>' +
       '</div>';
 
-    const receiptPrintModalHtml =
-      '<div id="tlz-receipt-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;align-items:center;justify-content:center;padding:16px;">' +
-        '<div id="tlz-receipt-sheet" style="width:100%;max-width:560px;background:#fff;border-radius:10px;padding:22px;border:1px solid #cbd5e1;font-family:system-ui,sans-serif;">' +
-          '<div style="display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:10px;">' +
-            '<div><div style="font-size:18px;font-weight:800;">The Learning Zone System of Education</div><div style="font-size:12px;color:#475569;">Adda 143 Murad, Hasilpur &bull; Fee Receipt</div></div>' +
-            '<div style="text-align:right;font-size:12px;"><div><strong>Receipt:</strong> <span id="rcptNo">-</span></div><div><strong>Date:</strong> <span id="rcptDate">' + displayDate + '</span></div></div>' +
+   const receiptPrintModalHtml =
+      '<div id="tlz-receipt-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.62);z-index:9999;align-items:center;justify-content:center;padding:16px;">' +
+        '<div id="tlz-receipt-sheet" style="width:100%;max-width:600px;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #cbd5e1;border-top:6px solid #1e3a8a;border-bottom:4px solid #0f766e;box-shadow:0 20px 45px rgba(15,23,42,.28);font-family:system-ui,-apple-system,sans-serif;">' +
+          '<div style="background:linear-gradient(90deg,#1e3a8a 0%,#0f766e 100%);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;">' +
+            '<div>' +
+              '<div style="font-size:17px;font-weight:800;letter-spacing:.3px;">The Learning Zone System of Education</div>' +
+              '<div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Adda 143 Murad, Hasilpur &bull; Official Fee Payment Receipt</div>' +
+            '</div>' +
+            '<div style="text-align:right;background:rgba(255,255,255,.14);padding:7px 11px;border-radius:8px;font-size:11.5px;line-height:1.45;">' +
+              '<div><strong>Receipt:</strong> <span id="rcptNo">-</span></div>' +
+              '<div><strong>Date:</strong> <span id="rcptDate">' + displayDate + '</span></div>' +
+            '</div>' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0;font-size:13px;">' +
-            '<div><strong>Student:</strong> <span id="rcptStudent">-</span></div>' +
-            '<div><strong>Family No:</strong> <span id="rcptFn">-</span></div>' +
-            '<div><strong>Bill No:</strong> <span id="rcptBill">-</span></div>' +
-            '<div><strong>Method:</strong> <span id="rcptMethod">Cash</span></div>' +
-          '</div>' +
-          '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px;">' +
-            '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Net Fee</td><td id="rcptNet" style="padding:7px;border:1px solid #cbd5e1;text-align:right;">PKR 0</td></tr>' +
-            '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Received</td><td id="rcptPaid" style="padding:7px;border:1px solid #cbd5e1;text-align:right;color:#059669;font-weight:700;">PKR 0</td></tr>' +
-            '<tr><td style="padding:7px;border:1px solid #cbd5e1;">Balance</td><td id="rcptBal" style="padding:7px;border:1px solid #cbd5e1;text-align:right;color:#dc2626;font-weight:700;">PKR 0</td></tr>' +
-          '</table>' +
-          '<div dir="rtl" style="font-size:12px;color:#334155;background:#f8fafc;padding:8px 10px;border-radius:6px;margin-bottom:14px;">والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔</div>' +
-          '<div class="no-print" style="display:flex;gap:8px;justify-content:flex-end;">' +
-            '<button type="button" onclick="window.tlzCopyWhatsAppReceipt()" style="padding:8px 12px;border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:6px;font-weight:600;cursor:pointer;">Copy WhatsApp</button>' +
-            '<button type="button" onclick="window.print()" style="padding:8px 14px;border:none;background:#0f172a;color:#fff;border-radius:6px;font-weight:600;cursor:pointer;">Print Receipt</button>' +
-            '<button type="button" onclick="document.getElementById(\\'tlz-receipt-modal\\').style.display=\\'none\\'" style="padding:8px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;">Close</button>' +
+          '<div style="padding:18px 20px;">' +
+            '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:11px 14px;margin-bottom:14px;font-size:13px;">' +
+              '<div><span style="color:#64748b;">Student:</span> <strong id="rcptStudent">-</strong></div>' +
+              '<div><span style="color:#64748b;">Family No (FN):</span> <strong id="rcptFn">-</strong></div>' +
+              '<div><span style="color:#64748b;">Bill No:</span> <strong id="rcptBill">-</strong></div>' +
+              '<div><span style="color:#64748b;">Payment Mode:</span> <strong id="rcptMethod">Cash</strong></div>' +
+            '</div>' +
+            '<table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:14px;">' +
+              '<thead><tr style="background:#eef2ff;color:#1e3a8a;"><th style="padding:8px 10px;border:1px solid #cbd5e1;text-align:left;">Fee Summary</th><th style="padding:8px 10px;border:1px solid #cbd5e1;text-align:right;width:160px;">Amount</th></tr></thead>' +
+              '<tbody>' +
+                '<tr><td style="padding:8px 10px;border:1px solid #cbd5e1;">Net Fee Payable</td><td id="rcptNet" style="padding:8px 10px;border:1px solid #cbd5e1;text-align:right;font-weight:600;">PKR 0</td></tr>' +
+                '<tr style="background:#f0fdf4;"><td style="padding:8px 10px;border:1px solid #cbd5e1;font-weight:700;color:#065f46;">Amount Received</td><td id="rcptPaid" style="padding:8px 10px;border:1px solid #cbd5e1;text-align:right;color:#059669;font-weight:800;">PKR 0</td></tr>' +
+                '<tr><td style="padding:8px 10px;border:1px solid #cbd5e1;font-weight:700;">Remaining Balance</td><td id="rcptBal" style="padding:8px 10px;border:1px solid #cbd5e1;text-align:right;color:#b91c1c;font-weight:800;">PKR 0</td></tr>' +
+              '</tbody>' +
+            '</table>' +
+            '<div dir="rtl" style="font-size:12.5px;color:#1e293b;background:#f8fafc;border-right:4px solid #0f766e;padding:9px 12px;border-radius:6px;margin-bottom:16px;">والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-top:6px;margin-bottom:14px;font-size:12px;color:#475569;">' +
+              '<div>System Generated Official Receipt &bull; Valid with Stamp</div>' +
+              '<div style="min-width:165px;text-align:center;border-top:1.5px solid #334155;padding-top:4px;font-weight:700;color:#0f172a;">Accountant / Principal</div>' +
+            '</div>' +
+            '<div class="no-print" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid #e2e8f0;padding-top:12px;">' +
+              '<button type="button" onclick="window.tlzCopyWhatsAppReceipt()" style="padding:8px 13px;border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:7px;font-weight:700;cursor:pointer;">Copy WhatsApp</button>' +
+              '<button type="button" onclick="window.print()" style="padding:8px 15px;border:none;background:#1e3a8a;color:#fff;border-radius:7px;font-weight:700;cursor:pointer;">Print Receipt</button>' +
+              '<button type="button" onclick="document.getElementById(\\'tlz-receipt-modal\\').style.display=\\'none\\'" style="padding:8px 13px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:7px;font-weight:600;cursor:pointer;">Close</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
-
     const activeFeeTab = appState.feeTab || 'dashboard';
     const feeTabsHtml = FEE_TABS.map(([id, label]) => {
       const isAct = activeFeeTab === id;
