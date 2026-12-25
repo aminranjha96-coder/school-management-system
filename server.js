@@ -2799,7 +2799,8 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           '<button type="button" id="waCopyMsgBtn" style="padding:7px 12px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:7px;font-weight:700;cursor:pointer;">Copy Message</button>' +
           '<a id="waOpenLinkBtn" href="#" target="_blank" rel="noopener" style="padding:7px 14px;background:#16a34a;color:#fff;border-radius:7px;text-decoration:none;font-weight:700;font-size:13px;">Send on WhatsApp</a>' +
           '<button type="button" onclick="window.print()" style="padding:7px 12px;border:1px solid #1e3a8a;background:#eff6ff;color:#1e3a8a;border-radius:7px;font-weight:700;cursor:pointer;">Print Slip</button>' +
-        '</div>' +
+        '</div>' +'<button type="button" id="waQueueDefaultersBtn" style="padding:7px 12px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:7px;font-weight:700;cursor:pointer;">Queue Defaulters</button>' +
+      '<button type="button" id="waNextQueueBtn" style="padding:7px 12px;border:1px solid #1d4ed8;background:#eff6ff;color:#1d4ed8;border-radius:7px;font-weight:700;cursor:pointer;">Next in Queue</button>' +
       '</div>' +
 
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:12px;">' +
@@ -2839,6 +2840,17 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           '<span id="waSlipRefTag" style="color:#1e3a8a;font-weight:700;">' + escapeHtml(firstPay.receipt_no || firstBill.bill_no || 'SLIP') + '</span>' +
         '</div>' +
         '<div id="waSlipSummaryText">Select a student to preview slip details.</div>' +
+      '</div>' +
+      '<div id="waQueueBar" style="margin-top:10px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:none;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<strong id="waQueueStatus" style="font-size:13px;color:#0f172a;">Queue: 0</strong>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<button type="button" id="waMarkSentBtn" style="padding:5px 10px;border:none;background:#16a34a;color:#fff;border-radius:6px;font-size:12px;cursor:pointer;">Mark Sent & Next</button>' +
+            '<button type="button" id="waSkipQueueBtn" style="padding:5px 10px;border:1px solid #94a3b8;background:#fff;color:#334155;border-radius:6px;font-size:12px;cursor:pointer;">Skip</button>' +
+            '<button type="button" id="waClearQueueBtn" style="padding:5px 10px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:6px;font-size:12px;cursor:pointer;">Clear</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="waQueueList" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;font-size:12px;"></div>' +
       '</div>' +
     '</div>'
   );
