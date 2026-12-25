@@ -2812,6 +2812,17 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
             '<option value="receipt">Payment Receipt (رسیدِ ادائیگی)</option>' +
           '</select>' +
         '</label>' +
+        '<label style="font-size:12px;font-weight:600;">Template Folder' +
+        '<select id="waTplFolderSel" style="width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<option value="fee">Fee</option>' +
+          '<option value="general">General</option>' +
+          '<option value="admission">Admission</option>' +
+          '<option value="ptm">Parents Meeting</option>' +
+        '</select>' +
+      '</label>' +
+      '<label style="font-size:12px;font-weight:600;">Saved SMS Template' +
+        '<select id="waTplItemSel" style="width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></select>' +
+      '</label>' +
         '<label style="font-size:12px;font-weight:600;">WhatsApp Number' +
           '<input id="waFeePhoneInp" type="text" placeholder="03XXXXXXXXX" style="width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
         '</label>' +
@@ -2868,7 +2879,21 @@ if (tabKey === 'whatsapp') {
   var copyBtn = panel.querySelector('#waCopyMsgBtn');
   var refTag = panel.querySelector('#waSlipRefTag');
   var sumBox = panel.querySelector('#waSlipSummaryText');
+var tplFolderSel = panel.querySelector('#waTplFolderSel');
+var tplItemSel = panel.querySelector('#waTplItemSel');
 
+var populateWaTemplates = function () {
+  var store = window.tlzGetSmsTemplates ? window.tlzGetSmsTemplates() : {};
+  var fKey = (tplFolderSel && tplFolderSel.value) || 'fee';
+  var items = Array.isArray(store[fKey]) ? store[fKey] : [];
+  if (tplItemSel) {
+    tplItemSel.innerHTML =
+      '<option value="">-- Default Mode Text --</option>' +
+      items.map(function (t, i) {
+        return '<option value="' + fKey + ':' + i + '">' + escapeHtml(t.title || ('Template ' + (i + 1))) + '</option>';
+      }).join('');
+  }
+};
   var syncWaPanel = function (seedPhone) {
     var sid = selSt ? selSt.value : '';
     var st = stMap[sid] || {};
