@@ -3111,7 +3111,50 @@ tplItemSel && tplItemSel.addEventListener('change', function () {
     window.__TLZ_WA_QIDX = 0;
     paintQueue();
   };
+document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('#waQueueAllBtn') : null;
+    if (!btn) return;
+    var ctx = window.__TLZ_RECEIPT_CTX || {};
+    var students = ctx.students || {};
+    var families = ctx.families || {};
+    var bills = ctx.bills || [];
+    var sums = {};
 
+    bills.forEach(function (b) {
+      var sid = String(b.student_id || '');
+      if (!sid) return;
+      var net = Number(b.net_amount != null ? b.net_amount : (b.amount || 0));
+      var paid = Number(b.paid_amount || 0);
+      sums[sid] = (sums[sid] || 0) + Math.max(0, Number(b._balance != null ? b._balance : (net - paid)));
+    });
+
+    var list = Object.keys(students).map(function (sid) {
+      var st = students[sid] || {};
+      var fam = families[st.family_id] || {};
+      var rawPhone = st.whatsapp_number || st.phone || fam.whatsapp_number || fam.phone || '';
+      var bal = sums[sid] || 0;
+      return {
+        student_id: sid,
+        label: (st.full_name || sid) + (bal > 0 ? ' (' + bal + ')' : ' (Paid)'),
+        phone: typeof normWa === 'function' ? normWa(rawPhone) : rawPhone,
+        status: 'pending'
+      };
+    });
+
+    if (!list.length && selSt) {
+      list = Array.prototype.slice.call(selSt.options || []).filter(function (o) { return o.value; }).map(function (o) {
+        return { student_id: o.value, label: o.textContent.trim(), phone: '', status: 'pending' };
+      });
+    }
+
+    window.__TLZ_WA_QUEUE = list;
+    window.__TLZ_WA_QIDX = 0;
+    if (typeof paintQueue === 'function') paintQueue();
+    var bar = document.getElementById('waQueueBar');
+    if (bar && list.length) bar.style.display = 'block';
+    if (list.length && typeof pickQueue === 'function') pickQueue(0);
+    else if (!list.length) alert('No students found in queue.');
+  });
   paintQueue();
 }
       const slipSel = document.getElementById('slipStudentSelect');
