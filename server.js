@@ -2720,7 +2720,75 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
         def_month: '9-Defaulter Month Wise — Month-wise Aging',
         def_family: '10-Defaulter Family Wise — Family (FN) Arrears',
         reports: '11-Collection Reports — Daily & Monthly Collection' + reportsPanelHtml,
-        whatsapp: '12-WhatsApp Reminder & Receipt — Fee Notice & Payment Slip',
+     whatsapp: (function () {
+  var ctx = window.__TLZ_RECEIPT_CTX || {};
+  var studentsList = Array.isArray(ctx.students) ? ctx.students : Object.values(ctx.students || {});
+  var famMap = ctx.families || {};
+  var billsList = Array.isArray(ctx.bills) ? ctx.bills : Object.values(ctx.bills || {});
+  var payList = Array.isArray(ctx.payments) ? ctx.payments : Object.values(ctx.payments || {});
+  var defDate = ctx.displayDate || todayDDMMYYYY();
+
+  var opts = studentsList.map(function (s) {
+    var fam = famMap[s.family_id] || {};
+    var fn = fam.family_number || s.family_number || s.family_code || '';
+    var cls = [s.class_name, s.section_name].filter(Boolean).join(' - ');
+    return (
+      '<option value="' + escapeHtml(s.id) + '">' +
+      escapeHtml(s.full_name || 'Student') +
+      (cls ? ' (' + escapeHtml(cls) + ')' : '') +
+      (fn ? ' [' + escapeHtml(fn) + ']' : '') +
+      '</option>'
+    );
+  }).join('');
+
+  var firstId = studentsList[0] ? studentsList[0].id : '';
+  var firstBill = billsList.find(function (b) { return String(b.student_id) === String(firstId); }) || {};
+  var firstPay = payList.find(function (p) { return String(p.student_id) === String(firstId); }) || {};
+
+  return (
+    '<div style="display:grid;gap:12px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+        '<div>' +
+          '<strong>12-WhatsApp Reminder &amp; Receipt</strong>' +
+          '<div style="font-size:12px;color:#64748b;">The Learning Zone System of Education — Adda 143 Murad, Hasilpur</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<button type="button" id="waCopyMsgBtn" style="padding:7px 12px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:7px;font-weight:700;cursor:pointer;">Copy Message</button>' +
+          '<a id="waOpenLinkBtn" href="#" target="_blank" rel="noopener" style="padding:7px 14px;background:#16a34a;color:#fff;border-radius:7px;text-decoration:none;font-weight:700;font-size:13px;">Send on WhatsApp</a>' +
+          '<button type="button" onclick="window.print()" style="padding:7px 12px;border:1px solid #1e3a8a;background:#eff6ff;color:#1e3a8a;border-radius:7px;font-weight:700;cursor:pointer;">Print Slip</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:12px;">' +
+        '<label style="font-size:12px;font-weight:600;">Student' +
+          '<select id="waFeeStudentSel" style="width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' + opts + '</select>' +
+        '</label>' +
+        '<label style="font-size:12px;font-weight:600;">Message Type' +
+          '<select id="waFeeModeSel" style="width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
+            '<option value="reminder">Fee Reminder (بقایا یاد دہانی)</option>' +
+            '<option value="receipt">Payment Receipt (رسیدِ ادائیگی)</option>' +
+          '</select>' +
+        '</label>' +
+        '<label style="font-size:12px;font-weight:600;">WhatsApp Number' +
+          '<input id="waFeePhoneInp" type="text" placeholder="03XXXXXXXXX" style="width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+        '</label>' +
+        '<label style="font-size:12px;font-weight:600;">Due / Payment Date' +
+          '<input id="waFeeDateInp" type="text" value="' + escapeHtml(fmtDmy(firstPay.payment_date || firstBill.due_date || defDate)) + '" style="width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+        '</label>' +
+      '</div>' +
+
+      '<textarea id="waFeeMessageBox" rows="10" style="width:100%;padding:10px;border:1px solid #86efac;border-radius:8px;font-size:12.5px;line-height:1.6;background:#f0fdf4;"></textarea>' +
+
+      '<div id="feePrintableArea" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:12px;font-size:12.5px;">' +
+        '<div style="display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding-bottom:6px;margin-bottom:8px;">' +
+          '<strong>Payment / Reminder Slip Preview</strong>' +
+          '<span id="waSlipRefTag" style="color:#1e3a8a;font-weight:700;">' + escapeHtml(firstPay.receipt_no || firstBill.bill_no || 'SLIP') + '</span>' +
+        '</div>' +
+        '<div id="waSlipSummaryText">Select a student to preview slip details.</div>' +
+      '</div>' +
+    '</div>'
+  );
+})(),
         student_ledger: buildStudentLedgerHtml(appState.feeLedgerStudentId)
       };
       panel.innerHTML =
@@ -2735,7 +2803,102 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
           renderFeeSubPanel('student_ledger');
         });
       }
+if (tabKey === 'whatsapp') {
+  var ctxW = window.__TLZ_RECEIPT_CTX || {};
+  var stMap = ctxW.students || {};
+  var famMapW = ctxW.families || {};
+  var billsW = ctxW.bills || [];
+  var paysW = ctxW.payments || [];
 
+  var normWa = function (raw) {
+    var d = String(raw || '').replace(/[^\d]/g, '');
+    if (/^03\d{9}$/.test(d)) return '92' + d.slice(1);
+    return /^923\d{9}$/.test(d) ? d : '';
+  };
+
+  var selSt = panel.querySelector('#waFeeStudentSel');
+  var selMode = panel.querySelector('#waFeeModeSel');
+  var inpPhone = panel.querySelector('#waFeePhoneInp');
+  var inpDate = panel.querySelector('#waFeeDateInp');
+  var boxMsg = panel.querySelector('#waFeeMessageBox');
+  var linkBtn = panel.querySelector('#waOpenLinkBtn');
+  var copyBtn = panel.querySelector('#waCopyMsgBtn');
+  var refTag = panel.querySelector('#waSlipRefTag');
+  var sumBox = panel.querySelector('#waSlipSummaryText');
+
+  var syncWaPanel = function (seedPhone) {
+    var sid = selSt ? selSt.value : '';
+    var st = stMap[sid] || {};
+    var fam = famMapW[st.family_id] || {};
+    var fn = fam.family_number || st.family_number || st.family_code || '-';
+    var stBills = billsW.filter(function (b) { return String(b.student_id) === String(sid); });
+    var stPays = paysW.filter(function (p) { return String(p.student_id) === String(sid); });
+    var b0 = stBills[0] || {};
+    var p0 = stPays[0] || {};
+
+    if (typeof seedPhone === 'string') {
+      inpPhone.value = st.father_whatsapp || st.father_mobile || fam.whatsapp_number || fam.primary_contact || '';
+    }
+
+    var net = Number(b0._net != null ? b0._net : (b0.net_payable || b0.net_amount || 0));
+    var paid = Number(p0.amount_received != null ? p0.amount_received : (p0.amount_paid || b0._paid || 0));
+    var bal = Math.max(0, Number(b0._balance != null ? b0._balance : (net - paid)));
+    var mode = selMode ? selMode.value : 'reminder';
+    var dt = (inpDate && inpDate.value) || ctxW.displayDate || todayDDMMYYYY();
+    var cls = [st.class_name, st.section_name].filter(Boolean).join(' - ') || '-';
+
+    var text = mode === 'receipt'
+      ? [
+          'The Learning Zone System of Education (Adda 143 Murad, Hasilpur)',
+          'Fee Payment Receipt (' + (p0.receipt_no || 'RCP-AUTO') + ')',
+          'Student: ' + (st.full_name || '-') + ' | Class: ' + cls + ' | FN: ' + fn,
+          'Date: ' + dt + ' | Paid: ' + pkrLocal(paid) + ' | Balance: ' + pkrLocal(bal),
+          'محترم والدین! فیس کی وصولی کا شکریہ۔'
+        ].join('\n')
+      : [
+          'The Learning Zone System of Education (Adda 143 Murad, Hasilpur)',
+          'Fee Reminder (' + (b0.bill_no || b0.billing_month || 'Current') + ')',
+          'Student: ' + (st.full_name || '-') + ' | Class: ' + cls + ' | FN: ' + fn,
+          'Due Date: ' + dt + ' | Payable Balance: ' + pkrLocal(bal),
+          'محترم والدین! گزارش ہے کہ بقایا فیس مقررہ تاریخ تک ادا فرما دیں۔'
+        ].join('\n');
+
+    if (boxMsg) boxMsg.value = text;
+    if (refTag) refTag.textContent = mode === 'receipt' ? (p0.receipt_no || 'RCP-AUTO') : (b0.bill_no || 'BILL');
+    if (sumBox) {
+      sumBox.innerHTML =
+        '<strong>Student:</strong> ' + escapeHtml(st.full_name || '-') +
+        ' &nbsp;|&nbsp; <strong>Class:</strong> ' + escapeHtml(cls) +
+        ' &nbsp;|&nbsp; <strong>FN:</strong> ' + escapeHtml(fn) +
+        ' &nbsp;|&nbsp; <strong>Paid:</strong> ' + pkrLocal(paid) +
+        ' &nbsp;|&nbsp; <strong>Balance:</strong> ' + pkrLocal(bal);
+    }
+
+    var clean = normWa(inpPhone ? inpPhone.value : '');
+    if (linkBtn) {
+      linkBtn.href = clean ? 'https://wa.me/' + clean + '?text=' + encodeURIComponent(text) : '#';
+      linkBtn.style.opacity = clean ? '1' : '0.55';
+    }
+  };
+
+  syncWaPanel('');
+  selSt && selSt.addEventListener('change', function () { syncWaPanel(''); });
+  selMode && selMode.addEventListener('change', function () { syncWaPanel(); });
+  inpPhone && inpPhone.addEventListener('input', function () { syncWaPanel(); });
+  inpDate && inpDate.addEventListener('input', function () { syncWaPanel(); });
+  boxMsg && boxMsg.addEventListener('input', function () {
+    var clean = normWa(inpPhone ? inpPhone.value : '');
+    if (linkBtn) linkBtn.href = clean ? 'https://wa.me/' + clean + '?text=' + encodeURIComponent(boxMsg.value) : '#';
+  });
+  copyBtn && copyBtn.addEventListener('click', function () {
+    var val = boxMsg ? boxMsg.value : '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val).then(function () { alert('WhatsApp message copied!'); });
+    } else {
+      alert(val);
+    }
+  });
+}
       const slipSel = document.getElementById('slipStudentSelect');
       if (slipSel) {
         slipSel.addEventListener('change', (e) => {
