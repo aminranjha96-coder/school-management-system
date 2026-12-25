@@ -973,26 +973,22 @@ window.tlzOpenReceipt = function (pid, ov) {
   setTxt('rcptBal', 'PKR ' + bal.toLocaleString('en-PK'));
 var noteEl = document.getElementById('rcptNote');
   if (noteEl) {
-    if (net > 0 && bal === 0) {
-      noteEl.textContent =
-        'محترم والدین!\n\nآپ کے تعاون، اعتماد اور بروقت فیس کی ادائیگی کا تہہ دل سے شکریہ۔';
-      noteEl.style.background = '#ecfdf5';
-      noteEl.style.borderRightColor = '#059669';
-      noteEl.style.color = '#065f46';
-    } else if (paid > 0 && bal > 0) {
-      noteEl.textContent =
-        'محترم والدین!\n\nآپ کی جانب سے فیس کی جزوی ادائیگی کا شکریہ۔ آپ کی ادا کردہ رقم وصول کر لی گئی ہے، تاہم کچھ فیس ابھی بقایا ہے۔\n\nآپ سے گزارش ہے کہ بقایا رقم بھی جلد از جلد جمع کروا دیں تاکہ اسکول کے مالی معاملات باقاعدگی سے جاری رہ سکیں۔\n\nآپ کے تعاون کا شکریہ!';
-      noteEl.style.background = '#fffbeb';
-      noteEl.style.borderRightColor = '#d97706';
-      noteEl.style.color = '#92400e';
-    } else {
-      noteEl.textContent =
-        'محترم والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔';
-      noteEl.style.background = '#f8fafc';
-      noteEl.style.borderRightColor = '#0f766e';
-      noteEl.style.color = '#1e293b';
-    }
-  }
+   if (net > 0 && bal === 0) {
+        noteEl.textContent = 'محترم والدین!\n\nآپ کے تعاون، اعتماد اور بروقت فیس کی ادائیگی کا تہہ دل سے شکریہ۔';
+        noteEl.style.background = '#ecfdf5';
+        noteEl.style.borderRightColor = '#059669';
+        noteEl.style.color = '#065f46';
+      } else if (paid > 0 && bal > 0) {
+        noteEl.textContent = 'محترم والدین!\n\nآپ کی جانب سے فیس کی جزوی ادائیگی کا شکریہ۔ آپ کی ادا کردہ رقم وصول کر لی گئی ہے، تاہم کچھ فیس ابھی بقایا ہے۔\n\nآپ سے گزارش ہے کہ بقایا رقم بھی جلد از جلد جمع کروا دیں تاکہ اسکول کے مالی معاملات باقاعدگی سے جاری رہ سکیں۔\n\nآپ کے تعاون کا شکریہ!';
+        noteEl.style.background = '#fffbeb';
+        noteEl.style.borderRightColor = '#d97706';
+        noteEl.style.color = '#92400e';
+      } else {
+        noteEl.textContent = 'والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔';
+        noteEl.style.background = '#f8fafc';
+        noteEl.style.borderRightColor = '#0f766e';
+        noteEl.style.color = '#1e293b';
+      }  }
   var modal = document.getElementById('tlz-receipt-modal');
   if (modal) modal.style.display = 'flex';
 };
