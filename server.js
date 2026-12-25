@@ -971,7 +971,28 @@ window.tlzOpenReceipt = function (pid, ov) {
   setTxt('rcptNet', 'PKR ' + net.toLocaleString('en-PK'));
   setTxt('rcptPaid', 'PKR ' + paid.toLocaleString('en-PK'));
   setTxt('rcptBal', 'PKR ' + bal.toLocaleString('en-PK'));
-
+var noteEl = document.getElementById('rcptNote');
+  if (noteEl) {
+    if (net > 0 && bal === 0) {
+      noteEl.textContent =
+        'محترم والدین!\n\nآپ کے تعاون، اعتماد اور بروقت فیس کی ادائیگی کا تہہ دل سے شکریہ۔';
+      noteEl.style.background = '#ecfdf5';
+      noteEl.style.borderRightColor = '#059669';
+      noteEl.style.color = '#065f46';
+    } else if (paid > 0 && bal > 0) {
+      noteEl.textContent =
+        'محترم والدین!\n\nآپ کی جانب سے فیس کی جزوی ادائیگی کا شکریہ۔ آپ کی ادا کردہ رقم وصول کر لی گئی ہے، تاہم کچھ فیس ابھی بقایا ہے۔\n\nآپ سے گزارش ہے کہ بقایا رقم بھی جلد از جلد جمع کروا دیں تاکہ اسکول کے مالی معاملات باقاعدگی سے جاری رہ سکیں۔\n\nآپ کے تعاون کا شکریہ!';
+      noteEl.style.background = '#fffbeb';
+      noteEl.style.borderRightColor = '#d97706';
+      noteEl.style.color = '#92400e';
+    } else {
+      noteEl.textContent =
+        'محترم والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔';
+      noteEl.style.background = '#f8fafc';
+      noteEl.style.borderRightColor = '#0f766e';
+      noteEl.style.color = '#1e293b';
+    }
+  }
   var modal = document.getElementById('tlz-receipt-modal');
   if (modal) modal.style.display = 'flex';
 };
@@ -2544,8 +2565,7 @@ const escapeHtml = (v) =>
                 '<tr><td style="padding:8px 10px;border:1px solid #cbd5e1;font-weight:700;">Remaining Balance</td><td id="rcptBal" style="padding:8px 10px;border:1px solid #cbd5e1;text-align:right;color:#b91c1c;font-weight:800;">PKR 0</td></tr>' +
               '</tbody>' +
             '</table>' +
-            '<div dir="rtl" style="font-size:12.5px;color:#1e293b;background:#f8fafc;border-right:4px solid #0f766e;padding:9px 12px;border-radius:6px;margin-bottom:16px;">والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔</div>' +
-            '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-top:6px;margin-bottom:14px;font-size:12px;color:#475569;">' +
+'<div id="rcptNote" dir="rtl" style="font-size:12.5px;color:#1e293b;background:#f8fafc;border-right:4px solid #0f766e;padding:9px 12px;border-radius:6px;margin-bottom:16px;white-space:pre-line;">والدین/سرپرست: فیس کی وصولی موصول ہو گئی ہے۔ بقایا رقم مقررہ تاریخ تک ادا فرما دیں، شکریہ۔</div>' +            '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-top:6px;margin-bottom:14px;font-size:12px;color:#475569;">' +
               '<div>System Generated Official Receipt &bull; Valid with Stamp</div>' +
               '<div style="min-width:165px;text-align:center;border-top:1.5px solid #334155;padding-top:4px;font-weight:700;color:#0f172a;">Accountant / Principal</div>' +
             '</div>' +
