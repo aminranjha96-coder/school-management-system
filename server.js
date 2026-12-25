@@ -1080,7 +1080,49 @@ window.tlzSubmitStudentPay = async function () {
     receipt_no: data.payment && data.payment.receipt_no ? data.payment.receipt_no : data.receipt_no
   });
 };
+window.TLZ_DEFAULT_SMS_TEMPLATES = {
+  general: [
+    { id: 'gen_holiday', title: 'Holiday / Notice', body: 'محترم والدین! دی لرننگ زون اسکول (اڈہ 143 مراد، حاصل پور) میں {due_date} کو چھٹی ہے۔' },
+    { id: 'gen_diary', title: 'Diary & Attendance', body: 'السلام علیکم {student_name} ({class_name} | FN: {fn}) کے والدین، ڈائری اور حاضری کا خیال رکھیں۔' }
+  ],
+  admission: [
+    { id: 'adm_confirm', title: 'Admission Confirmed', body: 'خوش آمدید! {student_name} کا داخلہ {class_name} میں منظور ہو گیا ہے (FN: {fn})۔ رابطہ: 03018559907۔' },
+    { id: 'adm_test', title: 'Test / Interview', body: 'محترم والدین! {student_name} کے ٹیسٹ/انٹرویو کے لیے {due_date} کو تشریف لائیں۔' }
+  ],
+  ptm: [
+    { id: 'ptm_invite', title: 'PTM Invitation', body: 'محترم والدین! {due_date} کو {class_name} کی پیرنٹس میٹنگ ہے؛ {student_name} (FN: {fn}) کے لیے ضرور آئیں۔' },
+    { id: 'ptm_thanks', title: 'PTM Follow-up', body: 'PTM میں شرکت کا شکریہ۔ {student_name} کی تعلیمی بہتری کے لیے رابطے میں رہیں۔' }
+  ],
+  fee: [
+    { id: 'fee_soft', title: 'Soft Reminder', body: 'محترم والدین! {student_name} ({class_name} | FN: {fn}) کے بل {bill_no} کی فیس {balance} {due_date} تک ادا کریں۔' },
+    { id: 'fee_empathetic', title: 'Empathetic / Flexible', body: 'محترم والدین! بقایا {balance} ({due_date}) درکار ہے؛ مجبوری کی صورت میں آفس سے رابطہ کریں۔' },
+    { id: 'fee_firm', title: 'Overdue Notice', body: 'فوری نوٹس: {student_name} (FN: {fn}) کے بل {bill_no} پر بقایا {balance} باقی ہے۔' },
+    { id: 'fee_partial', title: 'Partial Paid', body: 'جزوی ادائیگی {paid} موصول ہوئی؛ {student_name} کا بقایا {balance} جلد جمع کروائیں۔' },
+    { id: 'fee_paid', title: 'Full Receipt', body: 'فیس {paid} مکمل وصول ہو گئی ({student_name} | رسید: {bill_no})۔ شکریہ۔' }
+  ]
+};
 
+window.tlzGetSmsTemplates = function () {
+  try {
+    var raw = localStorage.getItem('tlz_sms_templates_v1');
+    var parsed = raw ? JSON.parse(raw) : null;
+    return Object.assign({}, window.TLZ_DEFAULT_SMS_TEMPLATES, parsed || {});
+  } catch (_) {
+    return Object.assign({}, window.TLZ_DEFAULT_SMS_TEMPLATES);
+  }
+};
+
+window.tlzApplySmsPlaceholders = function (tpl, data) {
+  var d = data || {};
+  return String(tpl || '')
+    .replace(/\{student_name\}/g, d.student_name || '-')
+    .replace(/\{class_name\}/g, d.class_name || '-')
+    .replace(/\{fn\}/g, d.fn || '-')
+    .replace(/\{bill_no\}/g, d.bill_no || '-')
+    .replace(/\{due_date\}/g, d.due_date || '-')
+    .replace(/\{paid\}/g, d.paid || 'PKR 0')
+    .replace(/\{balance\}/g, d.balance || 'PKR 0');
+};
 window.renderSchoolModule = async function renderSchoolModule(key, container, appState) {
   // ==========================================================================
   // 3. ATTENDANCE MODULE
@@ -1097,6 +1139,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
     const recentAtt = bundleRes.recentAttendance || [];
     const allStaff = bundleRes.staff || (await fetchJsonRows('staff'));
     const allLeaves = bundleRes.leaves || (await fetchJsonRows('leave_requests'));
+  
 
     const classList = Array.isArray(dbClasses) && dbClasses.length ? dbClasses : PRESET_CLASSES;
     if (!appState.attSelectedClass && classList.length) {
@@ -3114,7 +3157,53 @@ var fmtPkr = typeof pkrLocal === 'function' ? pkrLocal : (window.pkr || function
     });
     return;
   }
+if (key === 'sms_template') {
+    var folder = appState.smsFolder || 'fee';
+    var store = window.tlzGetSmsTemplates();
+    var list = Array.isArray(store[folder]) ? store[folder] : [];
+    var folderLabels = { general: 'General', admission: 'Admission', ptm: 'Parents Meeting', fee: 'Fee' };
 
+    container.innerHTML =
+      '<div class="card">' +
+        '<h3 style="margin-top:0;">11. SMS Template Folders</h3>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
+          Object.keys(folderLabels).map(function (k) {
+            var active = k === folder;
+            return '<button type="button" data-sms-folder="' + k + '" style="padding:7px 14px;border-radius:7px;border:1px solid #1d4ed8;background:' + (active ? '#1d4ed8' : '#fff') + ';color:' + (active ? '#fff' : '#0f172a') + ';font-weight:700;cursor:pointer;">' + folderLabels[k] + '</button>';
+          }).join('') +
+        '</div>' +
+        '<form id="smsTplForm" style="display:grid;gap:10px;margin-bottom:16px;">' +
+          '<input name="title" placeholder="Template Title (e.g. 10th Reminder)" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<textarea name="body" rows="3" required placeholder="Use {student_name}, {class_name}, {fn}, {bill_no}, {due_date}, {paid}, {balance}" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;direction:rtl;"></textarea>' +
+          '<button type="submit" style="width:fit-content;padding:8px 16px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Save in ' + folderLabels[folder] + '</button>' +
+        '</form>' +
+        list.map(function (t) {
+          return '<div style="padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;background:#f8fafc;"><strong>' + escapeHtml(t.title) + '</strong><div style="margin-top:4px;direction:rtl;font-size:13px;">' + escapeHtml(t.body) + '</div></div>';
+        }).join('') +
+      '</div>';
+
+    container.querySelectorAll('[data-sms-folder]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        appState.smsFolder = btn.getAttribute('data-sms-folder');
+        window.renderSchoolModule('sms_template', container, appState);
+      });
+    });
+
+    container.querySelector('#smsTplForm')?.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(e.target);
+      var nextStore = window.tlzGetSmsTemplates();
+      nextStore[folder] = nextStore[folder] || [];
+      nextStore[folder].unshift({
+        id: 'custom_' + Date.now(),
+        title: String(fd.get('title') || '').trim(),
+        body: String(fd.get('body') || '').trim()
+      });
+      localStorage.setItem('tlz_sms_templates_v1', JSON.stringify(nextStore));
+      window.renderSchoolModule('sms_template', container, appState);
+    });
+    return;
+  }
   // ==========================================================================
   // 12. SETTINGS MODULE
   // ==========================================================================
