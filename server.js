@@ -2930,7 +2930,23 @@ var fmtPkr = typeof pkrLocal === 'function' ? pkrLocal : (window.pkr || function
           'Due Date: ' + dt + ' | Payable Balance: ' + fmtPkr(bal),
           'محترم والدین! گزارش ہے کہ بقایا فیس مقررہ تاریخ تک ادا فرما دیں۔'
        ].join('\\n');
-
+var chosenTpl = tplItemSel ? tplItemSel.value : '';
+if (chosenTpl && window.tlzApplySmsPlaceholders) {
+  var parts = chosenTpl.split(':');
+  var store = window.tlzGetSmsTemplates ? window.tlzGetSmsTemplates() : {};
+  var tplObj = (store[parts[0]] || [])[Number(parts[1])];
+  if (tplObj && tplObj.body) {
+    text = window.tlzApplySmsPlaceholders(tplObj.body, {
+      student_name: st.full_name || '-',
+      class_name: cls,
+      fn: fn,
+      bill_no: (b0 && b0.bill_no) || (p0 && p0.receipt_no) || '-',
+      due_date: dt,
+      paid: fmtPkr(paid),
+      balance: fmtPkr(bal)
+    });
+  }
+}
     if (boxMsg) boxMsg.value = text;
     if (refTag) refTag.textContent = mode === 'receipt' ? (p0.receipt_no || 'RCP-AUTO') : (b0.bill_no || 'BILL');
     if (sumBox) {
