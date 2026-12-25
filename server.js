@@ -915,7 +915,32 @@ window.tlzQuickFillBill = function (sid, bn, bal) {
   var a = document.getElementById('spAmount');
   if (a) a.value = bal > 0 ? bal : '';
 };
+window.tlzPrintBillReceipt = function (billId, billNo, studentId) {
+  var ctx = window.__TLZ_RECEIPT_CTX || {};
+  var bills = ctx.bills || [];
+  var payments = ctx.payments || [];
+  var b = bills.find(function (x) {
+    return (billId && String(x.id) === String(billId)) || (billNo && String(x.bill_no) === String(billNo));
+  }) || {};
+  var p = payments.find(function (x) {
+    return (b.id && String(x.bill_id) === String(b.id)) || (b.bill_no && String(x.bill_no) === String(b.bill_no)) || (studentId && String(x.student_id) === String(studentId));
+  }) || {};
 
+  var paidVal = Number(p.amount_received != null ? p.amount_received : (p.amount_paid != null ? p.amount_paid : (b._paid || 0)));
+  window.tlzOpenReceipt(p.id || '', {
+    id: p.id || '',
+    bill_id: b.id || billId || '',
+    bill_no: b.bill_no || billNo || '',
+    student_id: b.student_id || studentId || '',
+    receipt_no: p.receipt_no || ('RCP-' + (b.bill_no || 'AUTO')),
+    payment_date: p.payment_date || ctx.todayIso || new Date().toISOString().slice(0, 10),
+    payment_method: p.payment_method || 'Cash',
+    amount_received: paidVal
+  });
+  setTimeout(function () {
+    window.print();
+  }, 150);
+};
 window.tlzOpenReceipt = function (pid, ov) {
   var ctx = window.__TLZ_RECEIPT_CTX || {};
   var p = ov || (ctx.payments || []).find(function (x) { return String(x.id) === String(pid); }) || {};
@@ -2485,8 +2510,7 @@ const escapeHtml = (v) =>
                 '<td style="padding:8px;border-bottom:1px solid #e2e8f0;">' + pkr(b._net) + '</td>' +
                 '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#059669;">' + pkr(b._paid) + '</td>' +
                 '<td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#dc2626;">' + pkr(b._balance) + '</td>' +
-                '<td style="padding:8px;border-bottom:1px solid #e2e8f0;"><button type="button" onclick="window.tlzQuickFillBill(\\'' + String(b.student_id || '') + '\\',\\'' + String(b.bill_no || '') + '\\',' + b._balance + ')" style="padding:4px 9px;border:1px solid #059669;background:#ecfdf5;color:#065f46;border-radius:5px;cursor:pointer;">Pay Balance</button></td>' +
-              '</tr>';
+'<td style="padding:8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;"><button type="button" onclick="window.tlzQuickFillBill(\\'' + String(b.student_id || '') + '\\',\\'' + String(b.bill_no || '') + '\\',' + b._balance + ')" style="padding:4px 9px;border:1px solid #059669;background:#ecfdf5;color:#065f46;border-radius:5px;cursor:pointer;margin-right:6px;">Pay Balance</button><button type="button" onclick="window.tlzPrintBillReceipt(\\'' + String(b.id || '') + '\\',\\'' + String(b.bill_no || '') + '\\',\\'' + String(b.student_id || '') + '\\')" style="padding:4px 9px;border:1px solid #1e3a8a;background:#eff6ff;color:#1e3a8a;border-radius:5px;font-weight:600;cursor:pointer;">Print Receipt</button></td>' +              '</tr>';
             }).join('') || '<tr><td colspan="6" style="padding:10px;">No bills found.</td></tr>') +
           '</tbody>' +
         '</table>' +
