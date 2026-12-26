@@ -3093,14 +3093,22 @@ tplItemSel && tplItemSel.addEventListener('change', function () {
     if (!window.__TLZ_WA_QUEUE.length) return;
     pickQueue((window.__TLZ_WA_QIDX + 1) % window.__TLZ_WA_QUEUE.length);
   };
-  if (mBtn) mBtn.onclick = function () {
+ if (mBtn) mBtn.onclick = function () {
     var q = window.__TLZ_WA_QUEUE;
-    if (!q.length) return;
-    q[window.__TLZ_WA_QIDX].status = 'sent';
-    var next = q.findIndex(function (x, i) { return i > window.__TLZ_WA_QIDX && x.status !== 'sent'; });
+    if (!q || !q.length) return;
+    var curIdx = Math.min(Math.max(Number(window.__TLZ_WA_QIDX) || 0, 0), q.length - 1);
+    if (q[curIdx]) q[curIdx].status = 'sent';
+    var next = q.findIndex(function (x, i) { return i > curIdx && x.status !== 'sent'; });
     if (next === -1) next = q.findIndex(function (x) { return x.status !== 'sent'; });
-    if (next !== -1) pickQueue(next);
-    else { paintQueue(); alert('All queued reminders marked as sent.'); }
+    if (next !== -1) {
+      pickQueue(next);
+    } else {
+      window.__TLZ_WA_QIDX = curIdx;
+      paintQueue();
+      setTimeout(function () {
+        alert('All queued reminders marked as sent.');
+      }, 30);
+    }
   };
   if (sBtn) sBtn.onclick = function () {
     if (!window.__TLZ_WA_QUEUE.length) return;
