@@ -489,7 +489,7 @@ app.get('/', (req, res) => {
     <div id="moduleContainer"></div>
   </main>
   <script src="/app.js"></script>
-  <script src="/module-renderer.js"></script>
+ <script src="/exam-module-inline.js"></script>
 </body>
 </html>`);
 });
@@ -3523,7 +3523,7 @@ if (key === 'exam') {
 `;
 const EXAM_MODULE_JS = `
 (function () {
-  const EXAM_KEY = 'tlz_exam_suite_v2';
+  const EXAM_KEY = 'tlz_exam_suite_v3';
   const PRESET_SECTIONS = {
     'Play Group': ['Butterfly', 'Rainbow', 'Dolphin'],
     'Nursery': ['Butterfly', 'Rainbow', 'Dolphin'],
@@ -3540,18 +3540,20 @@ const EXAM_MODULE_JS = `
     'Class 10': ['Biology', 'Computer']
   };
 
-  function exEsc(v) {
-    return String(v == null ? '' : v)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function todayDMY() {
+    if (typeof todayDDMMYYYY === 'function') return todayDDMMYYYY();
+    const d = new Date();
+    return String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
   }
-  function exNum(v) {
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function num(v) {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
   }
-  function exGrade(pct) {
+  function gradeOf(pct) {
     if (pct >= 80) return 'A+';
     if (pct >= 70) return 'A';
     if (pct >= 60) return 'B';
@@ -3559,346 +3561,521 @@ const EXAM_MODULE_JS = `
     if (pct >= 40) return 'D';
     return 'F';
   }
-  function normWa(raw) {
-    const d = String(raw || '').replace(/[^\\d]/g, '');
-    if (/^03\\d{9}$/.test(d)) return '92' + d.slice(1);
-    return /^923\\d{9}$/.test(d) ? d : '';
+  function badge(status) {
+    const s = String(status || '').toUpperCase();
+    const map = {
+      'PASS': 'background:#dcfce7;color:#166534;',
+      'FAIL': 'background:#fee2e2;color:#991b1b;',
+      'ABSENT': 'background:#fef3c7;color:#92400e;',
+      'ACTIVE': 'background:#dbeafe;color:#1e40af;',
+      'LOCKED': 'background:#fee2e2;color:#991b1b;',
+      'DRAFT': 'background:#f1f5f9;color:#475569;'
+    };
+    return '<span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;' + (map[s] || map.DRAFT) + '">' + esc(s) + '</span>';
   }
+
   function defaultState() {
-    const today = typeof todayDDMMYYYY === 'function' ? todayDDMMYYYY() : '26-12-2026';
+    const d = todayDMY();
     return {
       tab: 'dashboard',
-      sessionCode: '2026-2027',
-      termName: 'First Term Exam',
-      examDate: today,
-      className: 'Class 5',
-      sectionName: 'Limelight',
-      search: '',
+      term: 'First Term',
+      className: 'Class 4',
+      sectionName: 'Rose',
+      subjectName: 'English',
+      awardView: 'single_subject', // single_subject | combine_subject | single_class_section | class_all_sections
+      awardEmpty: false,
+      reportMode: 'first_term', // first_term | second_term | final_term | complete_award
       selectedStudentId: '',
-      datesheet: [
-        { subject: 'English', date: today, day: 'Saturday', max: 100 },
-        { subject: 'Urdu', date: today, day: 'Monday', max: 100 },
-        { subject: 'Mathematics', date: today, day: 'Tuesday', max: 100 }
+      search: '',
+      adminOverride: false,
+      terms: [
+        { id: 't1', name: 'First Term', start: d, end: d, status: 'Active' },
+        { id: 't2', name: 'Second Term', start: d, end: d, status: 'Draft' },
+        { id: 't3', name: 'Final Term', start: d, end: d, status: 'Draft' }
       ],
       subjects: [
-        { name: 'English', max: 100, pass: 40 },
-        { name: 'Urdu', max: 100, pass: 40 },
-        { name: 'Mathematics', max: 100, pass: 40 },
-        { name: 'Science / Physics', max: 100, pass: 40 }
+        { className: 'Class 4', name: 'English', total: 100, pass: 40, duration: '2 Hours' },
+        { className: 'Class 4', name: 'Urdu', total: 100, pass: 40, duration: '2 Hours' },
+        { className: 'Class 4', name: 'Mathematics', total: 100, pass: 40, duration: '2 Hours' },
+        { className: 'Class 4', name: 'Science', total: 100, pass: 40, duration: '2 Hours' }
       ],
-      records: [],
-      waPhone: ''
+      datesheet: [
+        { term: 'First Term', className: 'Class 4', date: d, day: 'Saturday', time: '09:00 AM', subject: 'English', room: 'Room 01 / Morning' },
+        { term: 'First Term', className: 'Class 4', date: d, day: 'Monday', time: '09:00 AM', subject: 'Urdu', room: 'Room 01 / Morning' },
+        { term: 'First Term', className: 'Class 4', date: d, day: 'Tuesday', time: '09:00 AM', subject: 'Mathematics', room: 'Room 01 / Morning' }
+      ],
+      // marks[i] = { id, term, className, sectionName, rollNo, studentName, fatherName, fn, subject, obtained, total, absent, remarks, locked, audit: [] }
+      marks: []
     };
   }
+
   function loadState() {
     try {
-      if (window.__TLZ_EXAM_SUITE && typeof window.__TLZ_EXAM_SUITE === 'object') {
-        return Object.assign(defaultState(), window.__TLZ_EXAM_SUITE);
-      }
+      if (window.__TLZ_EXAM_V3) return Object.assign(defaultState(), window.__TLZ_EXAM_V3);
       const raw = window.localStorage ? window.localStorage.getItem(EXAM_KEY) : null;
       if (raw) {
         const merged = Object.assign(defaultState(), JSON.parse(raw) || {});
-        window.__TLZ_EXAM_SUITE = merged;
+        window.__TLZ_EXAM_V3 = merged;
         return merged;
       }
     } catch (_) {}
     const def = defaultState();
-    window.__TLZ_EXAM_SUITE = def;
+    window.__TLZ_EXAM_V3 = def;
     return def;
   }
-  function saveState(next) {
-    const merged = Object.assign(defaultState(), next || {});
-    window.__TLZ_EXAM_SUITE = merged;
+  function saveState(st) {
+    window.__TLZ_EXAM_V3 = st;
     try {
-      if (window.localStorage) window.localStorage.setItem(EXAM_KEY, JSON.stringify(merged));
+      if (window.localStorage) window.localStorage.setItem(EXAM_KEY, JSON.stringify(st));
     } catch (_) {}
-    return merged;
+    return st;
   }
 
-  async function syncFromSupabase(st) {
+  async function syncStudents(st) {
     try {
-      const res = await fetch('/?api=data&table=results');
+      const res = await fetch('/?api=data&table=students');
       const json = await res.json();
-      if (res.ok && Array.isArray(json.rows) && json.rows.length && !st.records.length) {
-        st.records = json.rows.map((r, i) => {
-          const tot = exNum(r.total_marks || r.total || 100) || 100;
-          const obt = exNum(r.obtained_marks || r.marks || 0);
-          const pct = exNum(r.percentage) || Number(((obt / tot) * 100).toFixed(1));
-          return {
-            id: r.id || ('db_' + i),
-            roll_no: r.roll_no || String(i + 1),
-            student_name: r.student_name || r.name || 'Student',
-            family_code: r.family_code || '',
-            class_name: r.class_name || st.className,
-            section_name: r.section_name || st.sectionName,
-            term_name: r.term_name || st.termName,
-            obtained_marks: obt,
-            total_marks: tot,
-            percentage: pct,
-            grade: r.grade || exGrade(pct),
-            remarks: r.remarks || '',
-            subjects: Array.isArray(r.subjects_json) ? r.subjects_json : []
-          };
-        });
-        saveState(st);
-      }
+      if (res.ok && Array.isArray(json.rows)) st._students = json.rows;
     } catch (_) {}
+    if (!Array.isArray(st._students)) st._students = [];
   }
 
-  function rankRecords(records) {
-    const sorted = [...records].sort((a, b) => exNum(b.percentage) - exNum(a.percentage));
-    return sorted.map((r, idx) => Object.assign({}, r, { position: idx + 1 }));
+  function studentsFor(st, includeAllSections) {
+    return (st._students || []).filter((s) => {
+      const cls = s.class_name || s.class || '';
+      const sec = s.section_name || s.section || '';
+      if (cls && cls !== st.className) return false;
+      if (!includeAllSections && sec && sec !== st.sectionName) return false;
+      return true;
+    });
   }
 
-  window.renderExamModule = window.renderTlzExamFallback = async function renderExamModule(container) {
+  function classSubjects(st) {
+    const list = (st.subjects || []).filter((s) => s.className === st.className);
+    return list.length ? list : [{ className: st.className, name: 'English', total: 100, pass: 40, duration: '2 Hours' }];
+  }
+
+  function schoolHeaderHtml(subtitle) {
+    return (
+      '<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #1e3a8a;padding-bottom:10px;margin-bottom:12px;">' +
+        '<div style="display:flex;align-items:center;gap:12px;">' +
+          '<div style="width:50px;height:50px;border-radius:10px;background:#1e3a8a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;">TLZ</div>' +
+          '<div>' +
+            '<div style="font-size:18px;font-weight:900;color:#1e3a8a;">THE LEARNING ZONE SCHOOL</div>' +
+            '<div style="font-size:12px;color:#475569;">Adda 143 Murad, Hasilpur &bull; Strong To Achieve Excellence Together</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="text-align:right;font-size:12px;color:#0f172a;">' +
+          '<div style="font-weight:800;">' + esc(subtitle) + '</div>' +
+          '<div>Date: ' + esc(todayDMY()) + '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildStudentSummaries(st, termFilter, includeAllSections) {
+    const subs = classSubjects(st);
+    const map = {};
+    (st.marks || []).forEach((m) => {
+      if (termFilter && m.term !== termFilter) return;
+      if (m.className !== st.className) return;
+      if (!includeAllSections && m.sectionName !== st.sectionName) return;
+      const key = m.rollNo + '|' + m.studentName;
+      if (!map[key]) {
+        map[key] = {
+          rollNo: m.rollNo, studentName: m.studentName, fatherName: m.fatherName || '',
+          fn: m.fn || '', className: m.className, sectionName: m.sectionName,
+          bySub: {}, obtained: 0, total: 0, absentCount: 0, remarks: m.remarks || ''
+        };
+      }
+      map[key].bySub[m.subject] = m;
+      map[key].obtained += m.absent ? 0 : num(m.obtained);
+      map[key].total += num(m.total);
+      if (m.absent) map[key].absentCount += 1;
+      if (m.remarks) map[key].remarks = m.remarks;
+    });
+    const list = Object.values(map).map((r) => {
+      const pct = r.total ? Number(((r.obtained / r.total) * 100).toFixed(1)) : 0;
+      const status = r.absentCount > 0 && r.obtained === 0 ? 'Absent' : (pct >= 40 ? 'Pass' : 'Fail');
+      return Object.assign(r, { pct, grade: gradeOf(pct), status });
+    });
+    list.sort((a, b) => b.pct - a.pct);
+    return list.map((r, i) => Object.assign(r, { rank: i + 1 }));
+  }
+
+  window.renderExamModule = async function renderExamModule(container) {
     const st = loadState();
-    await syncFromSupabase(st);
-    const ranked = rankRecords(st.records || []);
-    if (!st.selectedStudentId && ranked[0]) st.selectedStudentId = String(ranked[0].id);
+    await syncStudents(st);
+    const subs = classSubjects(st);
+    if (!subs.some((s) => s.name === st.subjectName)) st.subjectName = subs[0].name;
 
-    const totalExamined = ranked.length;
-    const passedCount = ranked.filter((r) => exNum(r.percentage) >= 40).length;
-    const passPct = totalExamined ? Math.round((passedCount / totalExamined) * 100) : 0;
-    const avgPct = totalExamined
-      ? (ranked.reduce((s, r) => s + exNum(r.percentage), 0) / totalExamined).toFixed(1)
-      : '0.0';
-    const topper = ranked[0] ? ranked[0].student_name + ' (' + ranked[0].percentage + '%)' : 'N/A';
+    const termObj = st.terms.find((t) => t.name === st.term) || st.terms[0];
+    const isLocked = termObj && termObj.status === 'Locked' && !st.adminOverride;
 
     const tabs = [
       ['dashboard', '0-Dashboard'],
-      ['terms', '1-Terms & Datesheet'],
-      ['subjects', '2-Subjects & Max Marks'],
-      ['entry', '3-Marks Entry'],
-      ['gazette', '4-Tabulation Sheet'],
-      ['dmc', '5-Report Card / DMC'],
-      ['whatsapp', '6-WhatsApp Summary']
+      ['schedule', '1-Exam Schedule'],
+      ['datesheet', '2-Date Sheet'],
+      ['slip', '3-Roll Number Slip'],
+      ['award', '4-Award List'],
+      ['add', '5-Add Marks'],
+      ['update', '6-Update Marks'],
+      ['view', '7-View Marks'],
+      ['reports', '8-Reports']
     ];
 
-    const classOpts = Object.keys(PRESET_SECTIONS)
-      .map((c) => '<option value="' + exEsc(c) + '"' + (st.className === c ? ' selected' : '') + '>' + exEsc(c) + '</option>')
-      .join('');
+    const classOpts = Object.keys(PRESET_SECTIONS).map((c) => '<option value="' + esc(c) + '"' + (st.className === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
     const secs = PRESET_SECTIONS[st.className] || ['General'];
-    const secOpts = secs
-      .map((s) => '<option value="' + exEsc(s) + '"' + (st.sectionName === s ? ' selected' : '') + '>' + exEsc(s) + '</option>')
-      .join('');
+    if (!secs.includes(st.sectionName)) st.sectionName = secs[0];
+    const secOpts = secs.map((s) => '<option value="' + esc(s) + '"' + (st.sectionName === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
+    const termOpts = st.terms.map((t) => '<option value="' + esc(t.name) + '"' + (st.term === t.name ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('');
+    const subOpts = subs.map((s) => '<option value="' + esc(s.name) + '"' + (st.subjectName === s.name ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
+
+    const termMarks = (st.marks || []).filter((m) => m.term === st.term);
+    const termPapers = (st.datesheet || []).filter((d) => d.term === st.term && d.className === st.className);
+    const summaries = buildStudentSummaries(st, st.term, false);
+    const expectedEntries = Math.max(summaries.length || studentsFor(st, false).length, 1) * subs.length;
+    const enteredCount = termMarks.filter((m) => m.className === st.className && m.sectionName === st.sectionName).length;
+    const enteredPct = Math.min(100, Math.round((enteredCount / expectedEntries) * 100));
+    const pendingEntries = Math.max(0, expectedEntries - enteredCount);
+    const passCount = summaries.filter((r) => r.status === 'Pass').length;
+    const passPct = summaries.length ? Math.round((passCount / summaries.length) * 100) : 0;
+    const distCount = summaries.filter((r) => r.grade === 'A+').length;
+    const absentCount = termMarks.filter((m) => m.absent).length;
 
     let body = '';
+
+    // 0-DASHBOARD
     if (st.tab === 'dashboard') {
       body =
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px;">' +
-          '<div style="background:#1e3a8a;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;">EXAMINED</div><div style="font-size:24px;font-weight:800;">' + totalExamined + '</div></div>' +
-          '<div style="background:#047857;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;">PASS RATE</div><div style="font-size:24px;font-weight:800;">' + passPct + '%</div></div>' +
-          '<div style="background:#0f766e;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;">AVERAGE %</div><div style="font-size:24px;font-weight:800;">' + avgPct + '%</div></div>' +
-          '<div style="background:#b45309;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;">1ST POSITION</div><div style="font-size:15px;font-weight:800;margin-top:6px;">' + exEsc(topper) + '</div></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">' +
+          '<div style="background:#1e3a8a;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;opacity:.85;">TOTAL EXAMS / TERMS</div><div style="font-size:24px;font-weight:800;">' + st.terms.length + '</div></div>' +
+          '<div style="background:#0369a1;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;opacity:.85;">SCHEDULED PAPERS</div><div style="font-size:24px;font-weight:800;">' + termPapers.length + '</div></div>' +
+          '<div style="background:#0f766e;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;opacity:.85;">MARKS ENTERED</div><div style="font-size:24px;font-weight:800;">' + enteredPct + '%</div></div>' +
+          '<div style="background:#b45309;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;opacity:.85;">PENDING ENTRIES</div><div style="font-size:24px;font-weight:800;">' + pendingEntries + '</div></div>' +
+          '<div style="background:#15803d;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;opacity:.85;">OVERALL PASS %</div><div style="font-size:24px;font-weight:800;">' + passPct + '%</div></div>' +
+          '<div style="background:#6d28d9;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;opacity:.85;">A+ / DISTINCTION</div><div style="font-size:24px;font-weight:800;">' + distCount + '</div></div>' +
+          '<div style="background:#b91c1c;color:#fff;padding:12px;border-radius:10px;"><div style="font-size:11px;opacity:.85;">ABSENTEE COUNT</div><div style="font-size:24px;font-weight:800;">' + absentCount + '</div></div>' +
         '</div>' +
-        '<h4>Top Positions Preview</h4>' +
-        '<table><thead><tr><th>Pos</th><th>Roll</th><th>Student</th><th>FN</th><th>Marks</th><th>%</th><th>Grade</th></tr></thead><tbody>' +
-        (ranked.slice(0, 10).map((r) =>
-          '<tr><td><strong>#' + r.position + '</strong></td><td>' + exEsc(r.roll_no) + '</td><td><strong>' + exEsc(r.student_name) + '</strong></td><td>' + exEsc(r.family_code || '-') + '</td><td>' + r.obtained_marks + '/' + r.total_marks + '</td><td>' + r.percentage + '%</td><td><strong>' + exEsc(r.grade) + '</strong></td></tr>'
-        ).join('') || '<tr><td colspan="7" style="text-align:center;color:#64748b;">3-Marks Entry tab se marks add karein.</td></tr>') +
-        '</tbody></table>';
-    } else if (st.tab === 'terms') {
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">' +
+          '<strong style="margin-right:6px;">Quick Actions:</strong>' +
+          '<button type="button" data-extab="add" style="padding:7px 12px;border:none;border-radius:7px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">+ Add Marks</button>' +
+          '<button type="button" data-extab="datesheet" style="padding:7px 12px;border:none;border-radius:7px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Print Date Sheet</button>' +
+          '<button type="button" data-extab="slip" style="padding:7px 12px;border:none;border-radius:7px;background:#6d28d9;color:#fff;font-weight:700;cursor:pointer;">Print Roll Number Slip</button>' +
+          '<button type="button" data-extab="award" style="padding:7px 12px;border:none;border-radius:7px;background:#b45309;color:#fff;font-weight:700;cursor:pointer;">Complete Award List</button>' +
+        '</div>';
+
+    // 1-EXAM SCHEDULE
+    } else if (st.tab === 'schedule') {
       body =
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:12px;">' +
-          '<input id="exSessionInp" value="' + exEsc(st.sessionCode) + '" placeholder="Session" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<input id="exTermInp" value="' + exEsc(st.termName) + '" placeholder="Term Name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<input id="exDateInp" value="' + exEsc(st.examDate) + '" placeholder="DD-MM-YYYY" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<button type="button" id="exSaveTermBtn" style="padding:8px 12px;border:none;border-radius:6px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Save Term</button>' +
-        '</div>' +
-        '<table><thead><tr><th>Subject</th><th>Date (DD-MM-YYYY)</th><th>Day</th><th>Max Marks</th></tr></thead><tbody>' +
-        st.datesheet.map((d) => '<tr><td>' + exEsc(d.subject) + '</td><td>' + exEsc(d.date) + '</td><td>' + exEsc(d.day) + '</td><td>' + d.max + '</td></tr>').join('') +
-        '</tbody></table>';
-    } else if (st.tab === 'subjects') {
+        '<div style="display:grid;gap:14px;">' +
+          '<form id="exTermForm" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">' +
+            '<label style="font-size:12px;">Term<input name="name" placeholder="e.g. First Term" required style="display:block;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></label>' +
+            '<label style="font-size:12px;">Start (DD-MM-YYYY)<input name="start" value="' + esc(todayDMY()) + '" style="display:block;padding:7px;border:1px solid #cbd5e1;border-radius:6px;width:130px;"></label>' +
+            '<label style="font-size:12px;">End (DD-MM-YYYY)<input name="end" value="' + esc(todayDMY()) + '" style="display:block;padding:7px;border:1px solid #cbd5e1;border-radius:6px;width:130px;"></label>' +
+            '<label style="font-size:12px;">Status<select name="status" style="display:block;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"><option>Draft</option><option selected>Active</option><option>Locked</option></select></label>' +
+            '<button type="submit" style="padding:8px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Save Term</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Term Name</th><th>Start Date</th><th>End Date</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+            st.terms.map((t, i) => '<tr><td><strong>' + esc(t.name) + '</strong></td><td>' + esc(t.start) + '</td><td>' + esc(t.end) + '</td><td>' + badge(t.status) + '</td><td><button type="button" data-tlock="' + i + '" style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:5px;cursor:pointer;">Toggle Lock</button></td></tr>').join('') +
+          '</tbody></table>' +
+          '<h4>Subjects & Marks Policy (' + esc(st.className) + ')</h4>' +
+          '<form id="exSubForm" style="display:flex;flex-wrap:wrap;gap:8px;">' +
+            '<input name="name" placeholder="Subject Name" required style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
+            '<input name="total" type="number" value="100" required style="width:95px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" title="Total Marks">' +
+            '<input name="pass" type="number" value="40" required style="width:95px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" title="Passing Marks">' +
+            '<input name="duration" value="2 Hours" style="width:110px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" placeholder="Duration">' +
+            '<button type="submit" style="padding:7px 14px;border:none;border-radius:6px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">+ Add Subject</button>' +
+          '</form>' +
+          '<table><thead><tr><th>Subject</th><th>Total Marks</th><th>Passing Marks</th><th>Duration</th></tr></thead><tbody>' +
+            subs.map((s) => '<tr><td><strong>' + esc(s.name) + '</strong></td><td>' + s.total + '</td><td>' + s.pass + '</td><td>' + esc(s.duration || '2 Hours') + '</td></tr>').join('') +
+          '</tbody></table>' +
+        '</div>';
+
+    // 2-DATE SHEET
+    } else if (st.tab === 'datesheet') {
+      const ds = (st.datesheet || []).filter((d) => d.term === st.term && d.className === st.className);
+      const waText = [
+        'The Learning Zone School — Date Sheet (' + st.term + ')',
+        'Class: ' + st.className,
+        ...ds.map((d) => d.date + ' (' + d.day + ') | ' + d.time + ' | ' + d.subject + ' | ' + d.room)
+      ].join('\\n');
       body =
-        '<form id="exSubForm" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
-          '<input name="name" placeholder="Subject Name (e.g. Physics)" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<input name="max" type="number" value="100" required style="width:100px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<input name="pass" type="number" value="40" required style="width:100px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<button type="submit" style="padding:8px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Add Subject</button>' +
+        '<form id="exDsForm" class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
+          '<input name="date" value="' + esc(todayDMY()) + '" placeholder="DD-MM-YYYY" required style="width:120px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input name="day" placeholder="Day" value="Monday" required style="width:105px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input name="time" value="09:00 AM" required style="width:105px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input name="subject" placeholder="Subject" required style="width:140px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input name="room" value="Room 01 / Morning" style="width:150px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<button type="submit" style="padding:7px 12px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">+ Add Paper</button>' +
+          '<button type="button" id="exPrintBtn" style="padding:7px 12px;border:none;border-radius:6px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print A4 Date Sheet</button>' +
+          '<a href="https://wa.me/?text=' + encodeURIComponent(waText) + '" target="_blank" style="padding:7px 12px;border-radius:6px;background:#16a34a;color:#fff;font-weight:700;text-decoration:none;">WhatsApp Share</a>' +
         '</form>' +
-        '<table><thead><tr><th>#</th><th>Subject</th><th>Max Marks</th><th>Pass Marks</th></tr></thead><tbody>' +
-        st.subjects.map((s, i) => '<tr><td>' + (i + 1) + '</td><td><strong>' + exEsc(s.name) + '</strong></td><td>' + s.max + '</td><td>' + s.pass + '</td></tr>').join('') +
+        '<div id="examPrintableArea" class="card">' +
+          schoolHeaderHtml('DATE SHEET — ' + st.term.toUpperCase() + ' (' + st.className + ')') +
+          '<table><thead><tr><th>Date</th><th>Day</th><th>Time</th><th>Subject</th><th>Room / Shift</th></tr></thead><tbody>' +
+            (ds.map((d) => '<tr><td>' + esc(d.date) + '</td><td>' + esc(d.day) + '</td><td>' + esc(d.time) + '</td><td><strong>' + esc(d.subject) + '</strong></td><td>' + esc(d.room) + '</td></tr>').join('') || '<tr><td colspan="5" style="text-align:center;">No papers scheduled yet.</td></tr>') +
+          '</tbody></table>' +
+          '<div style="display:flex;justify-content:space-between;margin-top:34px;font-size:12.5px;"><div>Controller Examinations</div><div style="border-top:1px solid #0f172a;padding-top:4px;min-width:170px;text-align:center;"><strong>Muhammad Amin</strong><br>Principal Signature</div></div>' +
+        '</div>';
+
+    // 3-ROLL NUMBER SLIP
+    } else if (st.tab === 'slip') {
+      const ds = (st.datesheet || []).filter((d) => d.term === st.term && d.className === st.className);
+      const stuList = studentsFor(st, false);
+      const slipStudents = stuList.length
+        ? stuList.map((s, i) => ({ rollNo: s.roll_no || (st.className.replace(/\\D/g, '') + '-' + String(i + 1).padStart(2, '0')), name: s.student_name || s.name || 'Student', father: s.father_name || '-' }))
+        : [{ rollNo: '4-01', name: 'Sample Student', father: 'Father Name' }];
+      const chosen = st.selectedStudentId ? slipStudents.filter((s) => s.rollNo === st.selectedStudentId) : slipStudents;
+      body =
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
+          '<select id="exSlipSel" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;"><option value="">All Class Students (Batch Print)</option>' + slipStudents.map((s) => '<option value="' + esc(s.rollNo) + '"' + (st.selectedStudentId === s.rollNo ? ' selected' : '') + '>' + esc(s.rollNo + ' — ' + s.name) + '</option>').join('') + '</select>' +
+          '<button type="button" id="exPrintBtn" style="padding:7px 14px;border:none;border-radius:6px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print Roll Number Slip(s)</button>' +
+        '</div>' +
+        '<div id="examPrintableArea" style="display:grid;gap:14px;">' +
+          chosen.map((s) =>
+            '<div style="border:2px solid #1e3a8a;border-radius:10px;padding:14px;page-break-inside:avoid;">' +
+              schoolHeaderHtml('ROLL NUMBER SLIP — ' + st.term.toUpperCase()) +
+              '<div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:10px;">' +
+                '<div style="font-size:13px;line-height:1.7;"><strong>Roll No:</strong> ' + esc(s.rollNo) + '<br><strong>Student Name:</strong> ' + esc(s.name) + '<br><strong>Father Name:</strong> ' + esc(s.father) + '<br><strong>Class / Section:</strong> ' + esc(st.className + ' — ' + st.sectionName) + '</div>' +
+                '<div style="width:92px;height:105px;border:1px dashed #64748b;display:flex;align-items:center;justify-content:center;font-size:11px;color:#64748b;">Photo</div>' +
+              '</div>' +
+              '<table><thead><tr><th>Date</th><th>Day</th><th>Time</th><th>Subject</th><th>Room</th></tr></thead><tbody>' +
+                (ds.map((d) => '<tr><td>' + esc(d.date) + '</td><td>' + esc(d.day) + '</td><td>' + esc(d.time) + '</td><td>' + esc(d.subject) + '</td><td>' + esc(d.room) + '</td></tr>').join('') || '<tr><td colspan="5">Date sheet pending</td></tr>') +
+              '</tbody></table>' +
+              '<div style="font-size:11.5px;color:#334155;margin-top:8px;"><strong>Instructions:</strong> Reach examination hall 15 minutes before time. Bring your own stationery &amp; this slip daily.</div>' +
+            '</div>'
+          ).join('') +
+        '</div>';
+
+    // 4-AWARD LIST (4 SUB-VIEWS)
+    } else if (st.tab === 'award') {
+      const av = st.awardView;
+      const includeAll = av === 'class_all_sections';
+      const rows = buildStudentSummaries(st, st.term, includeAll);
+      let tableHtml = '';
+      if (av === 'single_subject') {
+        tableHtml = '<table><thead><tr><th>Roll</th><th>Student Name</th><th>Total</th><th>Obtained</th><th>Status</th><th>Signature</th></tr></thead><tbody>' +
+          (rows.map((r) => {
+            const sm = r.bySub[st.subjectName] || {};
+            const val = st.awardEmpty ? '' : (sm.absent ? 'A' : (sm.obtained != null ? sm.obtained : ''));
+            return '<tr><td>' + esc(r.rollNo) + '</td><td><strong>' + esc(r.studentName) + '</strong></td><td>' + (sm.total || 100) + '</td><td>' + esc(val) + '</td><td>' + (st.awardEmpty ? '' : (sm.absent ? badge('Absent') : '')) + '</td><td style="width:110px;"></td></tr>';
+          }).join('') || '<tr><td colspan="6" style="text-align:center;">No records found.</td></tr>') +
         '</tbody></table>';
-    } else if (st.tab === 'entry') {
+      } else {
+        tableHtml = '<table><thead><tr><th>Pos</th><th>Roll</th><th>Student Name</th>' + (includeAll ? '<th>Section</th>' : '') + subs.map((s) => '<th>' + esc(s.name) + '</th>').join('') + '<th>Total</th><th>%</th><th>Grade</th></tr></thead><tbody>' +
+          (rows.map((r) =>
+            '<tr><td>#' + r.rank + '</td><td>' + esc(r.rollNo) + '</td><td><strong>' + esc(r.studentName) + '</strong></td>' +
+            (includeAll ? '<td>' + esc(r.sectionName) + '</td>' : '') +
+            subs.map((s) => { const sm = r.bySub[s.name]; return '<td>' + (st.awardEmpty ? '' : (sm ? (sm.absent ? 'A' : sm.obtained) : '-')) + '</td>'; }).join('') +
+            '<td><strong>' + (st.awardEmpty ? '' : r.obtained + '/' + r.total) + '</strong></td><td>' + (st.awardEmpty ? '' : r.pct + '%') + '</td><td>' + (st.awardEmpty ? '' : r.grade) + '</td></tr>'
+          ).join('') || '<tr><td colspan="' + (subs.length + (includeAll ? 7 : 6)) + '" style="text-align:center;">No records found.</td></tr>') +
+        '</tbody></table>';
+      }
       body =
-        '<form id="exEntryForm" style="display:grid;gap:10px;">' +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center;">' +
+          [['single_subject','1. Single Subject'],['combine_subject','2. Combine Subject'],['single_class_section','3. Single Class & Section'],['class_all_sections','4. Single Class (All Sections)']].map(([id,l]) => '<button type="button" data-av="' + id + '" style="padding:6px 10px;border-radius:6px;border:1px solid #cbd5e1;background:' + (av===id?'#0f766e':'#f8fafc') + ';color:' + (av===id?'#fff':'#0f172a') + ';font-size:12px;font-weight:600;cursor:pointer;">' + l + '</button>').join('') +
+          '<label style="margin-left:8px;font-size:12px;font-weight:600;"><input type="checkbox" id="exAwEmpty"' + (st.awardEmpty ? ' checked' : '') + '> Empty Marking Sheet</label>' +
+          '<button type="button" id="exPrintBtn" style="margin-left:auto;padding:7px 14px;border:none;border-radius:6px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print A4 Award List</button>' +
+        '</div>' +
+        '<div id="examPrintableArea" class="card">' +
+          schoolHeaderHtml('AWARD LIST — ' + st.term.toUpperCase() + ' | ' + st.className + (includeAll ? ' (All Sections)' : ' - ' + st.sectionName)) +
+          tableHtml +
+        '</div>';
+
+    // 5-ADD MARKS
+    } else if (st.tab === 'add') {
+      const subObj = subs.find((s) => s.name === st.subjectName) || subs[0];
+      body =
+        (isLocked ? '<div style="padding:10px;background:#fee2e2;color:#991b1b;border-radius:8px;margin-bottom:10px;"><strong>Term Locked!</strong> Admin Override enable karein (6-Update Marks tab) ya naya Term select karein.</div>' : '') +
+        '<form id="exAddForm" style="display:grid;gap:10px;">' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">' +
-            '<input name="roll_no" placeholder="Roll No (e.g. 01)" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input name="student_name" placeholder="Student Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input name="family_code" placeholder="FN (e.g. LZ0001)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-            '<input name="remarks" placeholder="Teacher Remarks (Optional)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+            '<input name="rollNo" placeholder="Roll No *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' +
+            '<input name="studentName" placeholder="Student Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' +
+            '<input name="fatherName" placeholder="Father Name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' +
+            '<input name="fn" placeholder="FN (e.g. LZ0001)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' +
           '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">' +
-            st.subjects.map((s, i) =>
-              '<label style="font-size:12px;font-weight:600;">' + exEsc(s.name) + ' (Max ' + s.max + ')' +
-                '<input type="number" name="sub_' + i + '" min="0" max="' + s.max + '" step="any" placeholder="Marks" required style="width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-              '</label>'
-            ).join('') +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:center;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">' +
+            '<div><small>Subject</small><div style="font-weight:800;">' + esc(subObj.name) + ' (Max ' + subObj.total + ')</div></div>' +
+            '<label style="font-size:12px;">Obtained Marks<input type="number" name="obtained" min="0" max="' + subObj.total + '" step="any" placeholder="0 - ' + subObj.total + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></label>' +
+            '<label style="font-size:13px;font-weight:700;"><input type="checkbox" name="absent"> Absent (A)</label>' +
+            '<input name="remarks" placeholder="Remarks (Optional)" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
           '</div>' +
-          '<button type="submit" style="width:fit-content;padding:9px 18px;border:none;border-radius:7px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Save Result & Sync Supabase</button>' +
-        '</form>';
-    } else if (st.tab === 'gazette') {
-      const q = String(st.search || '').trim().toLowerCase();
-      const filtered = ranked.filter((r) => !q || (r.student_name + ' ' + r.roll_no + ' ' + r.family_code).toLowerCase().includes(q));
-      body =
-        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:10px;">' +
-          '<input id="exSearchInp" value="' + exEsc(st.search) + '" placeholder="Search student / roll / FN..." style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;min-width:220px;" />' +
           '<div style="display:flex;gap:8px;">' +
-            '<button type="button" id="exCsvBtn" style="padding:7px 12px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:6px;font-weight:700;cursor:pointer;">Export CSV</button>' +
-            '<button type="button" id="exPrintBtn" style="padding:7px 12px;border:none;background:#1e3a8a;color:#fff;border-radius:6px;font-weight:700;cursor:pointer;">Print Gazette</button>' +
+            '<button type="submit" ' + (isLocked ? 'disabled' : '') + ' style="padding:9px 18px;border:none;border-radius:7px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Save Marks</button>' +
           '</div>' +
-        '</div>' +
-        '<div id="examPrintableArea"><table><thead><tr><th>Pos</th><th>Roll</th><th>Student</th><th>FN</th><th>Class</th><th>Obtained</th><th>Total</th><th>%</th><th>Grade</th><th class="no-print">Del</th></tr></thead><tbody>' +
-        (filtered.map((r) =>
-          '<tr><td>#' + r.position + '</td><td>' + exEsc(r.roll_no) + '</td><td><strong>' + exEsc(r.student_name) + '</strong></td><td>' + exEsc(r.family_code || '-') + '</td><td>' + exEsc(r.class_name + ' - ' + r.section_name) + '</td><td>' + r.obtained_marks + '</td><td>' + r.total_marks + '</td><td>' + r.percentage + '%</td><td><strong>' + exEsc(r.grade) + '</strong></td><td class="no-print"><button type="button" data-ex-del="' + exEsc(r.id) + '" style="padding:3px 7px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:5px;cursor:pointer;">X</button></td></tr>'
-        ).join('') || '<tr><td colspan="10" style="text-align:center;color:#64748b;">No records found.</td></tr>') +
-        '</tbody></table></div>';
-    } else if (st.tab === 'dmc') {
-      const rec = ranked.find((r) => String(r.id) === String(st.selectedStudentId)) || ranked[0] || null;
-      const opts = ranked.map((r) => '<option value="' + exEsc(r.id) + '"' + (rec && String(r.id) === String(rec.id) ? ' selected' : '') + '>' + exEsc(r.roll_no + ' - ' + r.student_name + ' (' + r.percentage + '%)') + '</option>').join('');
+        '</form>';
+
+    // 6-UPDATE MARKS
+    } else if (st.tab === 'update') {
+      const q = String(st.search || '').toLowerCase();
+      const list = (st.marks || []).filter((m) => m.term === st.term && (!q || (m.studentName + ' ' + m.rollNo + ' ' + m.subject).toLowerCase().includes(q)));
       body =
-        '<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-bottom:12px;">' +
-          '<select id="exDmcSel" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;min-width:240px;">' + (opts || '<option>No records</option>') + '</select>' +
-          '<button type="button" id="exPrintBtn" style="padding:7px 14px;border:none;background:#1e3a8a;color:#fff;border-radius:7px;font-weight:700;cursor:pointer;">Print A4 DMC</button>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;align-items:center;">' +
+          '<input id="exSearch" value="' + esc(st.search) + '" placeholder="Search Roll / Student / Subject..." style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;min-width:240px;">' +
+          '<label style="font-size:12px;font-weight:700;color:#b91c1c;"><input type="checkbox" id="exOverride"' + (st.adminOverride ? ' checked' : '') + '> Admin Override (for Locked Term)</label>' +
         '</div>' +
-        (rec
-          ? '<div id="examPrintableArea" class="tlz-ledger-sheet"><div class="tlz-ledger-banner"><h3>THE LEARNING ZONE SYSTEM OF EDUCATION</h3><p>Adda 143 Murad, Hasilpur &bull; Detailed Marks Certificate (DMC)</p></div><div class="tlz-ledger-body"><div class="tlz-ledger-meta"><div><strong>Student:</strong> ' + exEsc(rec.student_name) + '</div><div><strong>Roll:</strong> ' + exEsc(rec.roll_no) + '</div><div><strong>FN:</strong> ' + exEsc(rec.family_code || '-') + '</div><div><strong>Class:</strong> ' + exEsc(rec.class_name + ' - ' + rec.section_name) + '</div><div><strong>Term:</strong> ' + exEsc(rec.term_name) + '</div><div><strong>Date:</strong> ' + exEsc(st.examDate) + '</div></div><table><thead><tr><th>Subject</th><th>Max</th><th>Obtained</th></tr></thead><tbody>' +
-            (rec.subjects && rec.subjects.length
-              ? rec.subjects.map((s) => '<tr><td>' + exEsc(s.name) + '</td><td>' + s.max + '</td><td><strong>' + s.obtained + '</strong></td></tr>').join('')
-              : '<tr><td>Aggregate Total</td><td>' + rec.total_marks + '</td><td><strong>' + rec.obtained_marks + '</strong></td></tr>') +
-            '</tbody></table><div class="tlz-ledger-cards" style="margin-top:12px;"><div class="tlz-ledger-card"><div class="tlz-ledger-card-label">TOTAL</div><div class="tlz-ledger-card-val">' + rec.obtained_marks + ' / ' + rec.total_marks + '</div></div><div class="tlz-ledger-card"><div class="tlz-ledger-card-label">PERCENTAGE</div><div class="tlz-ledger-card-val">' + rec.percentage + '% (' + exEsc(rec.grade) + ')</div></div><div class="tlz-ledger-card"><div class="tlz-ledger-card-label">POSITION</div><div class="tlz-ledger-card-val">#' + rec.position + '</div></div></div><div style="font-size:12.5px;margin-top:8px;"><strong>Remarks:</strong> ' + exEsc(rec.remarks || 'Keep up the good effort.') + '</div><div class="tlz-ledger-sign-row"><div>Date: ' + exEsc(st.examDate) + '</div><div class="tlz-ledger-sign-line">Principal Signature</div></div></div></div>'
-          : '<div class="card">DMC ke liye pehle marks add karein.</div>');
-    } else {
-      const rec = ranked.find((r) => String(r.id) === String(st.selectedStudentId)) || ranked[0] || null;
-      const msg = rec
-        ? [
-            'The Learning Zone School (Adda 143 Murad, Hasilpur)',
-            st.termName + ' Result (' + st.sessionCode + ')',
-            'Student: ' + rec.student_name + ' | Class: ' + rec.class_name + ' - ' + rec.section_name + ' | FN: ' + (rec.family_code || '-'),
-            'Marks: ' + rec.obtained_marks + '/' + rec.total_marks + ' | ' + rec.percentage + '% | Grade: ' + rec.grade + ' | Pos: #' + rec.position,
-            'محترم والدین! آپ کے بچے کا نتیجہ حاضر ہے۔'
-          ].join('\\n')
-        : 'Result summary yahan banegi.';
-      const clean = normWa(st.waPhone);
-      const href = clean ? 'https://wa.me/' + clean + '?text=' + encodeURIComponent(msg) : '#';
+        '<table><thead><tr><th>Roll</th><th>Student</th><th>Subject</th><th>Obtained</th><th>Absent</th><th>Audit Note</th><th>Save</th></tr></thead><tbody>' +
+          (list.map((m) =>
+            '<tr><td>' + esc(m.rollNo) + '</td><td><strong>' + esc(m.studentName) + '</strong></td><td>' + esc(m.subject) + '</td>' +
+            '<td><input type="number" id="upd_obt_' + m.id + '" value="' + m.obtained + '" max="' + m.total + '" style="width:72px;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+            '<td><input type="checkbox" id="upd_abs_' + m.id + '"' + (m.absent ? ' checked' : '') + '></td>' +
+            '<td><input type="text" id="upd_note_' + m.id + '" placeholder="Reason (DD-MM-YYYY)" style="padding:4px;border:1px solid #cbd5e1;border-radius:5px;width:150px;"></td>' +
+            '<td><button type="button" data-upd="' + m.id + '" style="padding:5px 10px;background:#0f766e;color:#fff;border:0;border-radius:5px;cursor:pointer;">Update</button></td></tr>'
+          ).join('') || '<tr><td colspan="7" style="text-align:center;">No saved marks found.</td></tr>') +
+        '</tbody></table>';
+
+    // 7-VIEW MARKS
+    } else if (st.tab === 'view') {
+      const q = String(st.search || '').toLowerCase();
+      const rows = (st.marks || []).filter((m) => m.term === st.term && (!q || (m.studentName + ' ' + m.rollNo + ' ' + m.subject).toLowerCase().includes(q)));
       body =
-        '<div style="display:grid;gap:10px;">' +
-          '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-            '<input id="exWaPhoneInp" value="' + exEsc(st.waPhone) + '" placeholder="03XXXXXXXXX" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;min-width:190px;" />' +
-            '<a id="exWaLink" href="' + href + '" target="_blank" rel="noopener" style="padding:8px 14px;background:#16a34a;color:#fff;border-radius:7px;text-decoration:none;font-weight:700;">Send on WhatsApp</a>' +
-          '</div>' +
-          '<textarea id="exWaBox" rows="6" style="width:100%;padding:10px;border:1px solid #86efac;border-radius:8px;background:#f0fdf4;">' + exEsc(msg) + '</textarea>' +
+        '<input id="exSearch" value="' + esc(st.search) + '" placeholder="Filter by student, roll, or subject..." style="margin-bottom:10px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;min-width:240px;">' +
+        '<table><thead><tr><th>Roll</th><th>Student</th><th>Subject</th><th>Marks</th><th>%</th><th>Grade</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+          (rows.map((m) => {
+            const pct = m.total ? Number(((m.absent ? 0 : num(m.obtained)) / num(m.total) * 100).toFixed(1)) : 0;
+            const status = m.absent ? 'Absent' : (pct >= 40 ? 'Pass' : 'Fail');
+            return '<tr><td>' + esc(m.rollNo) + '</td><td><strong>' + esc(m.studentName) + '</strong></td><td>' + esc(m.subject) + '</td><td>' + (m.absent ? 'A' : m.obtained + '/' + m.total) + '</td><td>' + pct + '%</td><td>' + gradeOf(pct) + '</td><td>' + badge(status) + '</td><td><button type="button" data-extab="update" style="padding:3px 7px;border:1px solid #cbd5e1;border-radius:5px;cursor:pointer;">Edit</button></td></tr>';
+          }).join('') || '<tr><td colspan="8" style="text-align:center;">No records found.</td></tr>') +
+        '</tbody></table>';
+
+    // 8-REPORTS (4 MODES)
+    } else if (st.tab === 'reports') {
+      const rm = st.reportMode;
+      const termForReport = rm === 'first_term' ? 'First Term' : (rm === 'second_term' ? 'Second Term' : st.term);
+      const list = buildStudentSummaries(st, rm === 'complete_award' ? st.term : termForReport, false);
+      const rec = list.find((r) => r.rollNo === st.selectedStudentId) || list[0] || null;
+      body =
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center;">' +
+          [['first_term','1. First Term Card'],['second_term','2. Second Term Card'],['final_term','3. Final Result Card'],['complete_award','4. Complete Award List']].map(([id,l]) => '<button type="button" data-rm="' + id + '" style="padding:6px 10px;border-radius:6px;border:1px solid #cbd5e1;background:' + (rm===id?'#1d4ed8':'#f8fafc') + ';color:' + (rm===id?'#fff':'#0f172a') + ';font-size:12px;font-weight:600;cursor:pointer;">' + l + '</button>').join('') +
+          (rm !== 'complete_award' && list.length ? '<select id="exRepStu" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' + list.map((r) => '<option value="' + esc(r.rollNo) + '"' + (rec && r.rollNo===rec.rollNo?' selected':'') + '>' + esc(r.rollNo + ' — ' + r.studentName) + '</option>').join('') + '</select>' : '') +
+          '<button type="button" id="exPrintBtn" style="margin-left:auto;padding:7px 14px;border:none;border-radius:6px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print A4 Report</button>' +
+        '</div>' +
+        '<div id="examPrintableArea" class="card">' +
+          (rm === 'complete_award'
+            ? schoolHeaderHtml('COMPLETE AWARD LIST — ' + st.term.toUpperCase() + ' (' + st.className + ' - ' + st.sectionName + ')') +
+              '<table><thead><tr><th>Rank</th><th>Roll</th><th>Student</th>' + subs.map((s) => '<th>' + esc(s.name) + '</th>').join('') + '<th>Total</th><th>%</th><th>Grade</th><th>Status</th></tr></thead><tbody>' +
+              (list.map((r) => '<tr><td>#' + r.rank + '</td><td>' + esc(r.rollNo) + '</td><td><strong>' + esc(r.studentName) + '</strong></td>' + subs.map((s) => '<td>' + (r.bySub[s.name] ? (r.bySub[s.name].absent ? 'A' : r.bySub[s.name].obtained) : '-') + '</td>').join('') + '<td><strong>' + r.obtained + '/' + r.total + '</strong></td><td>' + r.pct + '%</td><td>' + r.grade + '</td><td>' + badge(r.status) + '</td></tr>').join('') || '<tr><td colspan="' + (subs.length + 7) + '">No records.</td></tr>') + '</tbody></table>'
+            : (rec
+              ? schoolHeaderHtml((rm==='first_term'?'FIRST TERM':rm==='second_term'?'SECOND TERM':'FINAL TERM') + ' RESULT CARD') +
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px;margin-bottom:12px;">' +
+                  '<div><strong>Student:</strong> ' + esc(rec.studentName) + '</div><div><strong>Roll No:</strong> ' + esc(rec.rollNo) + '</div><div><strong>FN:</strong> ' + esc(rec.fn || '-') + '</div>' +
+                  '<div><strong>Father:</strong> ' + esc(rec.fatherName || '-') + '</div><div><strong>Class:</strong> ' + esc(rec.className + ' - ' + rec.sectionName) + '</div><div><strong>Position:</strong> #' + rec.rank + '</div>' +
+                '</div>' +
+                '<table><thead><tr><th>Subject</th><th>Total Marks</th><th>Obtained</th><th>Status</th></tr></thead><tbody>' +
+                  subs.map((s) => { const m = rec.bySub[s.name]; return '<tr><td>' + esc(s.name) + '</td><td>' + s.total + '</td><td><strong>' + (m ? (m.absent ? 'A' : m.obtained) : '-') + '</strong></td><td>' + (m ? badge(m.absent ? 'Absent' : (num(m.obtained)>=s.pass?'Pass':'Fail')) : '-') + '</td></tr>'; }).join('') +
+                '</tbody></table>' +
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;text-align:center;">' +
+                  '<div style="padding:10px;background:#f1f5f9;border-radius:8px;"><div style="font-size:11px;">TOTAL</div><div style="font-size:18px;font-weight:800;">' + rec.obtained + ' / ' + rec.total + '</div></div>' +
+                  '<div style="padding:10px;background:#f1f5f9;border-radius:8px;"><div style="font-size:11px;">PERCENTAGE & GRADE</div><div style="font-size:18px;font-weight:800;">' + rec.pct + '% (' + rec.grade + ')</div></div>' +
+                  '<div style="padding:10px;background:#f1f5f9;border-radius:8px;"><div style="font-size:11px;">STATUS</div><div style="margin-top:4px;">' + badge(rec.status) + '</div></div>' +
+                '</div>' +
+                '<div style="margin-top:12px;font-size:12.5px;"><strong>Remarks:</strong> ' + esc(rec.remarks || 'Good effort. Keep working hard! — اچھی کارکردگی، مزید محنت جاری رکھیں۔') + '</div>' +
+                '<div style="display:flex;justify-content:space-between;margin-top:40px;font-size:12.5px;">' +
+                  '<div style="border-top:1px solid #0f172a;padding-top:4px;min-width:160px;text-align:center;">Class Teacher</div>' +
+                  '<div style="border-top:1px solid #0f172a;padding-top:4px;min-width:170px;text-align:center;"><strong>Muhammad Amin</strong><br>Principal Signature</div>' +
+                '</div>'
+              : '<p>Is term ke liye abhi koi result data mojood nahi.</p>')
+          ) +
         '</div>';
     }
 
     container.innerHTML =
       '<div class="card">' +
         '<div class="no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
-          '<div><h2 style="margin:0;">5. Exam & Result Management Module</h2><small style="color:#64748b;">' + exEsc(st.termName) + ' &bull; ' + exEsc(st.sessionCode) + ' &bull; ' + exEsc(st.examDate) + '</small></div>' +
-          '<div style="display:flex;gap:8px;">' +
-            '<select id="exClsSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' + classOpts + '</select>' +
-            '<select id="exSecSel" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' + secOpts + '</select>' +
+          '<div><h2 style="margin:0;">5. Exam &amp; Result Management Module</h2><small style="color:#64748b;">' + esc(st.term) + ' &bull; ' + esc(st.className + ' — ' + st.sectionName) + ' &bull; ' + esc(todayDMY()) + '</small></div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<select id="exTermSel" style="padding:6px 9px;border:1px solid #cbd5e1;border-radius:6px;">' + termOpts + '</select>' +
+            '<select id="exClsSel" style="padding:6px 9px;border:1px solid #cbd5e1;border-radius:6px;">' + classOpts + '</select>' +
+            '<select id="exSecSel" style="padding:6px 9px;border:1px solid #cbd5e1;border-radius:6px;">' + secOpts + '</select>' +
+            '<select id="exSubSel" style="padding:6px 9px;border:1px solid #cbd5e1;border-radius:6px;">' + subOpts + '</select>' +
           '</div>' +
         '</div>' +
-        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' +
-          tabs.map(([id, lbl]) => '<button type="button" data-extab="' + id + '" style="padding:7px 11px;border-radius:6px;border:1px solid ' + (st.tab === id ? '#1d4ed8' : '#cbd5e1') + ';background:' + (st.tab === id ? '#1d4ed8' : '#f8fafc') + ';color:' + (st.tab === id ? '#fff' : '#0f172a') + ';font-size:12px;font-weight:600;cursor:pointer;">' + lbl + '</button>').join('') +
+        '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;">' +
+          tabs.map(([id, l]) => '<button type="button" data-extab="' + id + '" style="padding:6px 10px;border-radius:6px;border:1px solid ' + (st.tab===id?'#1d4ed8':'#cbd5e1') + ';background:' + (st.tab===id?'#1d4ed8':'#f8fafc') + ';color:' + (st.tab===id?'#fff':'#0f172a') + ';font-size:12px;font-weight:600;cursor:pointer;">' + l + '</button>').join('') +
         '</div>' +
-        '<div id="exMsg" class="no-print" style="font-size:12.5px;font-weight:700;color:#0f766e;margin-bottom:8px;"></div>' +
         body +
       '</div>';
 
-    const rerender = () => window.renderExamModule(container);
-    container.querySelectorAll('[data-extab]').forEach((b) => b.addEventListener('click', () => { st.tab = b.getAttribute('data-extab'); saveState(st); rerender(); }));
-    document.getElementById('exClsSel')?.addEventListener('change', (e) => { st.className = e.target.value; st.sectionName = (PRESET_SECTIONS[st.className] || ['General'])[0]; saveState(st); rerender(); });
-    document.getElementById('exSecSel')?.addEventListener('change', (e) => { st.sectionName = e.target.value; saveState(st); rerender(); });
-    document.getElementById('exPrintBtn')?.addEventListener('click', () => window.print());
-
-    document.getElementById('exSaveTermBtn')?.addEventListener('click', () => {
-      st.sessionCode = document.getElementById('exSessionInp').value.trim() || st.sessionCode;
-      st.termName = document.getElementById('exTermInp').value.trim() || st.termName;
-      st.examDate = document.getElementById('exDateInp').value.trim() || st.examDate;
-      saveState(st);
-      rerender();
+    const rer = () => window.renderExamModule(container);
+    container.querySelectorAll('[data-extab]').forEach((b) => b.onclick = () => { st.tab = b.dataset.extab; saveState(st); rer(); });
+    container.querySelectorAll('[data-av]').forEach((b) => b.onclick = () => { st.awardView = b.dataset.av; saveState(st); rer(); });
+    container.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { st.reportMode = b.dataset.rm; saveState(st); rer(); });
+    container.querySelectorAll('[data-tlock]').forEach((b) => b.onclick = () => {
+      const idx = Number(b.dataset.tlock);
+      st.terms[idx].status = st.terms[idx].status === 'Locked' ? 'Active' : 'Locked';
+      saveState(st); rer();
     });
+    document.getElementById('exTermSel')?.addEventListener('change', (e) => { st.term = e.target.value; saveState(st); rer(); });
+    document.getElementById('exClsSel')?.addEventListener('change', (e) => { st.className = e.target.value; st.sectionName = (PRESET_SECTIONS[st.className] || ['General'])[0]; saveState(st); rer(); });
+    document.getElementById('exSecSel')?.addEventListener('change', (e) => { st.sectionName = e.target.value; saveState(st); rer(); });
+    document.getElementById('exSubSel')?.addEventListener('change', (e) => { st.subjectName = e.target.value; saveState(st); rer(); });
+    document.getElementById('exPrintBtn')?.addEventListener('click', () => window.print());
+    document.getElementById('exAwEmpty')?.addEventListener('change', (e) => { st.awardEmpty = e.target.checked; saveState(st); rer(); });
+    document.getElementById('exSlipSel')?.addEventListener('change', (e) => { st.selectedStudentId = e.target.value; saveState(st); rer(); });
+    document.getElementById('exRepStu')?.addEventListener('change', (e) => { st.selectedStudentId = e.target.value; saveState(st); rer(); });
+    document.getElementById('exSearch')?.addEventListener('input', (e) => { st.search = e.target.value; saveState(st); rer(); });
+    document.getElementById('exOverride')?.addEventListener('change', (e) => { st.adminOverride = e.target.checked; saveState(st); rer(); });
 
+    document.getElementById('exTermForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      st.terms.push({ id: 't_' + Date.now(), name: String(fd.get('name')).trim(), start: String(fd.get('start')).trim(), end: String(fd.get('end')).trim(), status: String(fd.get('status')) });
+      saveState(st); rer();
+    });
     document.getElementById('exSubForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      st.subjects.push({ name: String(fd.get('name')).trim(), max: exNum(fd.get('max')) || 100, pass: exNum(fd.get('pass')) || 40 });
-      saveState(st);
-      rerender();
+      st.subjects.push({ className: st.className, name: String(fd.get('name')).trim(), total: num(fd.get('total')) || 100, pass: num(fd.get('pass')) || 40, duration: String(fd.get('duration') || '2 Hours') });
+      saveState(st); rer();
     });
-
-    document.getElementById('exEntryForm')?.addEventListener('submit', async (e) => {
+    document.getElementById('exDsForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const subBreakdown = st.subjects.map((s, i) => ({ name: s.name, max: exNum(s.max) || 100, obtained: exNum(fd.get('sub_' + i)) }));
-      const obtained_marks = subBreakdown.reduce((a, b) => a + b.obtained, 0);
-      const total_marks = subBreakdown.reduce((a, b) => a + b.max, 0) || 100;
-      const percentage = Number(((obtained_marks / total_marks) * 100).toFixed(1));
+      st.datesheet.push({ term: st.term, className: st.className, date: String(fd.get('date')), day: String(fd.get('day')), time: String(fd.get('time')), subject: String(fd.get('subject')), room: String(fd.get('room')) });
+      saveState(st); rer();
+    });
+    document.getElementById('exAddForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const subObj = subs.find((s) => s.name === st.subjectName) || subs[0];
+      const absent = fd.get('absent') === 'on';
+      const obtained = absent ? 0 : Math.min(num(fd.get('obtained')), num(subObj.total));
       const row = {
-        id: 'ex_' + Date.now(),
-        roll_no: String(fd.get('roll_no')).trim(),
-        student_name: String(fd.get('student_name')).trim(),
-        family_code: String(fd.get('family_code') || '').trim(),
-        class_name: st.className,
-        section_name: st.sectionName,
-        term_name: st.termName,
-        subjects: subBreakdown,
-        obtained_marks,
-        total_marks,
-        percentage,
-        grade: exGrade(percentage),
-        remarks: String(fd.get('remarks') || '').trim()
+        id: 'm_' + Date.now(),
+        term: st.term, className: st.className, sectionName: st.sectionName,
+        rollNo: String(fd.get('rollNo')).trim(),
+        studentName: String(fd.get('studentName')).trim(),
+        fatherName: String(fd.get('fatherName') || '').trim(),
+        fn: String(fd.get('fn') || '').trim(),
+        subject: subObj.name,
+        obtained, total: num(subObj.total) || 100, absent,
+        remarks: String(fd.get('remarks') || '').trim(),
+        audit: ['Added on ' + todayDMY()]
       };
-      st.records = [row].concat(st.records || []);
-      st.selectedStudentId = row.id;
+      st.marks.unshift(row);
       saveState(st);
       try {
         await fetch('/?api=save&table=results', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            table: 'results',
-            payload: {
-              roll_no: row.roll_no, student_name: row.student_name, family_code: row.family_code,
-              class_name: row.class_name, section_name: row.section_name, term_name: row.term_name,
-              session_code: st.sessionCode, exam_date: st.examDate, subjects_json: row.subjects,
-              obtained_marks: row.obtained_marks, total_marks: row.total_marks,
-              percentage: row.percentage, grade: row.grade, remarks: row.remarks
-            }
-          })
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table: 'results', payload: { student_name: row.studentName, class_name: row.className, marks: row.obtained, total: row.total, grade: gradeOf(row.total ? (row.obtained / row.total) * 100 : 0) } })
         });
       } catch (_) {}
-      st.tab = 'gazette';
-      saveState(st);
-      rerender();
+      st.tab = 'view';
+      saveState(st); rer();
     });
-
-    document.getElementById('exSearchInp')?.addEventListener('input', (e) => { st.search = e.target.value; saveState(st); rerender(); });
-    document.getElementById('exCsvBtn')?.addEventListener('click', () => {
-      const lines = ['Pos,Roll,Student,FN,Class,Obtained,Total,Percentage,Grade'].concat(
-        ranked.map((r) => [r.position, r.roll_no, '"' + r.student_name + '"', r.family_code || '', '"' + r.class_name + ' - ' + r.section_name + '"', r.obtained_marks, r.total_marks, r.percentage + '%', r.grade].join(','))
-      );
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([lines.join('\\n')], { type: 'text/csv;charset=utf-8;' }));
-      a.download = 'exam-gazette.csv';
-      a.click();
-    });
-    container.querySelectorAll('[data-ex-del]').forEach((b) => b.addEventListener('click', () => {
-      const id = b.getAttribute('data-ex-del');
-      st.records = (st.records || []).filter((r) => String(r.id) !== String(id));
-      saveState(st);
-      rerender();
-    }));
-    document.getElementById('exDmcSel')?.addEventListener('change', (e) => { st.selectedStudentId = e.target.value; saveState(st); rerender(); });
-    document.getElementById('exWaPhoneInp')?.addEventListener('input', (e) => {
-      st.waPhone = e.target.value;
-      saveState(st);
-      const clean = normWa(st.waPhone);
-      const box = document.getElementById('exWaBox');
-      const lnk = document.getElementById('exWaLink');
-      if (lnk && box) lnk.href = clean ? 'https://wa.me/' + clean + '?text=' + encodeURIComponent(box.value) : '#';
+    container.querySelectorAll('[data-upd]').forEach((b) => b.onclick = () => {
+      const id = b.dataset.upd;
+      const m = st.marks.find((x) => String(x.id) === String(id));
+      if (!m) return;
+      if (isLocked) { alert('Term locked hai! Pehle Admin Override ON karein.'); return; }
+      const newObt = num(document.getElementById('upd_obt_' + id)?.value);
+      const newAbs = Boolean(document.getElementById('upd_abs_' + id)?.checked);
+      const note = document.getElementById('upd_note_' + id)?.value || ('Updated on ' + todayDMY());
+      m.obtained = newAbs ? 0 : Math.min(newObt, num(m.total));
+      m.absent = newAbs;
+      m.audit = (m.audit || []).concat([note + ' (' + todayDMY() + ')']);
+      saveState(st); rer();
     });
   };
 })();
