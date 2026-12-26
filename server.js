@@ -489,6 +489,7 @@ app.get('/', (req, res) => {
     <div id="moduleContainer"></div>
   </main>
   <script src="/app.js"></script>
+  <script src="/module-renderer.js"></script>
  <script src="/exam-module-inline.js"></script>
 </body>
 </html>`);
