@@ -4087,8 +4087,8 @@ const EXAM_MODULE_JS = `
     document.getElementById('exRepStu')?.addEventListener('change', (e) => { st.selectedStudentId = e.target.value; saveState(st); rer(); });
     document.getElementById('exSearch')?.addEventListener('input', (e) => { st.search = e.target.value; saveState(st); rer(); });
     document.getElementById('exOverride')?.addEventListener('change', (e) => { st.adminOverride = e.target.checked; saveState(st); rer(); });
-'exShowAllStu'?.addEventListener('change', (e) => { st.showAllStudents = e.target.checked; saveState(st); rer(); });
-    'exWaPhone'?.addEventListener('input', (e) => { st.waPhone = e.target.value; saveState(st); });
+document.getElementById('exShowAllStu')?.addEventListener('change', (e) => { st.showAllStudents = e.target.checked; saveState(st); rer(); });
+    document.getElementById('exWaPhone')?.addEventListener('input', (e) => { st.waPhone = e.target.value; saveState(st); });
     document.getElementById('exTermForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
