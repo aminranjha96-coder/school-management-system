@@ -371,13 +371,19 @@ if (document.readyState === 'loading') {
     };
   }
 
-  function saveExamState(state) {
+function saveExamState(state) {
+  if (typeof window !== 'undefined') {
     window.__TLZ_EXAM_STATE = state;
-    try { localStorage.setItem(EXAM_STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
   }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(EXAM_STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch (e) {}
+}
 
-  function computeExamKpis(state, ctx) {
-    ctx = ctx || window.__TLZ_RECEIPT_CTX || {};
+function computeExamKpis(state, ctx) {
+  ctx = ctx || (typeof window !== 'undefined' ? window.__TLZ_RECEIPT_CTX : null) || {};
     var studentsObj = ctx.students || {};
     var totalStudents = Object.keys(studentsObj).length || 0;
     var marks = Array.isArray(state.marks) ? state.marks : [];
@@ -476,6 +482,7 @@ if (document.readyState === 'loading') {
       '</div>';
   }
 
+ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   var state = loadExamState();
   saveExamState(state);
 
@@ -500,7 +507,7 @@ if (document.readyState === 'loading') {
     var host = document.getElementById('tlzExamHost');
     if (host) host.innerHTML = renderExamDashboardHtml(cur);
   });
-})();
+}
 (function () {
   if (!window.TLZ_EXAM_PART1) return;
   var P1 = window.TLZ_EXAM_PART1;
