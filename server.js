@@ -319,7 +319,697 @@ if (document.readyState === 'loading') {
   initPortal();
 }
 `;
+(function () {
+  var EXAM_STORAGE_KEY = 'TLZ_EXAM_MODULE_V1';
+  var EXAM_TABS = [
+    { key: 'dashboard', label: '0-Dashboard' },
+    { key: 'schedule', label: '1-Exam Schedule' },
+    { key: 'datesheet', label: '2-Date Sheet' },
+    { key: 'rollslip', label: '3-Roll Number Slip' },
+    { key: 'award', label: '4-Award List' },
+    { key: 'add_marks', label: '5-Add Marks' },
+    { key: 'update_marks', label: '6-Update Marks' },
+    { key: 'view_marks', label: '7-View Marks' },
+    { key: 'reports', label: '8-Reports' }
+  ];
 
+  var TRAIT_KEYS = [
+    { key: 'discipline', label: 'Discipline & Punctuality' },
+    { key: 'diary', label: 'Homework & Diary Consistency' },
+    { key: 'participation', label: 'Participation & Effort' },
+    { key: 'respect', label: 'Respect & Teamwork' },
+    { key: 'confidence', label: 'Confidence & Responsibility' }
+  ];
+
+  function fmtDateDDMMYYYY(d) {
+    var dt = d instanceof Date ? d : new Date(d || Date.now());
+    if (isNaN(dt.getTime())) return '26-12-2026';
+    var dd = String(dt.getDate()).padStart(2, '0');
+    var mm = String(dt.getMonth() + 1).padStart(2, '0');
+    var yyyy = dt.getFullYear();
+    return dd + '-' + mm + '-' + yyyy;
+  }
+
+  function loadExamState() {
+    try {
+      var raw = localStorage.getItem(EXAM_STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    return {
+      activeTab: 'dashboard',
+      term: 'First Term',
+      className: 'Class 4',
+      section: 'Rose',
+      schedules: [],
+      dateSheets: [],
+      marks: [],
+      traits: {},
+      auditLog: []
+    };
+  }
+
+  function saveExamState(state) {
+    window.__TLZ_EXAM_STATE = state;
+    try { localStorage.setItem(EXAM_STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function computeExamKpis(state, ctx) {
+    ctx = ctx || window.__TLZ_RECEIPT_CTX || {};
+    var studentsObj = ctx.students || {};
+    var totalStudents = Object.keys(studentsObj).length || 0;
+    var marks = Array.isArray(state.marks) ? state.marks : [];
+    var termMarks = marks.filter(function (m) { return !state.term || m.term === state.term; });
+
+    var entered = termMarks.filter(function (m) { return !m.absent && m.obtained !== '' && m.obtained != null; });
+    var absentees = termMarks.filter(function (m) { return !!m.absent; }).length;
+    var passed = entered.filter(function (m) {
+      var max = Number(m.total || 100);
+      var pct = max > 0 ? (Number(m.obtained) / max) * 100 : 0;
+      return pct >= 40;
+    }).length;
+    var distinctions = entered.filter(function (m) {
+      var max = Number(m.total || 100);
+      return max > 0 && (Number(m.obtained) / max) * 100 >= 80;
+    }).length;
+
+    var passPct = entered.length ? ((passed / entered.length) * 100).toFixed(1) : '0.0';
+    var distinctionPct = entered.length ? ((distinctions / entered.length) * 100).toFixed(1) : '0.0';
+
+    var expectedEntries = Math.max(termMarks.length, totalStudents);
+    var pendingPct = expectedEntries
+      ? Math.max(0, ((expectedEntries - (entered.length + absentees)) / expectedEntries) * 100).toFixed(1)
+      : '0.0';
+
+    var traitScores = [];
+    var traitsMap = state.traits || {};
+    Object.keys(traitsMap).forEach(function (sid) {
+      var r = traitsMap[sid] || {};
+      var sum = 0;
+      var cnt = 0;
+      TRAIT_KEYS.forEach(function (tk) {
+        var v = Number(r[tk.key]);
+        if (v >= 1 && v <= 5) { sum += v; cnt += 1; }
+      });
+      if (cnt) traitScores.push(sum / cnt);
+    });
+    var avgTrait = traitScores.length
+      ? (traitScores.reduce(function (a, b) { return a + b; }, 0) / traitScores.length).toFixed(2)
+      : '0.00';
+
+    return {
+      schedulesCount: (state.schedules || []).length,
+      enteredCount: entered.length,
+      absentees: absentees,
+      passPct: passPct,
+      distinctionPct: distinctionPct,
+      pendingPct: pendingPct,
+      avgTrait: avgTrait,
+      ratedStudents: traitScores.length
+    };
+  }
+
+  function renderExamDashboardHtml(state) {
+    var k = computeExamKpis(state);
+    var tabsHtml = EXAM_TABS.map(function (t) {
+      var active = state.activeTab === t.key;
+      return '<button type="button" data-exam-tab="' + t.key + '" style="padding:7px 12px;border-radius:7px;border:1px solid ' +
+        (active ? '#1d4ed8' : '#cbd5e1') + ';background:' + (active ? '#1d4ed8' : '#fff') + ';color:' +
+        (active ? '#fff' : '#0f172a') + ';font-weight:700;cursor:pointer;">' + t.label + '</button>';
+    }).join('');
+
+    function card(title, val, sub) {
+      return '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;">' +
+        '<div style="font-size:12px;color:#475569;font-weight:600;">' + title + '</div>' +
+        '<div style="font-size:22px;font-weight:800;color:#0f172a;margin-top:4px;">' + val + '</div>' +
+        '<div style="font-size:11px;color:#64748b;margin-top:2px;">' + sub + '</div>' +
+      '</div>';
+    }
+
+    return '' +
+      '<div id="tlzExamModule" style="display:grid;gap:14px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;">' +
+          '<div>' +
+            '<div style="font-size:16px;font-weight:800;color:#0f172a;">5. Exam Management Module</div>' +
+            '<div style="font-size:12px;color:#475569;">The Learning Zone System of Education — Adda 143 Murad, Hasilpur | Date: ' + fmtDateDDMMYYYY(new Date()) + '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" data-exam-tab="add_marks" style="padding:7px 12px;border:1px solid #16a34a;background:#16a34a;color:#fff;border-radius:7px;font-weight:700;cursor:pointer;">Add Marks</button>' +
+            '<button type="button" data-exam-tab="datesheet" style="padding:7px 12px;border:1px solid #0f172a;background:#f8fafc;color:#0f172a;border-radius:7px;font-weight:700;cursor:pointer;">Print Date Sheet</button>' +
+            '<button type="button" data-exam-tab="reports" style="padding:7px 12px;border:1px solid #0f172a;background:#f8fafc;color:#0f172a;border-radius:7px;font-weight:700;cursor:pointer;">Result Cards</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + tabsHtml + '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;">' +
+          card('Scheduled Exams', k.schedulesCount, 'Term: ' + (state.term || 'First Term')) +
+          card('Pass Percentage', k.passPct + '%', 'Marks Entered: ' + k.enteredCount) +
+          card('A+ / Distinction', k.distinctionPct + '%', 'Threshold ≥ 80%') +
+          card('Absentees', k.absentees, 'Pending Entry: ' + k.pendingPct + '%') +
+          card('Avg. Traits Rating', k.avgTrait + ' / 5', 'Rated Students: ' + k.ratedStudents + ' (1–5 scale)') +
+        '</div>' +
+        '<div id="tlzExamSubView" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px;min-height:140px;">' +
+          '<div style="font-weight:700;color:#0f172a;">Active View: ' + state.activeTab + '</div>' +
+          '<div style="font-size:13px;color:#475569;margin-top:6px;">Part 1 dashboard ready. Add Part 2 for Schedule, Date Sheet, Roll Number Slips & Award Lists.</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  var state = loadExamState();
+  saveExamState(state);
+
+  window.TLZ_EXAM_PART1 = {
+    tabs: EXAM_TABS,
+    traitKeys: TRAIT_KEYS,
+    fmtDateDDMMYYYY: fmtDateDDMMYYYY,
+    loadState: loadExamState,
+    saveState: saveExamState,
+    computeKpis: computeExamKpis,
+    renderDashboardHtml: renderExamDashboardHtml
+  };
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-exam-tab]') : null;
+    if (!btn) return;
+    var nextTab = btn.getAttribute('data-exam-tab');
+    if (!nextTab) return;
+    var cur = loadExamState();
+    cur.activeTab = nextTab;
+    saveExamState(cur);
+    var host = document.getElementById('tlzExamHost');
+    if (host) host.innerHTML = renderExamDashboardHtml(cur);
+  });
+})();
+(function () {
+  if (!window.TLZ_EXAM_PART1) return;
+  var P1 = window.TLZ_EXAM_PART1;
+
+  var AWARD_MODES = [
+    { key: 'single_subject', label: 'Single Subject' },
+    { key: 'combine_subject', label: 'Combine Subject' },
+    { key: 'single_section', label: 'Single Class and Section' },
+    { key: 'all_sections', label: 'Single Class with all Section' }
+  ];
+
+  function getRoster(ctx) {
+    ctx = ctx || window.__TLZ_RECEIPT_CTX || {};
+    var studentsObj = ctx.students || {};
+    var ids = Object.keys(studentsObj);
+    if (ids.length) {
+      return ids.map(function (id, i) {
+        var s = studentsObj[id] || {};
+        return {
+          id: String(id),
+          rollNo: s.roll_no || s.rollNo || String(i + 1).padStart(2, '0'),
+          name: s.full_name || s.name || String(id),
+          fatherName: s.father_name || s.fatherName || '-',
+          className: s.class_name || s.className || 'Class 4',
+          section: s.section || 'Rose'
+        };
+      });
+    }
+    return [
+      { id: 'st-1', rollNo: '01', name: 'Amin', fatherName: 'Muhammad Amin', className: 'Class 4', section: 'Rose' },
+      { id: 'st-2', rollNo: '02', name: 'Haseeb', fatherName: '-', className: 'Class 4', section: 'Rose' },
+      { id: 'st-3', rollNo: '03', name: 'Kaleem', fatherName: '-', className: 'Class 2', section: 'Tulip' }
+    ];
+  }
+
+  function printHtmlA4(title, bodyHtml) {
+    var w = window.open('', '_blank', 'width=900,height=700');
+    if (!w) return;
+    w.document.write(
+      '<!doctype html><html><head><title>' + title + '</title><style>' +
+      '@page{size:A4;margin:12mm;}body{font-family:Arial,sans-serif;color:#0f172a;margin:0;}' +
+      '.hdr{display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px;}' +
+      'table{width:100%;border-collapse:collapse;margin-top:8px;}th,td{border:1px solid #334155;padding:6px 8px;font-size:12px;text-align:left;}' +
+      'th{background:#f1f5f9;}.sig{display:flex;justify-content:space-between;margin-top:34px;font-size:12px;}' +
+      '</style></head><body>' +
+      '<div class="hdr"><div><strong>The Learning Zone System of Education</strong><br><small>Adda 143 Murad, Hasilpur</small></div>' +
+      '<div style="text-align:right;"><strong>' + title + '</strong><br><small>Date: ' + P1.fmtDateDDMMYYYY(new Date()) + '</small></div></div>' +
+      bodyHtml +
+      '<div class="sig"><span>Class Teacher</span><span>Principal (Ms. Uzma Amin)</span><span>Director (Muhammad Amin)</span></div>' +
+      '<script>window.onload=function(){window.print();};</script></body></html>'
+    );
+    w.document.close();
+  }
+
+  function renderScheduleHtml(state) {
+    var rows = (state.schedules || []).map(function (r, idx) {
+      return '<tr><td>' + (idx + 1) + '</td><td>' + r.term + '</td><td>' + r.className + '</td><td>' +
+        r.subject + '</td><td>' + r.totalMarks + '</td><td>' + r.passMarks + '</td><td>' + r.date + '</td><td>' + r.status + '</td></tr>';
+    }).join('');
+    return '' +
+      '<div style="display:grid;gap:10px;">' +
+        '<div style="font-weight:800;">1-Exam Schedule</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<input id="exSchTerm" value="' + (state.term || 'First Term') + '" placeholder="Term" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input id="exSchClass" value="' + (state.className || 'Class 4') + '" placeholder="Class" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input id="exSchSub" placeholder="Subject (e.g. English)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input id="exSchTotal" type="number" value="100" style="width:80px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input id="exSchPass" type="number" value="40" style="width:80px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input id="exSchDate" value="' + P1.fmtDateDDMMYYYY(new Date()) + '" style="width:115px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<button type="button" id="exAddScheduleBtn" style="padding:6px 12px;background:#1d4ed8;color:#fff;border:0;border-radius:6px;font-weight:700;cursor:pointer;">Save Schedule</button>' +
+        '</div>' +
+        '<table style="width:100%;border-collapse:collapse;"><thead><tr><th>#</th><th>Term</th><th>Class</th><th>Subject</th><th>Total</th><th>Pass</th><th>Date</th><th>Status</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="8">No schedules added yet.</td></tr>') + '</tbody></table>' +
+      '</div>';
+  }
+
+  function renderDateSheetHtml(state) {
+    var list = (state.dateSheets || []).length ? state.dateSheets : (state.schedules || []);
+    var rows = list.map(function (r, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + (r.date || P1.fmtDateDDMMYYYY(new Date())) + '</td><td>' +
+        (r.day || 'Monday') + '</td><td>' + (r.time || '08:30 AM - 11:30 AM') + '</td><td>' +
+        (r.className || state.className) + '</td><td>' + (r.subject || 'General') + '</td></tr>';
+    }).join('');
+    return '' +
+      '<div style="display:grid;gap:10px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+          '<strong>2-Date Sheet (' + (state.term || 'First Term') + ')</strong>' +
+          '<button type="button" id="exPrintDateSheetBtn" style="padding:6px 12px;background:#0f172a;color:#fff;border:0;border-radius:6px;font-weight:700;cursor:pointer;">Print A4 Date Sheet</button>' +
+        '</div>' +
+        '<table id="exDateSheetTable" style="width:100%;border-collapse:collapse;"><thead><tr><th>#</th><th>Date</th><th>Day</th><th>Time</th><th>Class</th><th>Subject</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="6">Add schedules in Tab 1 to populate Date Sheet.</td></tr>') + '</tbody></table>' +
+      '</div>';
+  }
+
+  function renderRollSlipHtml(state) {
+    var roster = getRoster();
+    var cards = roster.map(function (st) {
+      return '<div style="border:1px solid #334155;border-radius:8px;padding:10px;background:#f8fafc;">' +
+        '<div style="display:flex;justify-content:space-between;font-weight:800;"><span>Roll #: ' + st.rollNo + '</span><span>' + st.className + ' - ' + st.section + '</span></div>' +
+        '<div style="margin-top:4px;font-size:13px;">Student: <strong>' + st.name + '</strong> | Father: ' + st.fatherName + '</div>' +
+        '<div style="font-size:11px;color:#475569;margin-top:4px;">Term: ' + (state.term || 'First Term') + ' | Issue: ' + P1.fmtDateDDMMYYYY(new Date()) + '</div>' +
+      '</div>';
+    }).join('');
+    return '' +
+      '<div style="display:grid;gap:10px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+          '<strong>3-Roll Number Slip</strong>' +
+          '<button type="button" id="exPrintRollSlipsBtn" style="padding:6px 12px;background:#0f172a;color:#fff;border:0;border-radius:6px;font-weight:700;cursor:pointer;">Print A4 Slips</button>' +
+        '</div>' +
+        '<div id="exRollSlipsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">' + cards + '</div>' +
+      '</div>';
+  }
+
+  function renderAwardListHtml(state) {
+    var mode = state.awardMode || 'single_subject';
+    var roster = getRoster();
+    var marks = state.marks || [];
+    var subjects = Array.from(new Set(marks.map(function (m) { return m.subject; }).filter(Boolean)));
+    if (!subjects.length) subjects = ['English', 'Urdu', 'Math', 'Science'];
+
+    var modeBtns = AWARD_MODES.map(function (m) {
+      var active = mode === m.key;
+      return '<button type="button" data-award-mode="' + m.key + '" style="padding:5px 10px;border-radius:6px;border:1px solid ' +
+        (active ? '#16a34a' : '#cbd5e1') + ';background:' + (active ? '#16a34a' : '#fff') + ';color:' +
+        (active ? '#fff' : '#0f172a') + ';font-weight:700;cursor:pointer;">' + m.label + '</button>';
+    }).join('');
+
+    var rows = '';
+    if (mode === 'single_subject') {
+      var sub = subjects[0];
+      rows = roster.map(function (st, i) {
+        var rec = marks.find(function (m) { return m.studentId === st.id && m.subject === sub; });
+        return '<tr><td>' + (i + 1) + '</td><td>' + st.rollNo + '</td><td>' + st.name + '</td><td>' + sub + '</td><td>' + (rec ? (rec.absent ? 'A' : rec.obtained) : '-') + '</td></tr>';
+      }).join('');
+    } else if (mode === 'combine_subject') {
+      rows = roster.map(function (st, i) {
+        var cells = subjects.map(function (sub) {
+          var rec = marks.find(function (m) { return m.studentId === st.id && m.subject === sub; });
+          return '<td>' + (rec ? (rec.absent ? 'A' : rec.obtained) : '-') + '</td>';
+        }).join('');
+        return '<tr><td>' + (i + 1) + '</td><td>' + st.rollNo + '</td><td>' + st.name + '</td>' + cells + '</tr>';
+      }).join('');
+    } else if (mode === 'single_section') {
+      var secRoster = roster.filter(function (st) {
+        return st.className === (state.className || 'Class 4') && st.section === (state.section || 'Rose');
+      });
+      var list = secRoster.length ? secRoster : roster;
+      rows = list.map(function (st, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + st.rollNo + '</td><td>' + st.name + '</td><td>' + st.className + ' - ' + st.section + '</td></tr>';
+      }).join('');
+    } else {
+      rows = roster.map(function (st, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + st.className + '</td><td>' + st.section + '</td><td>' + st.rollNo + '</td><td>' + st.name + '</td></tr>';
+      }).join('');
+    }
+
+    var headHtml = mode === 'combine_subject'
+      ? '<tr><th>#</th><th>Roll</th><th>Name</th>' + subjects.map(function (s) { return '<th>' + s + '</th>'; }).join('') + '</tr>'
+      : mode === 'single_subject'
+        ? '<tr><th>#</th><th>Roll</th><th>Name</th><th>Subject</th><th>Marks</th></tr>'
+        : mode === 'single_section'
+          ? '<tr><th>#</th><th>Roll</th><th>Name</th><th>Class & Section</th></tr>'
+          : '<tr><th>#</th><th>Class</th><th>Section</th><th>Roll</th><th>Name</th></tr>';
+
+    return '' +
+      '<div style="display:grid;gap:10px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + modeBtns + '</div>' +
+          '<button type="button" id="exPrintAwardBtn" style="padding:6px 12px;background:#0f172a;color:#fff;border:0;border-radius:6px;font-weight:700;cursor:pointer;">Print A4 Award List</button>' +
+        '</div>' +
+        '<table id="exAwardTable" style="width:100%;border-collapse:collapse;"><thead>' + headHtml + '</thead><tbody>' + rows + '</tbody></table>' +
+      '</div>';
+  }
+
+  function syncPart2View() {
+    var host = document.getElementById('tlzExamSubView');
+    if (!host) return;
+    var state = P1.loadState();
+    if (state.activeTab === 'schedule') host.innerHTML = renderScheduleHtml(state);
+    else if (state.activeTab === 'datesheet') host.innerHTML = renderDateSheetHtml(state);
+    else if (state.activeTab === 'rollslip') host.innerHTML = renderRollSlipHtml(state);
+    else if (state.activeTab === 'award') host.innerHTML = renderAwardListHtml(state);
+  }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t) return;
+
+    var tabBtn = t.closest ? t.closest('[data-exam-tab]') : null;
+    if (tabBtn) { setTimeout(syncPart2View, 0); return; }
+
+    var awardBtn = t.closest ? t.closest('[data-award-mode]') : null;
+    if (awardBtn) {
+      var st = P1.loadState();
+      st.awardMode = awardBtn.getAttribute('data-award-mode');
+      P1.saveState(st);
+      syncPart2View();
+      return;
+    }
+
+    if (t.id === 'exAddScheduleBtn') {
+      var cur = P1.loadState();
+      var item = {
+        term: (document.getElementById('exSchTerm') || {}).value || 'First Term',
+        className: (document.getElementById('exSchClass') || {}).value || 'Class 4',
+        subject: (document.getElementById('exSchSub') || {}).value || 'General',
+        totalMarks: Number((document.getElementById('exSchTotal') || {}).value || 100),
+        passMarks: Number((document.getElementById('exSchPass') || {}).value || 40),
+        date: (document.getElementById('exSchDate') || {}).value || P1.fmtDateDDMMYYYY(new Date()),
+        status: 'Active'
+      };
+      cur.schedules = cur.schedules || [];
+      cur.schedules.push(item);
+      cur.dateSheets = cur.dateSheets || [];
+      cur.dateSheets.push({
+        term: item.term,
+        className: item.className,
+        subject: item.subject,
+        date: item.date,
+        day: 'Scheduled',
+        time: '08:30 AM - 11:30 AM'
+      });
+      P1.saveState(cur);
+      var host = document.getElementById('tlzExamHost');
+      if (host) host.innerHTML = P1.renderDashboardHtml(cur);
+      syncPart2View();
+      return;
+    }
+
+    if (t.id === 'exPrintDateSheetBtn') {
+      var tbl = document.getElementById('exDateSheetTable');
+      if (tbl) printHtmlA4('Exam Date Sheet', tbl.outerHTML);
+    } else if (t.id === 'exPrintRollSlipsBtn') {
+      var grid = document.getElementById('exRollSlipsGrid');
+      if (grid) printHtmlA4('Roll Number Slips', grid.outerHTML);
+    } else if (t.id === 'exPrintAwardBtn') {
+      var atbl = document.getElementById('exAwardTable');
+      if (atbl) printHtmlA4('Award List', atbl.outerHTML);
+    }
+  });
+
+  window.TLZ_EXAM_PART2 = { syncView: syncPart2View, printHtmlA4: printHtmlA4, getRoster: getRoster };
+})();
+(function () {
+  if (!window.TLZ_EXAM_PART1 || !window.TLZ_EXAM_PART2) return;
+  var P1 = window.TLZ_EXAM_PART1;
+  var P2 = window.TLZ_EXAM_PART2;
+
+  function gradeFromPct(pct) {
+    if (pct >= 85) return 'A+';
+    if (pct >= 75) return 'A';
+    if (pct >= 65) return 'B';
+    if (pct >= 50) return 'C';
+    if (pct >= 40) return 'D';
+    return 'F';
+  }
+
+  function traitLabel(v) {
+    var n = Number(v || 0);
+    if (n >= 5) return 'Exemplary';
+    if (n >= 4) return 'Very Good';
+    if (n >= 3) return 'Satisfactory';
+    if (n >= 2) return 'Needs Improvement';
+    return 'Poor';
+  }
+
+  function renderAddMarksHtml(state) {
+    var roster = P2.getRoster();
+    var opts = roster.map(function (s) {
+      return '<option value="' + s.id + '">' + s.rollNo + ' - ' + s.name + ' (' + s.className + ' ' + s.section + ')</option>';
+    }).join('');
+
+    var traitInputs = P1.traitKeys.map(function (tk) {
+      return '<label style="display:grid;gap:3px;font-size:12px;">' +
+        '<span>' + tk.label + ' (1-5)</span>' +
+        '<input type="number" min="1" max="5" value="4" data-trait-key="' + tk.key + '" style="padding:5px;border:1px solid #cbd5e1;border-radius:6px;">' +
+      '</label>';
+    }).join('');
+
+    return '' +
+      '<div style="display:grid;gap:12px;">' +
+        '<strong>5-Add Marks & Personality Traits (1-5)</strong>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<select id="exMarkTerm" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+            '<option' + (state.term === 'First Term' ? ' selected' : '') + '>First Term</option>' +
+            '<option' + (state.term === 'Second Term' ? ' selected' : '') + '>Second Term</option>' +
+            '<option' + (state.term === 'Final Term' ? ' selected' : '') + '>Final Term</option>' +
+          '</select>' +
+          '<select id="exMarkStudent" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' + opts + '</select>' +
+          '<input id="exMarkSubject" value="English" placeholder="Subject" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input id="exMarkObt" type="number" value="82" placeholder="Obtained" style="width:95px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<input id="exMarkTotal" type="number" value="100" placeholder="Total" style="width:90px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;">' +
+          '<label style="display:flex;align-items:center;gap:4px;font-size:12px;"><input type="checkbox" id="exMarkAbsent"> Absent</label>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">' +
+          traitInputs +
+        '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" id="exSaveMarkBtn" style="padding:7px 14px;background:#16a34a;color:#fff;border:0;border-radius:6px;font-weight:700;cursor:pointer;">Save Marks & Traits</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderUpdateMarksHtml(state) {
+    var marks = state.marks || [];
+    var rows = marks.map(function (m, i) {
+      return '<tr>' +
+        '<td>' + (i + 1) + '</td>' +
+        '<td>' + m.term + '</td>' +
+        '<td>' + m.studentName + '</td>' +
+        '<td>' + m.subject + '</td>' +
+        '<td><input type="number" data-edit-idx="' + i + '" value="' + (m.absent ? 0 : m.obtained) + '" style="width:72px;padding:4px;"></td>' +
+        '<td>' + m.total + '</td>' +
+        '<td><button type="button" data-save-edit="' + i + '" style="padding:4px 9px;background:#1d4ed8;color:#fff;border:0;border-radius:5px;cursor:pointer;">Update</button></td>' +
+      '</tr>';
+    }).join('');
+    return '' +
+      '<div style="display:grid;gap:10px;">' +
+        '<strong>6-Update Marks (With Audit Log)</strong>' +
+        '<table style="width:100%;border-collapse:collapse;"><thead><tr><th>#</th><th>Term</th><th>Student</th><th>Subject</th><th>Obtained</th><th>Total</th><th>Action</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="7">No marks saved yet.</td></tr>') + '</tbody></table>' +
+      '</div>';
+  }
+
+  function renderViewMarksHtml(state) {
+    var marks = state.marks || [];
+    var rows = marks.map(function (m, i) {
+      var pct = m.total > 0 ? (Number(m.obtained || 0) / Number(m.total)) * 100 : 0;
+      var status = m.absent ? 'Absent' : (pct >= 40 ? 'Pass' : 'Fail');
+      return '<tr><td>' + (i + 1) + '</td><td>' + m.term + '</td><td>' + m.studentName + '</td><td>' +
+        m.subject + '</td><td>' + (m.absent ? 'A' : m.obtained) + '/' + m.total + '</td><td>' +
+        pct.toFixed(1) + '%</td><td>' + gradeFromPct(pct) + '</td><td>' + status + '</td></tr>';
+    }).join('');
+    return '' +
+      '<div style="display:grid;gap:10px;">' +
+        '<strong>7-View Marks</strong>' +
+        '<table style="width:100%;border-collapse:collapse;"><thead><tr><th>#</th><th>Term</th><th>Student</th><th>Subject</th><th>Marks</th><th>%</th><th>Grade</th><th>Status</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="8">No marks records available.</td></tr>') + '</tbody></table>' +
+      '</div>';
+  }
+
+  function renderReportsHtml(state) {
+    var reportType = state.reportType || 'first_term';
+    var roster = P2.getRoster();
+    var st = roster[0] || { id: 'st-1', name: 'Amin', rollNo: '01', className: 'Class 4', section: 'Rose' };
+    var marks = state.marks || [];
+    var termFilter = reportType === 'first_term' ? 'First Term' : (reportType === 'second_term' ? 'Second Term' : null);
+    var stMarks = marks.filter(function (m) {
+      return m.studentId === st.id && (!termFilter || m.term === termFilter);
+    });
+
+    var tr = state.traits && state.traits[st.id] ? state.traits[st.id] : {};
+    var traitRows = P1.traitKeys.map(function (tk) {
+      var val = Number(tr[tk.key] || 4);
+      return '<tr><td>' + tk.label + '</td><td>' + val + ' / 5</td><td>' + traitLabel(val) + '</td></tr>';
+    }).join('');
+    var avgTrait = (P1.traitKeys.reduce(function (a, tk) { return a + Number(tr[tk.key] || 4); }, 0) / P1.traitKeys.length).toFixed(2);
+
+    var markRows = stMarks.map(function (m, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + m.term + '</td><td>' + m.subject + '</td><td>' + (m.absent ? 'A' : m.obtained) + '</td><td>' + m.total + '</td></tr>';
+    }).join('');
+
+    var titleMap = {
+      first_term: 'First Term Result Card',
+      second_term: 'Second Term Result Card',
+      final_term: 'Final Result Card',
+      complete_award: 'Complete Award List'
+    };
+
+    var btns = Object.keys(titleMap).map(function (k) {
+      var active = reportType === k;
+      return '<button type="button" data-report-type="' + k + '" style="padding:5px 10px;border-radius:6px;border:1px solid ' +
+        (active ? '#0f172a' : '#cbd5e1') + ';background:' + (active ? '#0f172a' : '#fff') + ';color:' +
+        (active ? '#fff' : '#0f172a') + ';font-weight:700;cursor:pointer;">' + titleMap[k] + '</button>';
+    }).join('');
+
+    var bodyBlock = reportType === 'complete_award'
+      ? '<table style="width:100%;border-collapse:collapse;"><thead><tr><th>#</th><th>Term</th><th>Student</th><th>Subject</th><th>Marks</th></tr></thead><tbody>' +
+        (marks.map(function (m, i) {
+          return '<tr><td>' + (i + 1) + '</td><td>' + m.term + '</td><td>' + m.studentName + '</td><td>' + m.subject + '</td><td>' + (m.absent ? 'A' : m.obtained) + '/' + m.total + '</td></tr>';
+        }).join('') || '<tr><td colspan="5">No records.</td></tr>') + '</tbody></table>'
+      : '' +
+        '<div style="margin-bottom:8px;"><strong>Student:</strong> ' + st.name + ' | <strong>Roll:</strong> ' + st.rollNo + ' | <strong>Class:</strong> ' + st.className + ' - ' + st.section + ' | <strong>Issue Date:</strong> ' + P1.fmtDateDDMMYYYY(new Date()) + '</div>' +
+        '<table style="width:100%;border-collapse:collapse;margin-bottom:10px;"><thead><tr><th>#</th><th>Term</th><th>Subject</th><th>Obtained</th><th>Total</th></tr></thead><tbody>' +
+        (markRows || '<tr><td colspan="5">No marks entered yet for this report.</td></tr>') + '</tbody></table>' +
+        '<div style="font-weight:700;margin-bottom:4px;">Student Personality Traits (1–5 Scale) — Avg: ' + avgTrait + ' / 5</div>' +
+        '<table style="width:100%;border-collapse:collapse;"><thead><tr><th>Trait</th><th>Score</th><th>Remark</th></tr></thead><tbody>' + traitRows + '</tbody></table>';
+
+    return '' +
+      '<div style="display:grid;gap:10px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + btns + '</div>' +
+          '<button type="button" id="exPrintReportBtn" style="padding:6px 12px;background:#16a34a;color:#fff;border:0;border-radius:6px;font-weight:700;cursor:pointer;">Print A4 Report</button>' +
+        '</div>' +
+        '<div id="exReportPrintable">' +
+          '<div style="font-weight:800;font-size:15px;margin-bottom:6px;">' + titleMap[reportType] + '</div>' +
+          bodyBlock +
+        '</div>' +
+      '</div>';
+  }
+
+  function syncPart3View() {
+    var host = document.getElementById('tlzExamSubView');
+    if (!host) return;
+    var state = P1.loadState();
+    if (state.activeTab === 'add_marks') host.innerHTML = renderAddMarksHtml(state);
+    else if (state.activeTab === 'update_marks') host.innerHTML = renderUpdateMarksHtml(state);
+    else if (state.activeTab === 'view_marks') host.innerHTML = renderViewMarksHtml(state);
+    else if (state.activeTab === 'reports') host.innerHTML = renderReportsHtml(state);
+  }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t) return;
+
+    var tabBtn = t.closest ? t.closest('[data-exam-tab]') : null;
+    if (tabBtn) { setTimeout(syncPart3View, 10); return; }
+
+    var repBtn = t.closest ? t.closest('[data-report-type]') : null;
+    if (repBtn) {
+      var st = P1.loadState();
+      st.reportType = repBtn.getAttribute('data-report-type');
+      P1.saveState(st);
+      syncPart3View();
+      return;
+    }
+
+    if (t.id === 'exSaveMarkBtn') {
+      var cur = P1.loadState();
+      var sel = document.getElementById('exMarkStudent');
+      var sid = sel ? sel.value : 'st-1';
+      var sname = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : sid;
+      var term = (document.getElementById('exMarkTerm') || {}).value || 'First Term';
+      var subject = (document.getElementById('exMarkSubject') || {}).value || 'English';
+      var absent = !!(document.getElementById('exMarkAbsent') || {}).checked;
+      var obtained = absent ? 0 : Number((document.getElementById('exMarkObt') || {}).value || 0);
+      var total = Number((document.getElementById('exMarkTotal') || {}).value || 100);
+
+      cur.marks = cur.marks || [];
+      cur.marks.push({ term: term, studentId: sid, studentName: sname, subject: subject, obtained: obtained, total: total, absent: absent });
+
+      var traitObj = {};
+      document.querySelectorAll('[data-trait-key]').forEach(function (inp) {
+        traitObj[inp.getAttribute('data-trait-key')] = Math.min(5, Math.max(1, Number(inp.value || 4)));
+      });
+      cur.traits = cur.traits || {};
+      cur.traits[sid] = traitObj;
+      cur.term = term;
+
+      P1.saveState(cur);
+      var host = document.getElementById('tlzExamHost');
+      if (host) host.innerHTML = P1.renderDashboardHtml(cur);
+      syncPart3View();
+      alert('Marks & Personality Traits saved.');
+      return;
+    }
+
+    if (t.hasAttribute && t.hasAttribute('data-save-edit')) {
+      var idx = Number(t.getAttribute('data-save-edit'));
+      var inp = document.querySelector('[data-edit-idx="' + idx + '"]');
+      var cur2 = P1.loadState();
+      if (cur2.marks && cur2.marks[idx] && inp) {
+        var oldVal = cur2.marks[idx].obtained;
+        var newVal = Number(inp.value || 0);
+        cur2.marks[idx].obtained = newVal;
+        cur2.auditLog = cur2.auditLog || [];
+        cur2.auditLog.push({ date: P1.fmtDateDDMMYYYY(new Date()), idx: idx, from: oldVal, to: newVal });
+        P1.saveState(cur2);
+        syncPart3View();
+        alert('Marks updated.');
+      }
+      return;
+    }
+
+    if (t.id === 'exPrintReportBtn') {
+      var box = document.getElementById('exReportPrintable');
+      if (box) P2.printHtmlA4('Exam Report', box.innerHTML);
+    }
+  });
+})();
+(function () {
+  function mountExamIfActive() {
+    var activeBtn = document.querySelector('#navButtons button.active[data-key="exam"]');
+    var metaText = (document.getElementById('headerMeta') || {}).textContent || '';
+    var isExam = !!activeBtn || metaText.indexOf('Active: exam') !== -1;
+    var container = document.getElementById('moduleContainer');
+    if (!isExam || !container || !window.TLZ_EXAM_PART1) return;
+    if (!document.getElementById('tlzExamHost')) {
+      container.innerHTML = '<div id="tlzExamHost"></div>';
+    }
+    var host = document.getElementById('tlzExamHost');
+    var st = window.TLZ_EXAM_PART1.loadState();
+    host.innerHTML = window.TLZ_EXAM_PART1.renderDashboardHtml(st);
+    if (window.TLZ_EXAM_PART2 && typeof window.TLZ_EXAM_PART2.syncView === 'function') {
+      window.TLZ_EXAM_PART2.syncView();
+    }
+  }
+
+  document.addEventListener('click', function (ev) {
+    var navBtn = ev.target && ev.target.closest ? ev.target.closest('#navButtons button[data-key]') : null;
+    if (!navBtn) return;
+    if (navBtn.getAttribute('data-key') === 'exam') {
+      setTimeout(mountExamIfActive, 60);
+      setTimeout(mountExamIfActive, 250);
+    }
+  });
+
+  setTimeout(mountExamIfActive, 300);
+})();
 app.get('/app.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.send(CLIENT_JS);
