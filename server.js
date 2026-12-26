@@ -4669,7 +4669,6 @@ app.all('/api/fee/:action', async (req, res) => {
     }
   });
 })();
-registerExamModule(app, supabase);
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
   app.listen(PORT, () => {
