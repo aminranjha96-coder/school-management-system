@@ -3884,29 +3884,59 @@ const EXAM_MODULE_JS = `
           tableHtml +
         '</div>';
 
-    // 5-ADD MARKS
+ // 5-ADD MARKS (BULK AUTO-FILL GRID + DRAFT/LOCK)
     } else if (st.tab === 'add') {
       const subObj = subs.find((s) => s.name === st.subjectName) || subs[0];
-      body =
-        (isLocked ? '<div style="padding:10px;background:#fee2e2;color:#991b1b;border-radius:8px;margin-bottom:10px;"><strong>Term Locked!</strong> Admin Override enable karein (6-Update Marks tab) ya naya Term select karein.</div>' : '') +
-        '<form id="exAddForm" style="display:grid;gap:10px;">' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">' +
-            '<input name="rollNo" placeholder="Roll No *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' +
-            '<input name="studentName" placeholder="Student Name *" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' +
-            '<input name="fatherName" placeholder="Father Name" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' +
-            '<input name="fn" placeholder="FN (e.g. LZ0001)" style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">' +
-          '</div>' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:center;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">' +
-            '<div><small>Subject</small><div style="font-weight:800;">' + esc(subObj.name) + ' (Max ' + subObj.total + ')</div></div>' +
-            '<label style="font-size:12px;">Obtained Marks<input type="number" name="obtained" min="0" max="' + subObj.total + '" step="any" placeholder="0 - ' + subObj.total + '" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;"></label>' +
-            '<label style="font-size:13px;font-weight:700;"><input type="checkbox" name="absent"> Absent (A)</label>' +
-            '<input name="remarks" placeholder="Remarks (Optional)" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;">' +
-          '</div>' +
-          '<div style="display:flex;gap:8px;">' +
-            '<button type="submit" ' + (isLocked ? 'disabled' : '') + ' style="padding:9px 18px;border:none;border-radius:7px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Save Marks</button>' +
-          '</div>' +
-        '</form>';
+      const maxMarks = num(subObj.total) || 100;
+      const roster = studentsFor(st, false);
+      const gridRows = roster.length
+        ? roster.map((s, idx) => {
+            const roll = String(s.roll_no || s.rollNo || (st.className.replace(/\D/g, '') + '-' + String(idx + 1).padStart(2, '0')));
+            const name = String(s.student_name || s.name || 'Student');
+            const father = String(s.father_name || s.fatherName || '');
+            const fn = String(s.family_code || s.fn || '');
+            const existing = (st.marks || []).find((m) =>
+              m.term === st.term && m.className === st.className && m.sectionName === st.sectionName &&
+              m.subject === subObj.name && String(m.rollNo) === roll
+            );
+            return {
+              roll, name, father, fn,
+              obtained: existing ? num(existing.obtained) : '',
+              absent: existing ? Boolean(existing.absent) : false,
+              remarks: existing ? String(existing.remarks || '') : '',
+              locked: existing ? Boolean(existing.locked) : false
+            };
+          })
+        : [
+            { roll: '4-01', name: '', father: '', fn: 'LZ0001', obtained: '', absent: false, remarks: '', locked: false }
+          ];
 
+      body =
+        (isLocked ? '<div style="padding:10px;background:#fee2e2;color:#991b1b;border-radius:8px;margin-bottom:10px;"><strong>Term Locked!</strong> Enable Admin Override in 6-Update Marks or switch Term.</div>' : '') +
+        '<form id="exBulkForm" style="display:grid;gap:10px;">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">' +
+            '<div><strong>Subject:</strong> ' + esc(subObj.name) + ' &bull; <strong>Max:</strong> ' + maxMarks + ' &bull; <strong>Students:</strong> ' + gridRows.length + (roster.length ? ' (auto-filled from Supabase)' : ' (manual row)') + '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" id="exAddManualRow" style="padding:6px 11px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;font-weight:600;cursor:pointer;">+ Add Student Row</button>' +
+              '<button type="submit" data-mode="draft" ' + (isLocked ? 'disabled' : '') + ' style="padding:7px 14px;border:none;border-radius:6px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Save Draft</button>' +
+              '<button type="submit" data-mode="lock" ' + (isLocked ? 'disabled' : '') + ' style="padding:7px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Save &amp; Lock Marks</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="overflow-x:auto;"><table><thead><tr><th>Roll</th><th>Student Name *</th><th>Father</th><th>FN</th><th>Obtained (Max ' + maxMarks + ')</th><th>Absent (A)</th><th>Remarks</th><th>Status</th></tr></thead><tbody id="exBulkBody">' +
+            gridRows.map((r, i) =>
+              '<tr data-row="' + i + '">' +
+                '<td><input name="roll_' + i + '" value="' + esc(r.roll) + '" required style="width:74px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+                '<td><input name="name_' + i + '" value="' + esc(r.name) + '" placeholder="Student Name" required style="min-width:150px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+                '<td><input name="father_' + i + '" value="' + esc(r.father) + '" placeholder="Father" style="width:120px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+                '<td><input name="fn_' + i + '" value="' + esc(r.fn) + '" placeholder="LZ0001" style="width:84px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+                '<td><input type="number" name="obt_' + i + '" min="0" max="' + maxMarks + '" step="any" value="' + esc(r.obtained) + '" ' + (r.absent ? 'disabled' : '') + ' style="width:86px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+                '<td style="text-align:center;"><input type="checkbox" name="abs_' + i + '"' + (r.absent ? ' checked' : '') + '></td>' +
+                '<td><input name="rem_' + i + '" value="' + esc(r.remarks) + '" placeholder="Remarks" style="width:130px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+                '<td>' + badge(r.locked ? 'LOCKED' : 'DRAFT') + '</td>' +
+              '</tr>'
+            ).join('') +
+          '</tbody></table></div>' +
+        '</form>';
     // 6-UPDATE MARKS
     } else if (st.tab === 'update') {
       const q = String(st.search || '').toLowerCase();
@@ -4036,36 +4066,106 @@ const EXAM_MODULE_JS = `
       st.datesheet.push({ term: st.term, className: st.className, date: String(fd.get('date')), day: String(fd.get('day')), time: String(fd.get('time')), subject: String(fd.get('subject')), room: String(fd.get('room')) });
       saveState(st); rer();
     });
-    document.getElementById('exAddForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const subObj = subs.find((s) => s.name === st.subjectName) || subs[0];
-      const absent = fd.get('absent') === 'on';
-      const obtained = absent ? 0 : Math.min(num(fd.get('obtained')), num(subObj.total));
-      const row = {
-        id: 'm_' + Date.now(),
-        term: st.term, className: st.className, sectionName: st.sectionName,
-        rollNo: String(fd.get('rollNo')).trim(),
-        studentName: String(fd.get('studentName')).trim(),
-        fatherName: String(fd.get('fatherName') || '').trim(),
-        fn: String(fd.get('fn') || '').trim(),
-        subject: subObj.name,
-        obtained, total: num(subObj.total) || 100, absent,
-        remarks: String(fd.get('remarks') || '').trim(),
-        audit: ['Added on ' + todayDMY()]
-      };
-      st.marks.unshift(row);
-      saveState(st);
-      try {
-        await fetch('/?api=save&table=results', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ table: 'results', payload: { student_name: row.studentName, class_name: row.className, marks: row.obtained, total: row.total, grade: gradeOf(row.total ? (row.obtained / row.total) * 100 : 0) } })
-        });
-      } catch (_) {}
-      st.tab = 'view';
-      saveState(st); rer();
+   document.getElementById('exAddManualRow')?.addEventListener('click', () => {
+      const tbody = document.getElementById('exBulkBody');
+      if (!tbody) return;
+      const i = tbody.querySelectorAll('tr').length;
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-row', String(i));
+      tr.innerHTML =
+        '<td><input name="roll_' + i + '" value="' + esc(st.className.replace(/\D/g, '') + '-' + String(i + 1).padStart(2, '0')) + '" required style="width:74px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+        '<td><input name="name_' + i + '" placeholder="Student Name" required style="min-width:150px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+        '<td><input name="father_' + i + '" placeholder="Father" style="width:120px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+        '<td><input name="fn_' + i + '" placeholder="LZ0001" style="width:84px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+        '<td><input type="number" name="obt_' + i + '" min="0" max="' + (num(subObj.total) || 100) + '" step="any" style="width:86px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+        '<td style="text-align:center;"><input type="checkbox" name="abs_' + i + '"></td>' +
+        '<td><input name="rem_' + i + '" placeholder="Remarks" style="width:130px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;"></td>' +
+        '<td>' + badge('DRAFT') + '</td>';
+      tbody.appendChild(tr);
     });
-    container.querySelectorAll('[data-upd]').forEach((b) => b.onclick = () => {
+
+    document.getElementById('exBulkForm')?.querySelectorAll('input[type="checkbox"][name^="abs_"]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const tr = cb.closest('tr');
+        const obtInp = tr ? tr.querySelector('input[type="number"]') : null;
+        if (obtInp) {
+          obtInp.disabled = cb.checked;
+          if (cb.checked) obtInp.value = '';
+        }
+      });
+    });
+
+    document.getElementById('exBulkForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isLocked) return;
+      const mode = (e.submitter && e.submitter.dataset.mode) || 'draft';
+      const lockMarks = mode === 'lock';
+      const subObj = subs.find((s) => s.name === st.subjectName) || subs[0];
+      const maxMarks = num(subObj.total) || 100;
+      const rows = Array.from(document.querySelectorAll('#exBulkBody tr'));
+
+      for (const tr of rows) {
+        const i = tr.getAttribute('data-row');
+        const abs = Boolean(tr.querySelector('[name="abs_' + i + '"]')?.checked);
+        const rawObt = tr.querySelector('[name="obt_' + i + '"]')?.value;
+        if (!abs && rawObt !== '' && num(rawObt) > maxMarks) {
+          alert('Obtained marks cannot exceed ' + maxMarks + ' for ' + subObj.name + '.');
+          return;
+        }
+      }
+
+      const savedBatch = [];
+      for (const tr of rows) {
+        const i = tr.getAttribute('data-row');
+        const rollNo = String(tr.querySelector('[name="roll_' + i + '"]')?.value || '').trim();
+        const studentName = String(tr.querySelector('[name="name_' + i + '"]')?.value || '').trim();
+        if (!studentName) continue;
+        const fatherName = String(tr.querySelector('[name="father_' + i + '"]')?.value || '').trim();
+        const fn = String(tr.querySelector('[name="fn_' + i + '"]')?.value || '').trim();
+        const absent = Boolean(tr.querySelector('[name="abs_' + i + '"]')?.checked);
+        const obtained = absent ? 0 : Math.min(num(tr.querySelector('[name="obt_' + i + '"]')?.value), maxMarks);
+        const remarks = String(tr.querySelector('[name="rem_' + i + '"]')?.value || '').trim();
+
+        const idxExisting = (st.marks || []).findIndex((m) =>
+          m.term === st.term && m.className === st.className && m.sectionName === st.sectionName &&
+          m.subject === subObj.name && String(m.rollNo) === rollNo
+        );
+        const prevAudit = idxExisting >= 0 ? (st.marks[idxExisting].audit || []) : [];
+        const record = {
+          id: idxExisting >= 0 ? st.marks[idxExisting].id : ('m_' + Date.now() + '_' + i),
+          term: st.term, className: st.className, sectionName: st.sectionName,
+          rollNo, studentName, fatherName, fn,
+          subject: subObj.name, obtained, total: maxMarks, absent, remarks,
+          locked: lockMarks,
+          audit: prevAudit.concat([(lockMarks ? 'Locked' : 'Draft saved') + ' on ' + todayDMY()])
+        };
+        if (idxExisting >= 0) st.marks[idxExisting] = record;
+        else st.marks.unshift(record);
+        savedBatch.push(record);
+      }
+
+      saveState(st);
+      for (const row of savedBatch) {
+        try {
+          await fetch('/?api=save&table=results', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              table: 'results',
+              payload: {
+                student_name: row.studentName,
+                class_name: row.className,
+                marks: row.obtained,
+                total: row.total,
+                grade: gradeOf(row.total ? (row.obtained / row.total) * 100 : 0)
+              }
+            })
+          });
+        } catch (_) {}
+      }
+      st.tab = 'view';
+      saveState(st);
+      rer();
+    });    container.querySelectorAll('[data-upd]').forEach((b) => b.onclick = () => {
       const id = b.dataset.upd;
       const m = st.marks.find((x) => String(x.id) === String(id));
       if (!m) return;
