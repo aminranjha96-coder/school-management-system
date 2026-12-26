@@ -3589,6 +3589,8 @@ const EXAM_MODULE_JS = `
       selectedStudentId: '',
       search: '',
       adminOverride: false,
+      showAllStudents: false,
+      waPhone: '03018559907',
       terms: [
         { id: 't1', name: 'First Term', start: d, end: d, status: 'Active' },
         { id: 't2', name: 'Second Term', start: d, end: d, status: 'Draft' },
@@ -3641,14 +3643,30 @@ const EXAM_MODULE_JS = `
     if (!Array.isArray(st._students)) st._students = [];
   }
 
+ function normToken(v) {
+    return String(v || '')
+      .toLowerCase()
+      .replace(/\b(class|grade|section|group)\b/g, '')
+      .replace(/[^a-z0-9]/g, '')
+      .trim();
+  }
+
   function studentsFor(st, includeAllSections) {
-    return (st._students || []).filter((s) => {
-      const cls = s.class_name || s.class || '';
-      const sec = s.section_name || s.section || '';
-      if (cls && cls !== st.className) return false;
-      if (!includeAllSections && sec && sec !== st.sectionName) return false;
-      return true;
+    const all = Array.isArray(st._students) ? st._students : [];
+    const targetCls = normToken(st.className);
+    const targetSec = normToken(st.sectionName);
+    const filtered = all.filter((s) => {
+      const rawCls = s.class_name || s.class || s.grade || s.className || '';
+      const rawSec = s.section_name || s.section || s.sectionName || '';
+      const clsMatch = !targetCls || !normToken(rawCls) || normToken(rawCls) === targetCls;
+      const secMatch =
+        includeAllSections ||
+        !targetSec ||
+        !normToken(rawSec) ||
+        normToken(rawSec) === targetSec;
+      return clsMatch && secMatch;
     });
+    return st.showAllStudents ? all : filtered;
   }
 
   function classSubjects(st) {
@@ -3917,6 +3935,7 @@ const EXAM_MODULE_JS = `
           '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;">' +
             '<div><strong>Subject:</strong> ' + esc(subObj.name) + ' &bull; <strong>Max:</strong> ' + maxMarks + ' &bull; <strong>Students:</strong> ' + gridRows.length + (roster.length ? ' (auto-filled from Supabase)' : ' (manual row)') + '</div>' +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;cursor:pointer;"><input type="checkbox" id="exShowAllStu"' + (st.showAllStudents ? ' checked' : '') + '> All Roster</label>' +
               '<button type="button" id="exAddManualRow" style="padding:6px 11px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;font-weight:600;cursor:pointer;">+ Add Student Row</button>' +
               '<button type="submit" data-mode="draft" ' + (isLocked ? 'disabled' : '') + ' style="padding:7px 14px;border:none;border-radius:6px;background:#0f766e;color:#fff;font-weight:700;cursor:pointer;">Save Draft</button>' +
               '<button type="submit" data-mode="lock" ' + (isLocked ? 'disabled' : '') + ' style="padding:7px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Save &amp; Lock Marks</button>' +
@@ -3981,8 +4000,34 @@ const EXAM_MODULE_JS = `
           [['first_term','1. First Term Card'],['second_term','2. Second Term Card'],['final_term','3. Final Result Card'],['complete_award','4. Complete Award List']].map(([id,l]) => '<button type="button" data-rm="' + id + '" style="padding:6px 10px;border-radius:6px;border:1px solid #cbd5e1;background:' + (rm===id?'#1d4ed8':'#f8fafc') + ';color:' + (rm===id?'#fff':'#0f172a') + ';font-size:12px;font-weight:600;cursor:pointer;">' + l + '</button>').join('') +
           (rm !== 'complete_award' && list.length ? '<select id="exRepStu" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' + list.map((r) => '<option value="' + esc(r.rollNo) + '"' + (rec && r.rollNo===rec.rollNo?' selected':'') + '>' + esc(r.rollNo + ' — ' + r.studentName) + '</option>').join('') + '</select>' : '') +
           '<button type="button" id="exPrintBtn" style="margin-left:auto;padding:7px 14px;border:none;border-radius:6px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print A4 Report</button>' +
-        '</div>' +
-        '<div id="examPrintableArea" class="card">' +
+        '</div>' +(function () {
+            const cleanPhone = String(st.waPhone || '03018559907').replace(/\D/g, '');
+            const intlPhone = cleanPhone.startsWith('0') ? '92' + cleanPhone.slice(1) : cleanPhone;
+            const summaryLines =
+              rm === 'complete_award'
+                ? [
+                    'The Learning Zone School — Complete Award List',
+                    'Term: ' + st.term + ' | ' + st.className + ' - ' + st.sectionName,
+                    'Date: ' + todayDMY(),
+                    ...list.slice(0, 15).map((r) => '#' + r.rank + ' ' + r.rollNo + ' ' + r.studentName + ': ' + r.obtained + '/' + r.total + ' (' + r.pct + '%, ' + r.grade + ')')
+                  ]
+                : rec
+                  ? [
+                      'The Learning Zone School — Result Card',
+                      'Term: ' + termForReport + ' | Date: ' + todayDMY(),
+                      'Student: ' + rec.studentName + ' (Roll ' + rec.rollNo + ')',
+                      'Class: ' + rec.className + ' - ' + rec.sectionName,
+                      'Total: ' + rec.obtained + '/' + rec.total + ' (' + rec.pct + '%, Grade ' + rec.grade + ', Rank #' + rec.rank + ')',
+                      'Status: ' + rec.status
+                    ]
+                  : ['The Learning Zone School — Result update pending for ' + st.term];
+           const waUrl = 'https://wa.me/' + (intlPhone || '923018559907') + '?text=' + encodeURIComponent(summaryLines.join('\n'));
+            return (
+              '<input id="exWaPhone" value="' + esc(st.waPhone || '03018559907') + '" placeholder="03018559907" style="width:130px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">' +
+              '<a id="exWaShare" href="' + waUrl + '" target="_blank" rel="noopener" style="padding:7px 12px;border-radius:6px;background:#16a34a;color:#fff;font-weight:700;font-size:12px;text-decoration:none;">WhatsApp Result Share</a>'
+            );
+          })() +
+          '<div id="examPrintableArea" class="card">' +
           (rm === 'complete_award'
             ? schoolHeaderHtml('COMPLETE AWARD LIST — ' + st.term.toUpperCase() + ' (' + st.className + ' - ' + st.sectionName + ')') +
               '<table><thead><tr><th>Rank</th><th>Roll</th><th>Student</th>' + subs.map((s) => '<th>' + esc(s.name) + '</th>').join('') + '<th>Total</th><th>%</th><th>Grade</th><th>Status</th></tr></thead><tbody>' +
@@ -4047,7 +4092,8 @@ const EXAM_MODULE_JS = `
     document.getElementById('exRepStu')?.addEventListener('change', (e) => { st.selectedStudentId = e.target.value; saveState(st); rer(); });
     document.getElementById('exSearch')?.addEventListener('input', (e) => { st.search = e.target.value; saveState(st); rer(); });
     document.getElementById('exOverride')?.addEventListener('change', (e) => { st.adminOverride = e.target.checked; saveState(st); rer(); });
-
+'exShowAllStu'?.addEventListener('change', (e) => { st.showAllStudents = e.target.checked; saveState(st); rer(); });
+    'exWaPhone'?.addEventListener('input', (e) => { st.waPhone = e.target.value; saveState(st); });
     document.getElementById('exTermForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
