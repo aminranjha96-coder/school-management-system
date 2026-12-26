@@ -4021,12 +4021,7 @@ const EXAM_MODULE_JS = `
                       'Status: ' + rec.status
                     ]
                   : ['The Learning Zone School — Result update pending for ' + st.term];
-           const waUrl = 'https://wa.me/' + (intlPhone || '923018559907') + '?text=' + encodeURIComponent(summaryLines.join('\n'));
-            return (
-              '<input id="exWaPhone" value="' + esc(st.waPhone || '03018559907') + '" placeholder="03018559907" style="width:130px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;">' +
-              '<a id="exWaShare" href="' + waUrl + '" target="_blank" rel="noopener" style="padding:7px 12px;border-radius:6px;background:#16a34a;color:#fff;font-weight:700;font-size:12px;text-decoration:none;">WhatsApp Result Share</a>'
-            );
-          })() +
+           
           '<div id="examPrintableArea" class="card">' +
           (rm === 'complete_award'
             ? schoolHeaderHtml('COMPLETE AWARD LIST — ' + st.term.toUpperCase() + ' (' + st.className + ' - ' + st.sectionName + ')') +
