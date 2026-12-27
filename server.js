@@ -3995,33 +3995,36 @@ const EXAM_MODULE_JS = `
       const termForReport = rm === 'first_term' ? 'First Term' : (rm === 'second_term' ? 'Second Term' : st.term);
       const list = buildStudentSummaries(st, rm === 'complete_award' ? st.term : termForReport, false);
       const rec = list.find((r) => r.rollNo === st.selectedStudentId) || list[0] || null;
+    const cleanPhone = String(st.waPhone || '03018559907').replace(/\D/g, '');
+      const intlPhone = cleanPhone.startsWith('0') ? '92' + cleanPhone.slice(1) : cleanPhone;
+      const summaryLines =
+        rm === 'complete_award'
+          ? [
+              'The Learning Zone School — Complete Award List',
+              'Term: ' + st.term + ' | ' + st.className + ' - ' + st.sectionName,
+              'Date: ' + todayDMY(),
+              ...list.slice(0, 15).map((r) => '#' + r.rank + ' ' + r.rollNo + ' ' + r.studentName + ': ' + r.obtained + '/' + r.total + ' (' + r.pct + '%, ' + r.grade + ')')
+            ]
+          : rec
+            ? [
+                'The Learning Zone School — Result Card',
+                'Term: ' + termForReport + ' | Date: ' + todayDMY(),
+                'Student: ' + rec.studentName + ' (Roll ' + rec.rollNo + ')',
+                'Class: ' + rec.className + ' - ' + rec.sectionName,
+                'Total: ' + rec.obtained + '/' + rec.total + ' (' + rec.pct + '%, Grade ' + rec.grade + ', Rank #' + rec.rank + ')',
+                'Status: ' + rec.status
+              ]
+            : ['The Learning Zone School — Result update pending for ' + st.term];
+      const waHref = 'https://wa.me/' + intlPhone + '?text=' + encodeURIComponent(summaryLines.join('\n'));
+
       body =
         '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center;">' +
           [['first_term','1. First Term Card'],['second_term','2. Second Term Card'],['final_term','3. Final Result Card'],['complete_award','4. Complete Award List']].map(([id,l]) => '<button type="button" data-rm="' + id + '" style="padding:6px 10px;border-radius:6px;border:1px solid #cbd5e1;background:' + (rm===id?'#1d4ed8':'#f8fafc') + ';color:' + (rm===id?'#fff':'#0f172a') + ';font-size:12px;font-weight:600;cursor:pointer;">' + l + '</button>').join('') +
           (rm !== 'complete_award' && list.length ? '<select id="exRepStu" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;">' + list.map((r) => '<option value="' + esc(r.rollNo) + '"' + (rec && r.rollNo===rec.rollNo?' selected':'') + '>' + esc(r.rollNo + ' — ' + r.studentName) + '</option>').join('') + '</select>' : '') +
+          '<input id="exWaPhone" value="' + esc(st.waPhone || '03018559907') + '" placeholder="03XXXXXXXXX" style="width:125px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<a href="' + waHref + '" target="_blank" rel="noopener" style="padding:7px 12px;border-radius:6px;background:#16a34a;color:#fff;font-weight:700;text-decoration:none;font-size:12px;">WhatsApp</a>' +
           '<button type="button" id="exPrintBtn" style="margin-left:auto;padding:7px 14px;border:none;border-radius:6px;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Print A4 Report</button>' +
-        '</div>' +(function () {
-            const cleanPhone = String(st.waPhone || '03018559907').replace(/\D/g, '');
-            const intlPhone = cleanPhone.startsWith('0') ? '92' + cleanPhone.slice(1) : cleanPhone;
-            const summaryLines =
-              rm === 'complete_award'
-                ? [
-                    'The Learning Zone School — Complete Award List',
-                    'Term: ' + st.term + ' | ' + st.className + ' - ' + st.sectionName,
-                    'Date: ' + todayDMY(),
-                    ...list.slice(0, 15).map((r) => '#' + r.rank + ' ' + r.rollNo + ' ' + r.studentName + ': ' + r.obtained + '/' + r.total + ' (' + r.pct + '%, ' + r.grade + ')')
-                  ]
-                : rec
-                  ? [
-                      'The Learning Zone School — Result Card',
-                      'Term: ' + termForReport + ' | Date: ' + todayDMY(),
-                      'Student: ' + rec.studentName + ' (Roll ' + rec.rollNo + ')',
-                      'Class: ' + rec.className + ' - ' + rec.sectionName,
-                      'Total: ' + rec.obtained + '/' + rec.total + ' (' + rec.pct + '%, Grade ' + rec.grade + ', Rank #' + rec.rank + ')',
-                      'Status: ' + rec.status
-                    ]
-                  : ['The Learning Zone School — Result update pending for ' + st.term];
-           
+        '</div>' +           
           '<div id="examPrintableArea" class="card">' +
           (rm === 'complete_award'
             ? schoolHeaderHtml('COMPLETE AWARD LIST — ' + st.term.toUpperCase() + ' (' + st.className + ' - ' + st.sectionName + ')') +
