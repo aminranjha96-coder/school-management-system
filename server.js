@@ -284,14 +284,21 @@ window.applySchoolBranding = function applySchoolBranding(s) {
 };
 
 async function fetchJsonRows(table) {
-  const res = await fetch('/?api=data&table=' + encodeURIComponent(table));
-  const json = await res.json();
-  if (!res.ok || json.ok === false) {
-    throw new Error(json.error || ('Failed to load ' + table));
+    const res = await fetch('/?api=data&table=' + encodeURIComponent(table));
+    const raw = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(raw);
+    } catch (_) {
+      throw new Error(
+        'HTTP ' + res.status + ' for ' + table + ': ' + raw.replace(/\s+/g, ' ').slice(0, 120)
+      );
+    }
+    if (!res.ok || json.ok === false) {
+      throw new Error(json.error || ('Failed to load ' + table + ' (HTTP ' + res.status + ')'));
+    }
+    return Array.isArray(json.rows) ? json.rows : [];
   }
-  return Array.isArray(json.rows) ? json.rows : [];
-}
-
 async function renderActiveModule(key) {
   state.activeKey = key || 'dashboard';
   const container = document.getElementById('moduleContainer');
