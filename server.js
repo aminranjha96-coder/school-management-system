@@ -3659,6 +3659,40 @@ const EXAM_MODULE_JS = `
     }
   }
 
+async function hydrateExamFromCloud(st) {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return st;
+    try {
+      if (!window.__TLZ_RECEIPT_CTX || !Array.isArray(window.__TLZ_RECEIPT_CTX.students) || !window.__TLZ_RECEIPT_CTX.students.length) {
+        var sRes = await fetch('/?api=data&table=students');
+        var sJson = await sRes.json().catch(function () { return {}; });
+        if (sRes.ok && Array.isArray(sJson.rows) && sJson.rows.length) {
+          window.__TLZ_RECEIPT_CTX = Object.assign({}, window.__TLZ_RECEIPT_CTX || {}, { students: sJson.rows });
+        }
+      }
+      var examId = encodeURIComponent(st.activeExamId || 'ex_mid_2026');
+      var rRes = await fetch('/api/exam/results?exam_id=' + examId);
+      var rJson = await rRes.json().catch(function () { return {}; });
+      if (rRes.ok && Array.isArray(rJson.rows) && rJson.rows.length) {
+        if (!st.marks) st.marks = {};
+        rJson.rows.forEach(function (row) {
+          var eId = String(row.exam_id || st.activeExamId || 'ex_mid_2026');
+          var sId = String(row.student_id || '');
+          var subId = String(row.subject_id || '');
+          if (!sId || !subId) return;
+          if (!st.marks[eId]) st.marks[eId] = {};
+          if (!st.marks[eId][sId]) st.marks[eId][sId] = {};
+          st.marks[eId][sId][subId] = {
+            theory: Number(row.theory_marks || 0),
+            practical: Number(row.practical_marks || 0),
+            absent: Boolean(row.absent)
+          };
+        });
+        saveExamState(st);
+      }
+    } catch (_) {}
+    return st;
+  }
+
   function getExamStudents(st) {
     var live = (typeof window !== 'undefined' && window.__TLZ_RECEIPT_CTX && Array.isArray(window.__TLZ_RECEIPT_CTX.students) && window.__TLZ_RECEIPT_CTX.students.length)
       ? window.__TLZ_RECEIPT_CTX.students
@@ -3677,6 +3711,8 @@ const EXAM_MODULE_JS = `
         };
       });
     }
+    return st.manualStudents || [];
+  }
     return st.manualStudents || [];
   }
 
@@ -3723,6 +3759,12 @@ const EXAM_MODULE_JS = `
     if (typeof window === 'undefined' || !container) return;
     var st = window.__TLZ_EXAM_V3 || loadExamState();
     saveExamState(st);
+    if (!st.__cloudHydrated) {
+      st.__cloudHydrated = true;
+      hydrateExamFromCloud(st).then(function () {
+        renderExamModuleV3(container, appState);
+      });
+    }
     var students = getExamStudents(st);
     var activeExam = st.exams.find(function (e) { return e.id === st.activeExamId; }) || st.exams[0] || {};
     var filteredStudents = students.filter(function (s) {
@@ -4003,8 +4045,15 @@ const EXAM_MODULE_JS = `
     var rerender = function () { saveExamState(st); renderExamModuleV3(container, appState); };
     container.querySelectorAll('[data-extab]').forEach(function (b) { b.onclick = function () { st.tab = b.getAttribute('data-extab'); rerender(); }; });
     container.querySelectorAll('[data-exjump]').forEach(function (b) { b.onclick = function () { st.tab = b.getAttribute('data-exjump'); rerender(); }; });
-    var exSel = document.getElementById('exActiveExamSel'); if (exSel) exSel.onchange = function () { st.activeExamId = exSel.value; rerender(); };
-    var clsSel = document.getElementById('exClassFilter'); if (clsSel) clsSel.onchange = function () { st.activeClass = clsSel.value; rerender(); };
+var exSel = document.getElementById('exActiveExamSel');
+    if (exSel) exSel.onchange = async function () {
+      st.activeExamId = exSel.value;
+      st.__cloudHydrated = false;
+      saveExamState(st);
+      await hydrateExamFromCloud(st);
+      st.__cloudHydrated = true;
+      renderExamModuleV3(container, appState);
+    };    var clsSel = document.getElementById('exClassFilter'); if (clsSel) clsSel.onchange = function () { st.activeClass = clsSel.value; rerender(); };
     var secSel = document.getElementById('exSecFilter'); if (secSel) secSel.onchange = function () { st.activeSection = secSel.value; rerender(); };
     var mSubSel = document.getElementById('exMarkSubSel'); if (mSubSel) mSubSel.onchange = function () { st.activeSubjectId = mSubSel.value; rerender(); };
     var repSel = document.getElementById('exRepStuSel'); if (repSel) repSel.onchange = function () { st.activeStudentId = repSel.value; rerender(); };
@@ -4039,19 +4088,60 @@ const EXAM_MODULE_JS = `
       st.datesheet.push({ id: 'ds_' + Date.now(), exam_id: activeExam.id, class_name: st.activeClass === 'All' ? 'Class 5' : st.activeClass, subject: sb, date: document.getElementById('dsDate').value || '2026-12-20', day: '', time: document.getElementById('dsTime').value || '08:30 AM - 11:00 AM', room: document.getElementById('dsRoom').value || 'Room 101' });
       rerender();
     };
-    var saveMarksBtn = document.getElementById('exSaveMarksBtn');
-    if (saveMarksBtn) saveMarksBtn.onclick = function () {
+  var saveMarksBtn = document.getElementById('exSaveMarksBtn');
+    if (saveMarksBtn) saveMarksBtn.onclick = async function () {
       var curSubId = st.activeSubjectId;
+      var curSubObj = st.subjects.find(function (x) { return x.id === curSubId; }) || st.subjects[0] || {};
       if (!st.marks[activeExam.id]) st.marks[activeExam.id] = {};
+      var cloudRows = [];
+
       container.querySelectorAll('tr[data-ex-stu]').forEach(function (tr) {
         var sid = tr.getAttribute('data-ex-stu');
+        var stuObj = students.find(function (s) { return String(s.id) === String(sid); }) || {};
+        var th = Number((tr.querySelector('.ex-th-inp') || {}).value || 0);
+        var pr = Number((tr.querySelector('.ex-pr-inp') || {}).value || 0);
+        var ab = !!(tr.querySelector('.ex-ab-chk') || {}).checked;
         if (!st.marks[activeExam.id][sid]) st.marks[activeExam.id][sid] = {};
-        st.marks[activeExam.id][sid][curSubId] = {
-          theory: Number((tr.querySelector('.ex-th-inp') || {}).value || 0),
-          practical: Number((tr.querySelector('.ex-pr-inp') || {}).value || 0),
-          absent: !!(tr.querySelector('.ex-ab-chk') || {}).checked
-        };
+        st.marks[activeExam.id][sid][curSubId] = { theory: th, practical: pr, absent: ab };
+
+        cloudRows.push({
+          exam_id: activeExam.id,
+          exam_name: activeExam.name || '',
+          student_id: sid,
+          student_name: stuObj.full_name || '',
+          class_name: stuObj.class_name || '',
+          section_name: stuObj.section_name || '',
+          roll_no: stuObj.roll_no || '',
+          subject_id: curSubId,
+          subject_name: curSubObj.name || '',
+          theory_marks: ab ? 0 : th,
+          practical_marks: ab ? 0 : pr,
+          obtained_marks: ab ? 0 : (th + pr),
+          total_marks: Number(curSubObj.total || 100),
+          absent: ab,
+          updated_at: new Date().toISOString()
+        });
       });
+
+      saveExamState(st);
+
+      try {
+        var resp = await fetch('/api/exam/save_marks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rows: cloudRows })
+        });
+        var out = await resp.json().catch(function () { return {}; });
+        if (resp.ok && out.ok) {
+          alert('Marks saved locally & synced to Supabase (' + (out.saved || cloudRows.length) + ' rows)!');
+        } else {
+          alert('Marks saved locally. Cloud sync notice: ' + (out.error || 'Check Supabase results table'));
+        }
+      } catch (_) {
+        alert('Marks saved locally (offline/network issue).');
+      }
+      rerender();
+    };
       saveExamState(st);
       alert('Marks saved successfully!');
       rerender();
