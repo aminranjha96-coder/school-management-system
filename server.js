@@ -3659,40 +3659,49 @@ const EXAM_MODULE_JS = `
     }
   }
 
-async function hydrateExamFromCloud(st) {
-    if (typeof window === 'undefined' || typeof fetch !== 'function') return st;
-    try {
-      if (!window.__TLZ_RECEIPT_CTX || !Array.isArray(window.__TLZ_RECEIPT_CTX.students) || !window.__TLZ_RECEIPT_CTX.students.length) {
-        var sRes = await fetch('/?api=data&table=students');
-        var sJson = await sRes.json().catch(function () { return {}; });
-        if (sRes.ok && Array.isArray(sJson.rows) && sJson.rows.length) {
-          window.__TLZ_RECEIPT_CTX = Object.assign({}, window.__TLZ_RECEIPT_CTX || {}, { students: sJson.rows });
-        }
-      }
-      var examId = encodeURIComponent(st.activeExamId || 'ex_mid_2026');
-      var rRes = await fetch('/api/exam/results?exam_id=' + examId);
-      var rJson = await rRes.json().catch(function () { return {}; });
-      if (rRes.ok && Array.isArray(rJson.rows) && rJson.rows.length) {
-        if (!st.marks) st.marks = {};
-        rJson.rows.forEach(function (row) {
-          var eId = String(row.exam_id || st.activeExamId || 'ex_mid_2026');
-          var sId = String(row.student_id || '');
-          var subId = String(row.subject_id || '');
-          if (!sId || !subId) return;
-          if (!st.marks[eId]) st.marks[eId] = {};
-          if (!st.marks[eId][sId]) st.marks[eId][sId] = {};
-          st.marks[eId][sId][subId] = {
-            theory: Number(row.theory_marks || 0),
-            practical: Number(row.practical_marks || 0),
-            absent: Boolean(row.absent)
-          };
-        });
-        saveExamState(st);
-      }
-    } catch (_) {}
-    return st;
-  }
+function hydrateExamFromCloud(st) {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') {
+      return Promise.resolve(st);
+    }
+    var needStudents = !(window.__TLZ_RECEIPT_CTX && Array.isArray(window.__TLZ_RECEIPT_CTX.students) && window.__TLZ_RECEIPT_CTX.students.length);
+    var stuPromise = needStudents
+      ? fetch('/?api=data&table=students')
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (j) {
+            if (j && Array.isArray(j.rows) && j.rows.length) {
+              window.__TLZ_RECEIPT_CTX = Object.assign({}, window.__TLZ_RECEIPT_CTX || {}, { students: j.rows });
+            }
+          })
+          .catch(function () {})
+      : Promise.resolve();
 
+    var examId = encodeURIComponent(st.activeExamId || 'ex_mid_2026');
+    return stuPromise.then(function () {
+      return fetch('/api/exam/results?exam_id=' + examId)
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (j) {
+          if (j && Array.isArray(j.rows) && j.rows.length) {
+            if (!st.marks) st.marks = {};
+            j.rows.forEach(function (row) {
+              var eId = String(row.exam_id || st.activeExamId || 'ex_mid_2026');
+              var sId = String(row.student_id || '');
+              var subId = String(row.subject_id || '');
+              if (!sId || !subId) return;
+              if (!st.marks[eId]) st.marks[eId] = {};
+              if (!st.marks[eId][sId]) st.marks[eId][sId] = {};
+              st.marks[eId][sId][subId] = {
+                theory: Number(row.theory_marks || 0),
+                practical: Number(row.practical_marks || 0),
+                absent: Boolean(row.absent)
+              };
+            });
+            saveExamState(st);
+          }
+          return st;
+        })
+        .catch(function () { return st; });
+    });
+  }
   function getExamStudents(st) {
     var live = (typeof window !== 'undefined' && window.__TLZ_RECEIPT_CTX && Array.isArray(window.__TLZ_RECEIPT_CTX.students) && window.__TLZ_RECEIPT_CTX.students.length)
       ? window.__TLZ_RECEIPT_CTX.students
