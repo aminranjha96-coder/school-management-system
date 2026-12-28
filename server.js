@@ -4302,7 +4302,30 @@ var exSel = document.getElementById('exActiveExamSel');
       rerender();
     };
   }
-
+(function attachTlzAwardExtensionsToExam() {
+  function tryMount() {
+    var saveBtn = document.getElementById('exSaveMarksBtn');
+    if (!saveBtn) return;
+    var host = document.getElementById('tlzAwardExtensionsHost');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'tlzAwardExtensionsHost';
+      var anchor = (saveBtn.parentElement && saveBtn.parentElement.parentElement) || saveBtn.parentElement;
+      if (anchor) anchor.insertAdjacentElement('afterend', host);
+    }
+    if (host && typeof renderAwardListExtensions === 'function' && !host.dataset.tlzMounted) {
+      host.dataset.tlzMounted = '1';
+      renderAwardListExtensions(host, {
+        students: typeof students !== 'undefined' ? students : (window.__TLZ_STUDENTS__ || []),
+        classes: typeof classes !== 'undefined' ? classes : (window.__TLZ_CLASSES__ || [])
+      });
+    }
+  }
+  setTimeout(tryMount, 120);
+  document.addEventListener('click', function () {
+    setTimeout(tryMount, 120);
+  });
+})();
   window.tlzRenderExamV3 = renderExamModuleV3;
 
   var prevRender = window.renderSchoolModule;
