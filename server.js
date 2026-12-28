@@ -3771,8 +3771,9 @@ function hydrateExamFromCloud(st) {
         renderExamModuleV3(container, appState);
       });
     }
-    var students = getExamStudents(st);
-    var activeExam = st.exams.find(function (e) { return e.id === st.activeExamId; }) || st.exams[0] || {};
+   var students = Array.isArray(getExamStudents(st)) ? getExamStudents(st) : [];
+    var examsArr = Array.isArray(st.exams) ? st.exams : [];
+    var activeExam = examsArr.find(function (e) { return e.id === st.activeExamId; }) || examsArr[0] || {};
     var filteredStudents = students.filter(function (s) {
       var okC = !st.activeClass || st.activeClass === 'All' || s.class_name === st.activeClass;
       var okS = !st.activeSection || st.activeSection === 'All' || s.section_name === st.activeSection;
