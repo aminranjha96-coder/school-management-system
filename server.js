@@ -206,7 +206,33 @@ app.use(async (req, res, next) => {
     return res.status(500).json({ ok: false, error: err?.message || 'Unexpected server error' });
   }
 });
+app.get('/api/admission/overview', async (req, res) => {
+  try {
+    const [studentsRes, classesRes, feeLedgerRes] = await Promise.all([
+      fetchTableRows('students'),
+      fetchTableRows('classes'),
+      fetchTableRows('fee_ledger')
+    ]);
 
+    const students = Array.isArray(studentsRes.data) ? studentsRes.data : [];
+    const classes = Array.isArray(classesRes.data) ? classesRes.data : [];
+    const feeLedger = Array.isArray(feeLedgerRes.data) ? feeLedgerRes.data : [];
+
+    return res.json({
+      ok: true,
+      students,
+      classes,
+      fee_ledger: feeLedger,
+      total_students: students.length,
+      total_classes: classes.length
+    });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err?.message || 'Failed to load admission overview'
+    });
+  }
+});
 app.get('/api/exam/results', async (req, res) => {
   try {
     if (!supabase) return res.json({ ok: true, rows: [], offline: true });
