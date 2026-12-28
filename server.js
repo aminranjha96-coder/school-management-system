@@ -4302,6 +4302,60 @@ var exSel = document.getElementById('exActiveExamSel');
       rerender();
     };
   }
+  window.renderAwardListExtensions = window.renderAwardListExtensions || function (hostEl, ctx) {
+  if (!hostEl) return;
+  hostEl.innerHTML =
+    '<div class="card" style="margin-top:14px;">' +
+      '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
+        '<div><h3 style="margin:0;">Award Lists & Quick Marks Entry</h3><small style="color:#64748b;">Multi-Section, Combined Subjects & Quick Marks Entry</small></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<button type="button" class="tlz-al-tab" data-mode="multi" style="padding:7px 12px;border-radius:7px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;font-weight:600;cursor:pointer;">Multi-Section Award List</button>' +
+          '<button type="button" class="tlz-al-tab" data-mode="combined" style="padding:7px 12px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;cursor:pointer;">Combined Subjects</button>' +
+          '<button type="button" class="tlz-al-tab" data-mode="quick" style="padding:7px 12px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;cursor:pointer;">Quick Marks Entry</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="tlzAlModeBody" style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#f8fafc;"></div>' +
+    '</div>';
+
+  var body = hostEl.querySelector('#tlzAlModeBody');
+  function paint(mode) {
+    hostEl.querySelectorAll('.tlz-al-tab').forEach(function (b) {
+      var active = b.dataset.mode === mode;
+      b.style.background = active ? '#1d4ed8' : '#fff';
+      b.style.color = active ? '#fff' : '#0f172a';
+      b.style.borderColor = active ? '#1d4ed8' : '#cbd5e1';
+    });
+    if (mode === 'quick') {
+      body.innerHTML =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">' +
+          '<input id="tlzQuickRoll" placeholder="Roll No (e.g. 501)" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input id="tlzQuickSub" value="English" placeholder="Subject" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<input id="tlzQuickTotal" type="number" value="100" placeholder="Total Marks" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<button type="button" id="tlzQuickGo" style="padding:7px 12px;border:none;border-radius:6px;background:#15803d;color:#fff;font-weight:700;cursor:pointer;">Next: Enter Marks</button>' +
+        '</div>';
+    } else if (mode === 'combined') {
+      body.innerHTML =
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
+          '<input id="tlzCombSubs" value="Urdu, English, Math" style="flex:1;min-width:220px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
+          '<button type="button" id="tlzCombGen" style="padding:8px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Generate Combined Award List</button>' +
+        '</div>';
+    } else {
+      body.innerHTML =
+        '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">' +
+          '<label><input type="checkbox" checked /> Butterfly</label>' +
+          '<label><input type="checkbox" checked /> Limelight</label>' +
+          '<label><input type="checkbox" /> Sapphire</label>' +
+          '<button type="button" id="tlzMultiGen" style="margin-left:auto;padding:8px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Generate Award Lists</button>' +
+        '</div>';
+    }
+  }
+
+  hostEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('.tlz-al-tab');
+    if (btn) paint(btn.dataset.mode);
+  });
+  paint('multi');
+};
 (function attachTlzAwardExtensionsToExam() {
   function tryMount() {
     var saveBtn = document.getElementById('exSaveMarksBtn');
