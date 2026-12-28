@@ -1698,7 +1698,7 @@ window.renderSchoolModule = async function renderSchoolModule(key, container, ap
       fetch('/?api=data&table=fee_ledger').then((r) => r.json()).catch(() => ({ rows: [] })),
       fetch('/?api=data&table=leave_requests').then((r) => r.json()).catch(() => ({ rows: [] }))
     ]);
-
+    
     const students = Array.isArray(studentsRes.rows) ? studentsRes.rows : [];
     const classes = Array.isArray(classesRes.rows) ? classesRes.rows : [];
     const attendance = Array.isArray(attendanceRes.rows) ? attendanceRes.rows : [];
