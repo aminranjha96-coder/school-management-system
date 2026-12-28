@@ -3720,9 +3720,6 @@ function hydrateExamFromCloud(st) {
         };
       });
     }
-    return st.manualStudents || [];
-  }
-    return st.manualStudents || [];
   }
 
   function calcGrade(pct, rules) {
@@ -4149,10 +4146,6 @@ var exSel = document.getElementById('exActiveExamSel');
       } catch (_) {
         alert('Marks saved locally (offline/network issue).');
       }
-      rerender();
-    };
-      saveExamState(st);
-      alert('Marks saved successfully!');
       rerender();
     };
   }
