@@ -233,6 +233,59 @@ app.get('/api/admission/overview', async (req, res) => {
     });
   }
 });
+app.get('/api/fee/overview', async (req, res) => {
+  try {
+    const [studentsRes, classesRes, feeLedgerRes] = await Promise.all([
+      fetchTableRows('students'),
+      fetchTableRows('classes'),
+      fetchTableRows('fee_ledger')
+    ]);
+
+    const students = Array.isArray(studentsRes.data) ? studentsRes.data : [];
+    const classes = Array.isArray(classesRes.data) ? classesRes.data : [];
+    const bills = Array.isArray(feeLedgerRes.data) ? feeLedgerRes.data : [];
+
+    const familyMap = new Map();
+    for (const s of students) {
+      const code = String(s.family_code || s.admission_no || s.id || '').trim();
+      if (!code) continue;
+      if (!familyMap.has(code)) {
+        familyMap.set(code, {
+          family_code: code,
+          father_name: s.father_name || s.parent_name || '',
+          phone: s.phone || s.whatsapp || ''
+        });
+      }
+    }
+
+    const payments = bills
+      .filter((b) => Number(b.paid_amount || 0) > 0)
+      .map((b) => ({
+        id: b.id,
+        student_id: b.student_id,
+        family_code: b.family_code,
+        amount: Number(b.paid_amount || 0),
+        payment_method: b.payment_method || 'Cash',
+        receipt_no: b.receipt_no || '',
+        paid_at: b.updated_at || b.created_at || ''
+      }));
+
+    return res.json({
+      ok: true,
+      students,
+      families: Array.from(familyMap.values()),
+      classes,
+      bills,
+      payments,
+      fee_ledger: bills
+    });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err?.message || 'Failed to load fee overview'
+    });
+  }
+});
 app.get('/api/exam/results', async (req, res) => {
   try {
     if (!supabase) return res.json({ ok: true, rows: [], offline: true });
