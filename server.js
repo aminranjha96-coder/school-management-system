@@ -206,6 +206,7 @@ app.use(async (req, res, next) => {
     return res.status(500).json({ ok: false, error: err?.message || 'Unexpected server error' });
   }
 });
+
 app.get('/api/exam/results', async (req, res) => {
   try {
     if (!supabase) return res.json({ ok: true, rows: [], offline: true });
@@ -237,6 +238,7 @@ app.post('/api/exam/save_marks', async (req, res) => {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
+
 const CLIENT_JS = `
 const state = {
   activeKey: 'dashboard',
@@ -284,21 +286,22 @@ window.applySchoolBranding = function applySchoolBranding(s) {
 };
 
 async function fetchJsonRows(table) {
-    const res = await fetch('/?api=data&table=' + encodeURIComponent(table));
-    const raw = await res.text();
-    let json = null;
-    try {
-      json = JSON.parse(raw);
-    } catch (_) {
-      throw new Error(
-        'HTTP ' + res.status + ' for ' + table + ': ' + raw.replace(/\s+/g, ' ').slice(0, 120)
-      );
-    }
-    if (!res.ok || json.ok === false) {
-      throw new Error(json.error || ('Failed to load ' + table + ' (HTTP ' + res.status + ')'));
-    }
-    return Array.isArray(json.rows) ? json.rows : [];
+  const res = await fetch('/?api=data&table=' + encodeURIComponent(table));
+  const raw = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(raw);
+  } catch (_) {
+    throw new Error(
+      'HTTP ' + res.status + ' for ' + table + ': ' + raw.replace(/\\s+/g, ' ').slice(0, 120)
+    );
   }
+  if (!res.ok || json.ok === false) {
+    throw new Error(json.error || ('Failed to load ' + table + ' (HTTP ' + res.status + ')'));
+  }
+  return Array.isArray(json.rows) ? json.rows : [];
+}
+
 async function renderActiveModule(key) {
   state.activeKey = key || 'dashboard';
   const container = document.getElementById('moduleContainer');
@@ -410,7 +413,6 @@ app.get('/', (req, res) => {
     th, td { border: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
     th { background: #f8fafc; }
 
-    /* Approved Colorful Student Fee Ledger & Receipt Styles */
     .tlz-ledger-sheet {
       background: #ffffff;
       border: 1px solid #cbd5e1;
