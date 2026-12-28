@@ -206,7 +206,37 @@ app.use(async (req, res, next) => {
     return res.status(500).json({ ok: false, error: err?.message || 'Unexpected server error' });
   }
 });
+app.get('/api/exam/results', async (req, res) => {
+  try {
+    if (!supabase) return res.json({ ok: true, rows: [], offline: true });
+    const examId = String(req.query.exam_id || '').trim();
+    let q = supabase.from('results').select('*');
+    if (examId) q = q.eq('exam_id', examId);
+    const { data, error } = await q;
+    if (error) return res.status(400).json({ ok: false, error: error.message });
+    return res.json({ ok: true, rows: data || [] });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
+app.post('/api/exam/save_marks', async (req, res) => {
+  try {
+    if (!supabase) return res.status(400).json({ ok: false, error: 'Supabase not configured' });
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    if (!rows.length) return res.status(400).json({ ok: false, error: 'No marks rows provided' });
+
+    const { data, error } = await supabase
+      .from('results')
+      .upsert(rows, { onConflict: 'exam_id,student_id,subject_id' })
+      .select();
+
+    if (error) return res.status(400).json({ ok: false, error: error.message });
+    return res.json({ ok: true, saved: (data || []).length });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
 const CLIENT_JS = `
 const state = {
   activeKey: 'dashboard',
