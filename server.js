@@ -3720,6 +3720,9 @@ function hydrateExamFromCloud(st) {
         };
       });
     }
+    return Array.isArray(st && st.manualStudents) && st.manualStudents.length
+      ? st.manualStudents
+      : (typeof DEFAULT_EXAM_STATE !== 'undefined' && DEFAULT_EXAM_STATE.manualStudents ? DEFAULT_EXAM_STATE.manualStudents : []);
   }
 
   function calcGrade(pct, rules) {
