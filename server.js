@@ -317,7 +317,68 @@ app.post('/api/exam/save_marks', async (req, res) => {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
+app.get('/api/exam/award_lists', async (req, res) => {
+  try {
+    if (!supabase) return res.json({ ok: true, rows: [], offline: true });
+    const { data, error } = await supabase
+      .from('award_lists')
+      .select('*')
+      .order('id', { ascending: false });
 
+    if (error) {
+      return res.json({ ok: true, rows: [], warning: error.message });
+    }
+    return res.json({ ok: true, rows: data || [] });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/exam/award_lists', async (req, res) => {
+  try {
+    if (!supabase) return res.status(400).json({ ok: false, error: 'Supabase not configured' });
+    const body = req.body || {};
+    const record = {
+      list_type: String(body.list_type || 'Single').trim(),
+      campus: String(body.campus || 'Main Campus').trim(),
+      class_name: String(body.class_name || '').trim(),
+      sections: Array.isArray(body.sections) ? body.sections.join(', ') : String(body.sections || ''),
+      group_name: String(body.group_name || 'N/A').trim(),
+      exam_type: String(body.exam_type || 'Mid Term Exam 2026').trim(),
+      teacher_name: String(body.teacher_name || '').trim(),
+      subjects_json: JSON.stringify(Array.isArray(body.subjects) ? body.subjects : []),
+      exam_dates: String(body.exam_dates || formatDateDDMMYYYY()).trim(),
+      total_marks_summary: String(body.total_marks_summary || '').trim(),
+      status: String(body.status || 'Pending Marks').trim(),
+      updated_at: new Date().toISOString()
+    };
+
+    const { data, error } = await supabase
+      .from('award_lists')
+      .insert(record)
+      .select()
+      .single();
+
+    if (error) {
+      return res.status(400).json({ ok: false, error: error.message });
+    }
+    return res.json({ ok: true, row: data });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/exam/award_lists/:id', async (req, res) => {
+  try {
+    if (!supabase) return res.status(400).json({ ok: false, error: 'Supabase not configured' });
+    const id = req.params.id;
+    const { error } = await supabase.from('award_lists').delete().eq('id', id);
+    if (error) return res.status(400).json({ ok: false, error: error.message });
+    return res.json({ ok: true, deletedId: id });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
 const CLIENT_JS = `
 const state = {
   activeKey: 'dashboard',
