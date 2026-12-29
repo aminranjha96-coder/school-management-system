@@ -4551,10 +4551,10 @@ function syncClassDependents(selectedClass, keepSections, keepSubjects) {
       '</div>' +
       '<div id="alSubjectRows">' +
         '<div class="al-sub-row" style="display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px;margin-bottom:10px;">' +
-          '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Subject</label>' +
-            '<select class="al-sub-name" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
-              subjectSelectHtml(defaultClass, defaultCfg.subjects[0]) +
-            '</select></div>' +
+         '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Subjects (All Auto-Selected)</label>' +
+          '<select class="al-sub-name" multiple size="4" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+            subjectSelectHtml(defaultClass, defaultCfg.subjects, defaultCfg.sections) +
+          '</select></div>' +
           '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Teacher (optional)</label>' +
             '<select class="al-sub-teacher" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
               '<option value="">Optional (Select Teacher)</option>' +
@@ -4588,7 +4588,13 @@ function syncClassDependents(selectedClass, keepSections, keepSubjects) {
     var clsEl = formWrap.querySelector('#alClass');
     syncClassDependents(defaultClass);
     clsEl.onchange = function () { syncClassDependents(clsEl.value); };
-
+var secEl = formWrap.querySelector('#alSectionsSelect');
+if (secEl) {
+  secEl.onchange = function () {
+    var pickedSecs = Array.from(secEl.selectedOptions).map(function (o) { return o.value; });
+    syncClassDependents(clsEl.value, pickedSecs);
+  };
+}
     var addBtn = formWrap.querySelector('#alAddSubBtn');
     if (addBtn) {
       addBtn.onclick = function () {
@@ -4597,8 +4603,8 @@ function syncClassDependents(selectedClass, keepSections, keepSubjects) {
         div.className = 'al-sub-row';
         div.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px;margin-bottom:10px;';
         div.innerHTML =
-          '<select class="al-sub-name" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
-            subjectSelectHtml(clsEl.value, '') +
+         '<select class="al-sub-name" multiple size="3" style="padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+            subjectSelectHtml(clsEl.value, '', Array.from((formWrap.querySelector('#alSectionsSelect') || { selectedOptions: [] }).selectedOptions).map(function (o) { return o.value; })) +
           '</select>' +
           '<select class="al-sub-teacher" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
             '<option value="">Optional (Select Teacher)</option>' +
