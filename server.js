@@ -4396,7 +4396,18 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
       subjects: ['Urdu', 'English', 'Math', 'Science', 'Islamiat']
     };
   }
-
+function getClassSectionSubjects(clsName, selectedSections) {
+  var cfg = getClassCfg(clsName);
+  var base = (cfg.subjects || []).slice();
+  var secs = Array.isArray(selectedSections) ? selectedSections : [];
+  if (clsName === 'Class 9' || clsName === 'Class 10') {
+    var hasBio = secs.indexOf('Biology') !== -1;
+    var hasComp = secs.indexOf('Computer') !== -1;
+    if (hasBio && !hasComp) return base.filter(function (s) { return s !== 'Computer Science'; });
+    if (hasComp && !hasBio) return base.filter(function (s) { return s !== 'Biology'; });
+  }
+  return base;
+}
   var state = {
     mode: 'multi',
     rows: [],
@@ -4482,30 +4493,33 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
     });
   }
 
-  function subjectSelectHtml(clsName, selectedVal) {
-    var subs = getClassCfg(clsName).subjects;
-    return subs.map(function (sb) {
-      var sel = sb === selectedVal ? ' selected' : '';
-      return '<option value="' + esc(sb) + '"' + sel + '>' + esc(sb) + '</option>';
+ function subjectSelectHtml(clsName, selectedVals, selectedSections) {
+  var subs = getClassSectionSubjects(clsName, selectedSections);
+  var picked = Array.isArray(selectedVals) ? selectedVals : (selectedVals ? [selectedVals] : subs);
+  return subs.map(function (sb) {
+    var sel = picked.indexOf(sb) !== -1 ? ' selected' : '';
+    return '<option value="' + esc(sb) + '"' + sel + '>' + esc(sb) + '</option>';
+  }).join('');
+}
+
+function syncClassDependents(selectedClass, keepSections, keepSubjects) {
+  var cfg = getClassCfg(selectedClass);
+  var secSel = formWrap.querySelector('#alSectionsSelect');
+  var prevSecs = Array.isArray(keepSections) && keepSections.length ? keepSections : cfg.sections;
+  if (secSel) {
+    secSel.innerHTML = cfg.sections.map(function (s) {
+      var sel = prevSecs.indexOf(s) !== -1 ? ' selected' : '';
+      return '<option value="' + esc(s) + '"' + sel + '>' + esc(s) + '</option>';
     }).join('');
   }
-
-  function syncClassDependents(selectedClass, keepSections) {
-    var cfg = getClassCfg(selectedClass);
-    var secSel = formWrap.querySelector('#alSectionsSelect');
-    if (secSel) {
-      var prev = Array.isArray(keepSections) ? keepSections : [];
-      secSel.innerHTML = cfg.sections.map(function (s, i) {
-        var sel = prev.length ? (prev.indexOf(s) !== -1) : (i === 0);
-        return '<option value="' + esc(s) + '"' + (sel ? ' selected' : '') + '>' + esc(s) + '</option>';
-      }).join('');
-    }
-    formWrap.querySelectorAll('.al-sub-name').forEach(function (sel) {
-      var cur = sel.value;
-      sel.innerHTML = subjectSelectHtml(selectedClass, cur);
-    });
+  var activeSecs = secSel
+    ? Array.from(secSel.selectedOptions).map(function (o) { return o.value; })
+    : prevSecs;
+  var firstSubSel = formWrap.querySelector('.al-sub-row .al-sub-name');
+  if (firstSubSel) {
+    firstSubSel.innerHTML = subjectSelectHtml(selectedClass, keepSubjects, activeSecs);
   }
-
+}
   function renderForm() {
     paintTabs();
     var isComb = state.mode === 'combined';
