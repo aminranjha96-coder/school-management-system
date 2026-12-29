@@ -4674,63 +4674,153 @@ if (secEl) {
     };
   }
 
-  function openMarksEditor(row, rollFilter) {
+function openMarksEditor(row, rollFilter) {
     state.activeRow = row;
     var subs = parseSubs(row.subjects_json);
-    if (!subs.length) subs = [{ name: 'Urdu', total: 100 }];
+    if (!subs.length && Array.isArray(row.subjects)) subs = row.subjects;
+    if (!subs.length) {
+      var clsSubs = getClassSectionSubjects(
+        row.class_name || 'Play Group',
+        String(row.sections || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean)
+      );
+      subs = clsSubs.map(function (name) {
+        return { name: name, date: row.exam_dates || todayDMY(), total: 100, teacher: row.teacher_name || '' };
+      });
+    }
+
     var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
-      { id: '501', roll_no: '501', full_name: 'Ali Raza', class_name: row.class_name, section_name: 'Butterfly' },
-      { id: '502', roll_no: '502', full_name: 'Ayesha Fatima', class_name: row.class_name, section_name: 'Rainbow' },
-      { id: '503', roll_no: '503', full_name: 'Usman Khan', class_name: row.class_name, section_name: 'Dolphin' }
+      { id: '501', roll_no: '501', father_name: 'Tariq Mahmood', full_name: 'Ali Raza', class_name: row.class_name, section_name: 'Butterfly' },
+      { id: '502', roll_no: '502', father_name: 'Imran Safdar', full_name: 'Ayesha Fatima', class_name: row.class_name, section_name: 'Rainbow' },
+      { id: '503', roll_no: '503', father_name: 'Faizan Muzaffar', full_name: 'Usman Khan', class_name: row.class_name, section_name: 'Dolphin' }
     ];
+
+    if (row.class_name) {
+      var byCls = stList.filter(function (s) {
+        return !s.class_name || String(s.class_name).toLowerCase() === String(row.class_name).toLowerCase();
+      });
+      if (byCls.length) stList = byCls;
+    }
+
     if (rollFilter) {
       var rf = String(rollFilter).trim().toLowerCase();
-      var matched = stList.filter(function (s) { return String(s.roll_no || s.id || '').toLowerCase().indexOf(rf) !== -1; });
+      var matched = stList.filter(function (s) {
+        return String(s.roll_no || s.id || '').toLowerCase().indexOf(rf) !== -1;
+      });
       if (matched.length) stList = matched;
     }
+
+    var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
 
     editorWrap.innerHTML =
       '<div style="border:1px solid #93c5fd;border-radius:8px;padding:12px;background:#eff6ff;">' +
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
-          '<div><strong>Add Marks:</strong> ' + esc(row.list_type) + ' — ' + esc(row.class_name) + ' (' + esc(row.sections) + ')' + (row.exam_type ? ' • ' + esc(row.exam_type) : '') + '</div>' +
+          '<div>' +
+            '<strong>List #' + esc(row.id) + '</strong> • ' +
+            '<strong>Class:</strong> ' + esc(row.class_name) + ' (' + esc(row.sections) + ')' +
+            (row.exam_type ? ' • <strong>Exam:</strong> ' + esc(row.exam_type) : '') +
+            ' • <strong>Students:</strong> ' + stList.length +
+            ' <span style="margin-left:8px;padding:2px 8px;border-radius:5px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;">Enter 00 for Absent</span>' +
+          '</div>' +
           '<div style="display:flex;gap:8px;">' +
             '<button type="button" id="alPrintBtn" style="padding:6px 12px;border:1px solid #0f3d7a;background:#fff;color:#0f3d7a;border-radius:6px;font-weight:700;cursor:pointer;">Print Sheet</button>' +
-            '<button type="button" id="alSaveEditorBtn" style="padding:6px 14px;border:none;background:#15803d;color:#fff;border-radius:6px;font-weight:700;cursor:pointer;">Save Marks</button>' +
+            '<button type="button" id="alSaveEditorBtn" style="padding:6px 14px;border:none;background:#15803d;color:#fff;border-radius:6px;font-weight:700;cursor:pointer;">Save All Marks</button>' +
           '</div>' +
         '</div>' +
-        '<div style="overflow-x:auto;background:#fff;border-radius:6px;">' +
+        '<div style="overflow-x:auto;background:#fff;border-radius:6px;border:1px solid #bfdbfe;">' +
           '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
-            '<thead><tr style="background:#dbeafe;"><th style="padding:7px;border:1px solid #bfdbfe;">Roll</th><th style="padding:7px;border:1px solid #bfdbfe;">Student</th><th style="padding:7px;border:1px solid #bfdbfe;">Section</th>' +
-              subs.map(function (s) { return '<th style="padding:7px;border:1px solid #bfdbfe;">' + esc(s.name) + ' (/' + esc(s.total || 100) + ')</th>'; }).join('') +
-            '</tr></thead><tbody>' +
-            stList.map(function (s) {
-              return '<tr data-sid="' + esc(s.id || s.roll_no) + '" data-sname="' + esc(s.full_name || s.name || '') + '">' +
-                '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.roll_no || s.id) + '</td>' +
-                '<td style="padding:6px;border:1px solid #e2e8f0;"><strong>' + esc(s.full_name || s.name || '') + '</strong></td>' +
-                '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.section_name || row.sections) + '</td>' +
-                subs.map(function (sub) {
-                  return '<td style="padding:6px;border:1px solid #e2e8f0;"><input type="number" min="0" max="' + esc(sub.total || 100) + '" data-sub="' + esc(sub.name) + '" data-max="' + esc(sub.total || 100) + '" class="al-mark-input" style="width:74px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;" /></td>';
+            '<thead>' +
+              '<tr style="background:#dbeafe;">' +
+                '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">#</th>' +
+                '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">Student Name</th>' +
+                '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">Father Name</th>' +
+                '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">SID</th>' +
+                subs.map(function (s) {
+                  return '<th style="padding:6px;border:1px solid #bfdbfe;text-align:center;">' + esc(s.name) + '</th>';
                 }).join('') +
-              '</tr>';
-            }).join('') +
-          '</tbody></table>' +
+                '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;text-align:center;">Total<br><small>/' + grandTotalMax + '</small></th>' +
+              '</tr>' +
+              '<tr style="background:#eff6ff;">' +
+                subs.map(function (s) {
+                  return '<th style="padding:4px;border:1px solid #bfdbfe;"><input type="text" value="' + esc(s.date || todayDMY()) + '" class="al-col-date" style="width:88px;padding:3px;border:1px solid #cbd5e1;border-radius:4px;font-size:11px;text-align:center;" /></th>';
+                }).join('') +
+              '</tr>' +
+              '<tr style="background:#eff6ff;">' +
+                subs.map(function (s) {
+                  return '<th style="padding:4px;border:1px solid #bfdbfe;"><input type="number" min="1" value="' + esc(s.total || 100) + '" data-sub="' + esc(s.name) + '" class="al-col-max" style="width:64px;padding:3px;border:1px solid #cbd5e1;border-radius:4px;font-size:11px;text-align:center;" /></th>';
+                }).join('') +
+              '</tr>' +
+              '<tr style="background:#eff6ff;">' +
+                subs.map(function (s) {
+                  return '<th style="padding:4px;border:1px solid #bfdbfe;"><input type="text" value="' + esc(s.teacher || '') + '" placeholder="Teacher (opt)" class="al-col-teacher" style="width:96px;padding:3px;border:1px solid #cbd5e1;border-radius:4px;font-size:11px;text-align:center;" /></th>';
+                }).join('') +
+              '</tr>' +
+            '</thead>' +
+            '<tbody>' +
+              stList.map(function (s, i) {
+                return '<tr data-sid="' + esc(s.id || s.roll_no) + '" data-sname="' + esc(s.full_name || s.name || '') + '">' +
+                  '<td style="padding:6px;border:1px solid #e2e8f0;">' + (i + 1) + '</td>' +
+                  '<td style="padding:6px;border:1px solid #e2e8f0;"><strong>' + esc(s.full_name || s.name || '') + '</strong></td>' +
+                  '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.father_name || '-') + '</td>' +
+                  '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.roll_no || s.id) + '</td>' +
+                  subs.map(function (sub, idx) {
+                    return '<td style="padding:5px;border:1px solid #e2e8f0;text-align:center;">' +
+                      '<input type="number" min="0" max="' + esc(sub.total || 100) + '" data-sub="' + esc(sub.name) + '" data-col="' + idx + '" class="al-mark-input" style="width:74px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;text-align:center;" />' +
+                    '</td>';
+                  }).join('') +
+                  '<td class="al-row-total" style="padding:6px;border:1px solid #e2e8f0;font-weight:700;text-align:center;">0</td>' +
+                '</tr>';
+              }).join('') +
+            '</tbody>' +
+          '</table>' +
         '</div>' +
       '</div>';
 
+    function recalcTotals() {
+      var colMaxes = Array.from(editorWrap.querySelectorAll('.al-col-max')).map(function (inp) {
+        return Number(inp.value || 100);
+      });
+      editorWrap.querySelectorAll('tbody tr').forEach(function (tr) {
+        var sum = 0;
+        tr.querySelectorAll('.al-mark-input').forEach(function (inp, cIdx) {
+          var maxVal = colMaxes[cIdx] || 100;
+          inp.max = String(maxVal);
+          var raw = inp.value;
+          if (raw === '' || raw === '00') return;
+          sum += Number(raw || 0);
+        });
+        var cell = tr.querySelector('.al-row-total');
+        if (cell) cell.textContent = String(sum);
+      });
+    }
+
+    editorWrap.addEventListener('input', function (e) {
+      if (e.target.classList.contains('al-mark-input') || e.target.classList.contains('al-col-max')) {
+        recalcTotals();
+      }
+    });
+
+    editorWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
     editorWrap.querySelector('#alPrintBtn').onclick = function () { window.print(); };
     editorWrap.querySelector('#alSaveEditorBtn').onclick = async function () {
+      var colMaxes = Array.from(editorWrap.querySelectorAll('.al-col-max')).map(function (inp) {
+        return Number(inp.value || 100);
+      });
       var rows = [];
       editorWrap.querySelectorAll('tbody tr').forEach(function (tr) {
         var sid = tr.dataset.sid;
         var sname = tr.dataset.sname;
-        tr.querySelectorAll('.al-mark-input').forEach(function (inp) {
+        tr.querySelectorAll('.al-mark-input').forEach(function (inp, cIdx) {
+          if (inp.value === '') return;
+          var isAbsent = inp.value === '00';
           rows.push({
             exam_id: row.exam_type || 'General Exam',
             student_id: sid,
             student_name: sname,
             subject_id: inp.dataset.sub,
-            obtained_marks: Number(inp.value || 0),
-            total_marks: Number(inp.dataset.max || 100)
+            obtained_marks: isAbsent ? 0 : Number(inp.value || 0),
+            total_marks: colMaxes[cIdx] || 100,
+            is_absent: isAbsent
           });
         });
       });
@@ -4746,9 +4836,7 @@ if (secEl) {
         alert('Saved locally.');
       }
     };
-  }
-
-  function saveCache() {
+  }  function saveCache() {
     try { localStorage.setItem('tlz_award_lists_v1', JSON.stringify(state.rows.slice(0, 100))); } catch (_) {}
   }
 
