@@ -4305,11 +4305,64 @@ var exSel = document.getElementById('exActiveExamSel');
 window.renderAwardListExtensions = function (hostEl, ctx) {
   if (!hostEl) return;
 
-  var TLZ_SECTIONS = ['Butterfly', 'Rainbow', 'Dolphin', 'Rose', 'Tulip', 'Marigold', 'Limelight', 'Sapphire'];
+  var TLZ_CLASS_CONFIG = {
+    'Play Group': {
+      sections: ['Butterfly', 'Rainbow', 'Dolphin'],
+      subjects: ['Urdu', 'English', 'Math', 'Oral / Nazra', 'Drawing']
+    },
+    'Nursery': {
+      sections: ['Butterfly', 'Rainbow', 'Dolphin'],
+      subjects: ['Urdu', 'English', 'Math', 'GK', 'Nazra', 'Drawing']
+    },
+    'KG': {
+      sections: ['Butterfly', 'Rainbow', 'Dolphin'],
+      subjects: ['Urdu', 'English', 'Math', 'GK', 'Nazra', 'Drawing']
+    },
+    'Class 1': {
+      sections: ['Rose', 'Tulip', 'Marigold'],
+      subjects: ['Urdu', 'English', 'Math', 'Science', 'Islamiat', 'GK']
+    },
+    'Class 2': {
+      sections: ['Rose', 'Tulip', 'Marigold'],
+      subjects: ['Urdu', 'English', 'Math', 'Science', 'Islamiat', 'GK']
+    },
+    'Class 3': {
+      sections: ['Rose', 'Tulip', 'Marigold'],
+      subjects: ['Urdu', 'English', 'Math', 'Science', 'Islamiat', 'Social Studies']
+    },
+    'Class 4': {
+      sections: ['Rose', 'Tulip', 'Marigold'],
+      subjects: ['Urdu', 'English', 'Math', 'Science', 'Islamiat', 'Social Studies']
+    },
+    'Class 5': {
+      sections: ['Limelight', 'Sapphire'],
+      subjects: ['Urdu', 'English', 'Math', 'Science', 'Islamiat', 'Social Studies', 'Computer']
+    },
+    'Class 6': {
+      sections: ['Limelight', 'Sapphire'],
+      subjects: ['Urdu', 'English', 'Math', 'General Science', 'Islamiat', 'History / Geo', 'Computer']
+    },
+    'Class 7': {
+      sections: ['Limelight', 'Sapphire'],
+      subjects: ['Urdu', 'English', 'Math', 'General Science', 'Islamiat', 'History / Geo', 'Computer']
+    },
+    'Class 8': {
+      sections: ['Limelight', 'Sapphire'],
+      subjects: ['Urdu', 'English', 'Math', 'General Science', 'Islamiat', 'History / Geo', 'Computer']
+    },
+    'Class 9': {
+      sections: ['Biology', 'Computer'],
+      subjects: ['Urdu', 'English', 'Math', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Islamiat', 'Pak Studies']
+    },
+    'Class 10': {
+      sections: ['Biology', 'Computer'],
+      subjects: ['Urdu', 'English', 'Math', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Islamiat', 'Pak Studies']
+    }
+  };
+
+  var TLZ_CLASSES = Object.keys(TLZ_CLASS_CONFIG);
   var TLZ_GROUPS = ['N/A', 'General', 'Biology', 'Computer'];
-  var TLZ_CLASSES = ['Play Group', 'Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
-  var TLZ_SUBJECTS = ['English', 'Urdu', 'Math', 'Science', 'Islamiat', 'Social Studies', 'GK', 'Nazra', 'Computer', 'Biology'];
-  var TLZ_EXAMS = ['First Term Exam', 'Mid Term Exam 2026', 'Final Term Exam', 'Annual Exam'];
+  var TLZ_EXAMS = ['', 'First Term Exam', 'Mid Term Exam 2026', 'Final Term Exam', 'Annual Exam'];
 
   function todayDMY() {
     var d = new Date();
@@ -4337,6 +4390,13 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
     }
   }
 
+  function getClassCfg(clsName) {
+    return TLZ_CLASS_CONFIG[clsName] || {
+      sections: ['Butterfly', 'Rainbow', 'Dolphin', 'Rose', 'Tulip', 'Marigold', 'Limelight', 'Sapphire'],
+      subjects: ['Urdu', 'English', 'Math', 'Science', 'Islamiat']
+    };
+  }
+
   var state = {
     mode: 'multi',
     rows: [],
@@ -4349,22 +4409,19 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
       '<div style="background:#0f3d7a;color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">' +
         '<div>' +
           '<div style="font-size:16px;font-weight:700;">Award Lists: Add Marks</div>' +
-          '<div style="font-size:12px;opacity:.9;">Generate single, multi-section, or combined subject sheets, print and enter marks</div>' +
+          '<div style="font-size:12px;opacity:.9;">Generate single, multi-section & combined subject sheets, print and enter marks</div>' +
         '</div>' +
         '<button type="button" id="tlzAlTopUpdateBtn" style="padding:7px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Update Marks</button>' +
       '</div>' +
-
       '<div style="padding:14px 16px;">' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;" id="tlzAlModeTabs">' +
           '<button type="button" data-mode="single" class="tlz-al-mbtn">Single Subject</button>' +
-          '<button type="button" data-mode="multi" class="tlz-al-mbtn">Multi-Section Award List</button>' +
+          '<button type="button" data-mode="multi" class="tlz-al-mbtn">Multi-Section &amp; Combined Subjects</button>' +
           '<button type="button" data-mode="combined" class="tlz-al-mbtn">Combined Subjects</button>' +
           '<button type="button" data-mode="quick" class="tlz-al-mbtn">Quick Marks Entry</button>' +
         '</div>' +
-
         '<div id="tlzAlFormWrap" style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;background:#f8fafc;"></div>' +
         '<div id="tlzAlMarksEditor" style="margin-top:14px;"></div>' +
-
         '<div style="margin-top:18px;">' +
           '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">' +
             '<div style="font-weight:700;font-size:14px;">Award Lists</div>' +
@@ -4382,7 +4439,6 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
               '<input id="tlzAlSearch" type="text" placeholder="Search..." style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;width:180px;" />' +
             '</div>' +
           '</div>' +
-
           '<div style="overflow-x:auto;">' +
             '<table id="tlzAlTable" style="width:100%;border-collapse:collapse;font-size:12px;">' +
               '<thead>' +
@@ -4426,11 +4482,36 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
     });
   }
 
+  function subjectSelectHtml(clsName, selectedVal) {
+    var subs = getClassCfg(clsName).subjects;
+    return subs.map(function (sb) {
+      var sel = sb === selectedVal ? ' selected' : '';
+      return '<option value="' + esc(sb) + '"' + sel + '>' + esc(sb) + '</option>';
+    }).join('');
+  }
+
+  function syncClassDependents(selectedClass, keepSections) {
+    var cfg = getClassCfg(selectedClass);
+    var secSel = formWrap.querySelector('#alSectionsSelect');
+    if (secSel) {
+      var prev = Array.isArray(keepSections) ? keepSections : [];
+      secSel.innerHTML = cfg.sections.map(function (s, i) {
+        var sel = prev.length ? (prev.indexOf(s) !== -1) : (i === 0);
+        return '<option value="' + esc(s) + '"' + (sel ? ' selected' : '') + '>' + esc(s) + '</option>';
+      }).join('');
+    }
+    formWrap.querySelectorAll('.al-sub-name').forEach(function (sel) {
+      var cur = sel.value;
+      sel.innerHTML = subjectSelectHtml(selectedClass, cur);
+    });
+  }
+
   function renderForm() {
     paintTabs();
     var isComb = state.mode === 'combined';
     var isQuick = state.mode === 'quick';
-    var isSingle = state.mode === 'single';
+    var defaultClass = 'Play Group';
+    var defaultCfg = getClassCfg(defaultClass);
 
     formWrap.innerHTML =
       '<div style="display:grid;grid-template-columns:repeat(5,minmax(140px,1fr));gap:10px;margin-bottom:10px;">' +
@@ -4441,36 +4522,36 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
           '</select></div>' +
         '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Class</label>' +
           '<select id="alClass" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
-            TLZ_CLASSES.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
+            TLZ_CLASSES.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') +
           '</select></div>' +
         '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Sections</label>' +
-          '<select id="alSectionsSelect" multiple size="2" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
-            TLZ_SECTIONS.map(function (s) {
-              var sel = (s === 'Limelight' || s === 'Sapphire') ? ' selected' : '';
-              return '<option value="' + s + '"' + sel + '>' + s + '</option>';
-            }).join('') +
-          '</select></div>' +
+          '<select id="alSectionsSelect" multiple size="3" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;"></select></div>' +
         '<div style="display:flex;align-items:flex-end;padding-bottom:6px;">' +
           '<label style="font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;">' +
             '<input type="checkbox" id="alSubjectBased" /> Subject Based AwardList' +
           '</label></div>' +
         '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Groups</label>' +
           '<select id="alGroup" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
-            TLZ_GROUPS.map(function (g) { return '<option value="' + g + '">' + g + '</option>'; }).join('') +
+            TLZ_GROUPS.map(function (g) { return '<option value="' + esc(g) + '">' + esc(g) + '</option>'; }).join('') +
           '</select></div>' +
       '</div>' +
-
       '<div id="alSubjectRows">' +
         '<div class="al-sub-row" style="display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px;margin-bottom:10px;">' +
           '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Subject</label>' +
             '<select class="al-sub-name" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
-              TLZ_SUBJECTS.map(function (sb) { return '<option value="' + sb + '">' + sb + '</option>'; }).join('') +
+              subjectSelectHtml(defaultClass, defaultCfg.subjects[0]) +
             '</select></div>' +
           '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Teacher (optional)</label>' +
-            '<input type="text" class="al-sub-teacher" placeholder="Select Teacher (optional)" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" /></div>' +
-          '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Exam Type</label>' +
+            '<select class="al-sub-teacher" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+              '<option value="">Optional (Select Teacher)</option>' +
+              '<option value="Miss Uzma">Miss Uzma</option>' +
+              '<option value="Sir Amin">Sir Amin</option>' +
+            '</select></div>' +
+          '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Exam Type (optional)</label>' +
             '<select id="alExamType" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
-              TLZ_EXAMS.map(function (ex) { return '<option value="' + ex + '">' + ex + '</option>'; }).join('') +
+              TLZ_EXAMS.map(function (ex) {
+                return '<option value="' + esc(ex) + '">' + (ex ? esc(ex) : 'Optional (Select Exam Type)') + '</option>';
+              }).join('') +
             '</select></div>' +
           '<div style="display:grid;grid-template-columns:1fr 90px;gap:8px;">' +
             '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Exam Date</label>' +
@@ -4480,7 +4561,6 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
           '</div>' +
         '</div>' +
       '</div>' +
-
       '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;">' +
         '<div style="display:flex;gap:8px;align-items:center;">' +
           (isComb || isQuick ? '<button type="button" id="alAddSubBtn" style="padding:7px 12px;border:1px solid #0f766e;background:#fff;color:#0f766e;border-radius:6px;font-weight:700;cursor:pointer;">+ Add Subject</button>' : '') +
@@ -4491,6 +4571,10 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
         '</button>' +
       '</div>';
 
+    var clsEl = formWrap.querySelector('#alClass');
+    syncClassDependents(defaultClass);
+    clsEl.onchange = function () { syncClassDependents(clsEl.value); };
+
     var addBtn = formWrap.querySelector('#alAddSubBtn');
     if (addBtn) {
       addBtn.onclick = function () {
@@ -4500,9 +4584,13 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
         div.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px;margin-bottom:10px;';
         div.innerHTML =
           '<select class="al-sub-name" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
-            TLZ_SUBJECTS.map(function (sb) { return '<option value="' + sb + '">' + sb + '</option>'; }).join('') +
+            subjectSelectHtml(clsEl.value, '') +
           '</select>' +
-          '<input type="text" class="al-sub-teacher" placeholder="Teacher (optional)" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" />' +
+          '<select class="al-sub-teacher" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+            '<option value="">Optional (Select Teacher)</option>' +
+            '<option value="Miss Uzma">Miss Uzma</option>' +
+            '<option value="Sir Amin">Sir Amin</option>' +
+          '</select>' +
           '<input type="text" class="al-sub-date" value="' + todayDMY() + '" placeholder="DD-MM-YYYY" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" />' +
           '<div style="display:flex;gap:6px;">' +
             '<input type="number" class="al-sub-total" value="50" min="1" style="flex:1;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" />' +
@@ -4515,24 +4603,25 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
 
     formWrap.querySelector('#alGenerateBtn').onclick = async function () {
       var selSecs = Array.from(formWrap.querySelectorAll('#alSectionsSelect option:checked')).map(function (o) { return o.value; });
-      if (!selSecs.length) selSecs = ['Limelight'];
+      if (!selSecs.length) selSecs = getClassCfg(clsEl.value).sections;
       var subRows = Array.from(formWrap.querySelectorAll('.al-sub-row')).map(function (r) {
         return {
-          name: (r.querySelector('.al-sub-name') || {}).value || 'English',
+          name: (r.querySelector('.al-sub-name') || {}).value || 'Urdu',
           teacher: (r.querySelector('.al-sub-teacher') || {}).value || '',
           date: (r.querySelector('.al-sub-date') || {}).value || todayDMY(),
           total: Number((r.querySelector('.al-sub-total') || {}).value || 100)
         };
       });
 
+      var examVal = (formWrap.querySelector('#alExamType') || {}).value || '';
       var listType = state.mode === 'multi' ? 'Multi' : state.mode === 'combined' ? 'Comb' : state.mode === 'quick' ? 'Quick' : 'Single';
       var payload = {
         list_type: listType,
         campus: formWrap.querySelector('#alCampus').value,
-        class_name: formWrap.querySelector('#alClass').value,
+        class_name: clsEl.value,
         sections: selSecs.join(', '),
         group_name: formWrap.querySelector('#alGroup').value,
-        exam_type: formWrap.querySelector('#alExamType').value,
+        exam_type: examVal,
         teacher_name: subRows[0] ? subRows[0].teacher : '',
         subjects: subRows,
         exam_dates: subRows.map(function (s) { return s.date; }).join(', '),
@@ -4568,11 +4657,11 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
   function openMarksEditor(row, rollFilter) {
     state.activeRow = row;
     var subs = parseSubs(row.subjects_json);
-    if (!subs.length) subs = [{ name: 'English', total: 100 }];
+    if (!subs.length) subs = [{ name: 'Urdu', total: 100 }];
     var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
-      { id: '501', roll_no: '501', full_name: 'Ali Raza', class_name: row.class_name, section_name: 'Limelight' },
-      { id: '502', roll_no: '502', full_name: 'Ayesha Fatima', class_name: row.class_name, section_name: 'Limelight' },
-      { id: '503', roll_no: '503', full_name: 'Usman Khan', class_name: row.class_name, section_name: 'Sapphire' }
+      { id: '501', roll_no: '501', full_name: 'Ali Raza', class_name: row.class_name, section_name: 'Butterfly' },
+      { id: '502', roll_no: '502', full_name: 'Ayesha Fatima', class_name: row.class_name, section_name: 'Rainbow' },
+      { id: '503', roll_no: '503', full_name: 'Usman Khan', class_name: row.class_name, section_name: 'Dolphin' }
     ];
     if (rollFilter) {
       var rf = String(rollFilter).trim().toLowerCase();
@@ -4583,7 +4672,7 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
     editorWrap.innerHTML =
       '<div style="border:1px solid #93c5fd;border-radius:8px;padding:12px;background:#eff6ff;">' +
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
-          '<div><strong>Add Marks:</strong> ' + esc(row.list_type) + ' — ' + esc(row.class_name) + ' (' + esc(row.sections) + ') • ' + esc(row.exam_type) + '</div>' +
+          '<div><strong>Add Marks:</strong> ' + esc(row.list_type) + ' — ' + esc(row.class_name) + ' (' + esc(row.sections) + ')' + (row.exam_type ? ' • ' + esc(row.exam_type) : '') + '</div>' +
           '<div style="display:flex;gap:8px;">' +
             '<button type="button" id="alPrintBtn" style="padding:6px 12px;border:1px solid #0f3d7a;background:#fff;color:#0f3d7a;border-radius:6px;font-weight:700;cursor:pointer;">Print Sheet</button>' +
             '<button type="button" id="alSaveEditorBtn" style="padding:6px 14px;border:none;background:#15803d;color:#fff;border-radius:6px;font-weight:700;cursor:pointer;">Save Marks</button>' +
@@ -4616,7 +4705,7 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
         var sname = tr.dataset.sname;
         tr.querySelectorAll('.al-mark-input').forEach(function (inp) {
           rows.push({
-            exam_id: row.exam_type,
+            exam_id: row.exam_type || 'General Exam',
             student_id: sid,
             student_name: sname,
             subject_id: inp.dataset.sub,
@@ -4668,7 +4757,7 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
         '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.class_name) + '</td>' +
         '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.sections) + '</td>' +
         '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.group_name || 'N/A') + '</td>' +
-        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.exam_type) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.exam_type || '-') + '</td>' +
         '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(subNames) + '</td>' +
         '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.exam_dates) + '</td>' +
         '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.total_marks_summary) + '</td>' +
@@ -4692,8 +4781,10 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
           state.editingId = rec.id;
           state.mode = rec.list_type === 'Comb' ? 'combined' : rec.list_type === 'Quick' ? 'quick' : rec.list_type === 'Single' ? 'single' : 'multi';
           renderForm();
-          formWrap.querySelector('#alClass').value = rec.class_name || 'Class 5';
-          formWrap.querySelector('#alExamType').value = rec.exam_type || 'Mid Term Exam 2026';
+          var cSel = formWrap.querySelector('#alClass');
+          cSel.value = rec.class_name || 'Play Group';
+          syncClassDependents(cSel.value, String(rec.sections || '').split(',').map(function (s) { return s.trim(); }));
+          formWrap.querySelector('#alExamType').value = rec.exam_type || '';
         } else if (act === 'del') {
           try { await fetch('/api/exam/award_lists/' + encodeURIComponent(id), { method: 'DELETE' }); } catch (_) {}
           state.rows = state.rows.filter(function (x) { return String(x.id) !== String(id); });
@@ -4736,8 +4827,7 @@ window.renderAwardListExtensions = function (hostEl, ctx) {
       }
     })
     .catch(function () {});
-};
-(function attachTlzAwardExtensionsToExam() {
+};(function attachTlzAwardExtensionsToExam() {
   function tryMount() {
     var saveBtn = document.getElementById('exSaveMarksBtn');
     if (!saveBtn) return;
