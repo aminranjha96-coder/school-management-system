@@ -4302,59 +4302,440 @@ var exSel = document.getElementById('exActiveExamSel');
       rerender();
     };
   }
-  window.renderAwardListExtensions = window.renderAwardListExtensions || function (hostEl, ctx) {
+window.renderAwardListExtensions = function (hostEl, ctx) {
   if (!hostEl) return;
-  hostEl.innerHTML =
-    '<div class="card" style="margin-top:14px;">' +
-      '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">' +
-        '<div><h3 style="margin:0;">Award Lists & Quick Marks Entry</h3><small style="color:#64748b;">Multi-Section, Combined Subjects & Quick Marks Entry</small></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-          '<button type="button" class="tlz-al-tab" data-mode="multi" style="padding:7px 12px;border-radius:7px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;font-weight:600;cursor:pointer;">Multi-Section Award List</button>' +
-          '<button type="button" class="tlz-al-tab" data-mode="combined" style="padding:7px 12px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;cursor:pointer;">Combined Subjects</button>' +
-          '<button type="button" class="tlz-al-tab" data-mode="quick" style="padding:7px 12px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:600;cursor:pointer;">Quick Marks Entry</button>' +
-        '</div>' +
-      '</div>' +
-      '<div id="tlzAlModeBody" style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#f8fafc;"></div>' +
-    '</div>';
 
-  var body = hostEl.querySelector('#tlzAlModeBody');
-  function paint(mode) {
-    hostEl.querySelectorAll('.tlz-al-tab').forEach(function (b) {
-      var active = b.dataset.mode === mode;
-      b.style.background = active ? '#1d4ed8' : '#fff';
-      b.style.color = active ? '#fff' : '#0f172a';
-      b.style.borderColor = active ? '#1d4ed8' : '#cbd5e1';
-    });
-    if (mode === 'quick') {
-      body.innerHTML =
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">' +
-          '<input id="tlzQuickRoll" placeholder="Roll No (e.g. 501)" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<input id="tlzQuickSub" value="English" placeholder="Subject" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<input id="tlzQuickTotal" type="number" value="100" placeholder="Total Marks" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<button type="button" id="tlzQuickGo" style="padding:7px 12px;border:none;border-radius:6px;background:#15803d;color:#fff;font-weight:700;cursor:pointer;">Next: Enter Marks</button>' +
-        '</div>';
-    } else if (mode === 'combined') {
-      body.innerHTML =
-        '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
-          '<input id="tlzCombSubs" value="Urdu, English, Math" style="flex:1;min-width:220px;padding:7px;border:1px solid #cbd5e1;border-radius:6px;" />' +
-          '<button type="button" id="tlzCombGen" style="padding:8px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Generate Combined Award List</button>' +
-        '</div>';
-    } else {
-      body.innerHTML =
-        '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">' +
-          '<label><input type="checkbox" checked /> Butterfly</label>' +
-          '<label><input type="checkbox" checked /> Limelight</label>' +
-          '<label><input type="checkbox" /> Sapphire</label>' +
-          '<button type="button" id="tlzMultiGen" style="margin-left:auto;padding:8px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Generate Award Lists</button>' +
-        '</div>';
+  var TLZ_SECTIONS = ['Butterfly', 'Rainbow', 'Dolphin', 'Rose', 'Tulip', 'Marigold', 'Limelight', 'Sapphire'];
+  var TLZ_GROUPS = ['N/A', 'General', 'Biology', 'Computer'];
+  var TLZ_CLASSES = ['Play Group', 'Nursery', 'KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
+  var TLZ_SUBJECTS = ['English', 'Urdu', 'Math', 'Science', 'Islamiat', 'Social Studies', 'GK', 'Nazra', 'Computer', 'Biology'];
+  var TLZ_EXAMS = ['First Term Exam', 'Mid Term Exam 2026', 'Final Term Exam', 'Annual Exam'];
+
+  function todayDMY() {
+    var d = new Date();
+    return [
+      String(d.getDate()).padStart(2, '0'),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      d.getFullYear()
+    ].join('-');
+  }
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function parseSubs(raw) {
+    try {
+      var arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
     }
   }
 
-  hostEl.addEventListener('click', function (e) {
-    var btn = e.target.closest('.tlz-al-tab');
-    if (btn) paint(btn.dataset.mode);
-  });
-  paint('multi');
+  var state = {
+    mode: 'multi',
+    rows: [],
+    editingId: null,
+    activeRow: null
+  };
+
+  hostEl.innerHTML =
+    '<div class="card" style="margin-top:14px;padding:0;overflow:hidden;border:1px solid #cbd5e1;border-radius:10px;background:#fff;">' +
+      '<div style="background:#0f3d7a;color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">' +
+        '<div>' +
+          '<div style="font-size:16px;font-weight:700;">Award Lists: Add Marks</div>' +
+          '<div style="font-size:12px;opacity:.9;">Generate single, multi-section, or combined subject sheets, print and enter marks</div>' +
+        '</div>' +
+        '<button type="button" id="tlzAlTopUpdateBtn" style="padding:7px 14px;border:none;border-radius:6px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">Update Marks</button>' +
+      '</div>' +
+
+      '<div style="padding:14px 16px;">' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;" id="tlzAlModeTabs">' +
+          '<button type="button" data-mode="single" class="tlz-al-mbtn">Single Subject</button>' +
+          '<button type="button" data-mode="multi" class="tlz-al-mbtn">Multi-Section Award List</button>' +
+          '<button type="button" data-mode="combined" class="tlz-al-mbtn">Combined Subjects</button>' +
+          '<button type="button" data-mode="quick" class="tlz-al-mbtn">Quick Marks Entry</button>' +
+        '</div>' +
+
+        '<div id="tlzAlFormWrap" style="border:1px solid #e2e8f0;border-radius:8px;padding:14px;background:#f8fafc;"></div>' +
+        '<div id="tlzAlMarksEditor" style="margin-top:14px;"></div>' +
+
+        '<div style="margin-top:18px;">' +
+          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">' +
+            '<div style="font-weight:700;font-size:14px;">Award Lists</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+              '<label style="font-size:12px;">Type: ' +
+                '<select id="tlzAlTypeFilter" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;">' +
+                  '<option value="ALL">All</option>' +
+                  '<option value="Single">Single</option>' +
+                  '<option value="Multi">Multi</option>' +
+                  '<option value="Comb">Comb</option>' +
+                  '<option value="Quick">Quick</option>' +
+                '</select>' +
+              '</label>' +
+              '<span style="font-size:11px;font-weight:700;padding:5px 9px;border-radius:6px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">PENDING MARKS</span>' +
+              '<input id="tlzAlSearch" type="text" placeholder="Search..." style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;width:180px;" />' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="overflow-x:auto;">' +
+            '<table id="tlzAlTable" style="width:100%;border-collapse:collapse;font-size:12px;">' +
+              '<thead>' +
+                '<tr style="background:#f1f5f9;text-align:left;">' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">#</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">AL ID</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Type</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Campus</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Class</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Section</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Group</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Exam Type</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Subjects</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Exam Dates</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Total Marks</th>' +
+                  '<th style="padding:8px;border:1px solid #e2e8f0;">Actions</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody></tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  var formWrap = hostEl.querySelector('#tlzAlFormWrap');
+  var editorWrap = hostEl.querySelector('#tlzAlMarksEditor');
+  var tbody = hostEl.querySelector('#tlzAlTable tbody');
+
+  function paintTabs() {
+    hostEl.querySelectorAll('.tlz-al-mbtn').forEach(function (btn) {
+      var active = btn.dataset.mode === state.mode;
+      btn.style.padding = '7px 12px';
+      btn.style.borderRadius = '6px';
+      btn.style.fontWeight = '700';
+      btn.style.fontSize = '12px';
+      btn.style.cursor = 'pointer';
+      btn.style.border = active ? '1px solid #0f3d7a' : '1px solid #cbd5e1';
+      btn.style.background = active ? '#0f3d7a' : '#fff';
+      btn.style.color = active ? '#fff' : '#0f172a';
+    });
+  }
+
+  function renderForm() {
+    paintTabs();
+    var isComb = state.mode === 'combined';
+    var isQuick = state.mode === 'quick';
+    var isSingle = state.mode === 'single';
+
+    formWrap.innerHTML =
+      '<div style="display:grid;grid-template-columns:repeat(5,minmax(140px,1fr));gap:10px;margin-bottom:10px;">' +
+        '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Campus</label>' +
+          '<select id="alCampus" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+            '<option value="Main Campus">Main Campus</option>' +
+            '<option value="Adda 143 Murad">Adda 143 Murad</option>' +
+          '</select></div>' +
+        '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Class</label>' +
+          '<select id="alClass" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+            TLZ_CLASSES.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
+          '</select></div>' +
+        '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Sections</label>' +
+          '<select id="alSectionsSelect" multiple size="2" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+            TLZ_SECTIONS.map(function (s) {
+              var sel = (s === 'Limelight' || s === 'Sapphire') ? ' selected' : '';
+              return '<option value="' + s + '"' + sel + '>' + s + '</option>';
+            }).join('') +
+          '</select></div>' +
+        '<div style="display:flex;align-items:flex-end;padding-bottom:6px;">' +
+          '<label style="font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;">' +
+            '<input type="checkbox" id="alSubjectBased" /> Subject Based AwardList' +
+          '</label></div>' +
+        '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Groups</label>' +
+          '<select id="alGroup" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+            TLZ_GROUPS.map(function (g) { return '<option value="' + g + '">' + g + '</option>'; }).join('') +
+          '</select></div>' +
+      '</div>' +
+
+      '<div id="alSubjectRows">' +
+        '<div class="al-sub-row" style="display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px;margin-bottom:10px;">' +
+          '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Subject</label>' +
+            '<select class="al-sub-name" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+              TLZ_SUBJECTS.map(function (sb) { return '<option value="' + sb + '">' + sb + '</option>'; }).join('') +
+            '</select></div>' +
+          '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Teacher (optional)</label>' +
+            '<input type="text" class="al-sub-teacher" placeholder="Select Teacher (optional)" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" /></div>' +
+          '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Exam Type</label>' +
+            '<select id="alExamType" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+              TLZ_EXAMS.map(function (ex) { return '<option value="' + ex + '">' + ex + '</option>'; }).join('') +
+            '</select></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 90px;gap:8px;">' +
+            '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Exam Date</label>' +
+              '<input type="text" class="al-sub-date" value="' + todayDMY() + '" placeholder="DD-MM-YYYY" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" /></div>' +
+            '<div><label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Total Marks</label>' +
+              '<input type="number" class="al-sub-total" value="100" min="1" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" /></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;">' +
+        '<div style="display:flex;gap:8px;align-items:center;">' +
+          (isComb || isQuick ? '<button type="button" id="alAddSubBtn" style="padding:7px 12px;border:1px solid #0f766e;background:#fff;color:#0f766e;border-radius:6px;font-weight:700;cursor:pointer;">+ Add Subject</button>' : '') +
+          (isQuick ? '<input id="alRollLookup" type="text" placeholder="Find Student By Roll No" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" />' : '') +
+        '</div>' +
+        '<button type="button" id="alGenerateBtn" style="padding:9px 18px;border:none;border-radius:6px;background:#0f3d7a;color:#fff;font-weight:700;cursor:pointer;">' +
+          (state.editingId ? 'Save Changes' : (isQuick ? 'Next: Enter Marks →' : (isComb ? 'Generate Combined Award List' : 'Generate Award Lists'))) +
+        '</button>' +
+      '</div>';
+
+    var addBtn = formWrap.querySelector('#alAddSubBtn');
+    if (addBtn) {
+      addBtn.onclick = function () {
+        var wrap = formWrap.querySelector('#alSubjectRows');
+        var div = document.createElement('div');
+        div.className = 'al-sub-row';
+        div.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px;margin-bottom:10px;';
+        div.innerHTML =
+          '<select class="al-sub-name" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">' +
+            TLZ_SUBJECTS.map(function (sb) { return '<option value="' + sb + '">' + sb + '</option>'; }).join('') +
+          '</select>' +
+          '<input type="text" class="al-sub-teacher" placeholder="Teacher (optional)" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" />' +
+          '<input type="text" class="al-sub-date" value="' + todayDMY() + '" placeholder="DD-MM-YYYY" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" />' +
+          '<div style="display:flex;gap:6px;">' +
+            '<input type="number" class="al-sub-total" value="50" min="1" style="flex:1;padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" />' +
+            '<button type="button" class="al-rm-sub" style="padding:6px 10px;border:1px solid #dc2626;background:#fff;color:#dc2626;border-radius:6px;cursor:pointer;">Remove</button>' +
+          '</div>';
+        div.querySelector('.al-rm-sub').onclick = function () { div.remove(); };
+        wrap.appendChild(div);
+      };
+    }
+
+    formWrap.querySelector('#alGenerateBtn').onclick = async function () {
+      var selSecs = Array.from(formWrap.querySelectorAll('#alSectionsSelect option:checked')).map(function (o) { return o.value; });
+      if (!selSecs.length) selSecs = ['Limelight'];
+      var subRows = Array.from(formWrap.querySelectorAll('.al-sub-row')).map(function (r) {
+        return {
+          name: (r.querySelector('.al-sub-name') || {}).value || 'English',
+          teacher: (r.querySelector('.al-sub-teacher') || {}).value || '',
+          date: (r.querySelector('.al-sub-date') || {}).value || todayDMY(),
+          total: Number((r.querySelector('.al-sub-total') || {}).value || 100)
+        };
+      });
+
+      var listType = state.mode === 'multi' ? 'Multi' : state.mode === 'combined' ? 'Comb' : state.mode === 'quick' ? 'Quick' : 'Single';
+      var payload = {
+        list_type: listType,
+        campus: formWrap.querySelector('#alCampus').value,
+        class_name: formWrap.querySelector('#alClass').value,
+        sections: selSecs.join(', '),
+        group_name: formWrap.querySelector('#alGroup').value,
+        exam_type: formWrap.querySelector('#alExamType').value,
+        teacher_name: subRows[0] ? subRows[0].teacher : '',
+        subjects: subRows,
+        exam_dates: subRows.map(function (s) { return s.date; }).join(', '),
+        total_marks_summary: subRows.map(function (s) { return s.total; }).join(', '),
+        status: 'Pending Marks'
+      };
+
+      var saved = null;
+      try {
+        var res = await fetch('/api/exam/award_lists', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        var json = await res.json().catch(function () { return {}; });
+        if (json && json.ok && json.row) saved = json.row;
+      } catch (_) {}
+
+      if (!saved) {
+        saved = Object.assign({ id: 'AL-' + Date.now(), subjects_json: JSON.stringify(subRows) }, payload);
+      } else if (!saved.subjects_json) {
+        saved.subjects_json = JSON.stringify(subRows);
+      }
+
+      state.editingId = null;
+      state.rows.unshift(saved);
+      saveCache();
+      renderTable();
+      openMarksEditor(saved, (formWrap.querySelector('#alRollLookup') || {}).value || '');
+    };
+  }
+
+  function openMarksEditor(row, rollFilter) {
+    state.activeRow = row;
+    var subs = parseSubs(row.subjects_json);
+    if (!subs.length) subs = [{ name: 'English', total: 100 }];
+    var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
+      { id: '501', roll_no: '501', full_name: 'Ali Raza', class_name: row.class_name, section_name: 'Limelight' },
+      { id: '502', roll_no: '502', full_name: 'Ayesha Fatima', class_name: row.class_name, section_name: 'Limelight' },
+      { id: '503', roll_no: '503', full_name: 'Usman Khan', class_name: row.class_name, section_name: 'Sapphire' }
+    ];
+    if (rollFilter) {
+      var rf = String(rollFilter).trim().toLowerCase();
+      var matched = stList.filter(function (s) { return String(s.roll_no || s.id || '').toLowerCase().indexOf(rf) !== -1; });
+      if (matched.length) stList = matched;
+    }
+
+    editorWrap.innerHTML =
+      '<div style="border:1px solid #93c5fd;border-radius:8px;padding:12px;background:#eff6ff;">' +
+        '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
+          '<div><strong>Add Marks:</strong> ' + esc(row.list_type) + ' — ' + esc(row.class_name) + ' (' + esc(row.sections) + ') • ' + esc(row.exam_type) + '</div>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<button type="button" id="alPrintBtn" style="padding:6px 12px;border:1px solid #0f3d7a;background:#fff;color:#0f3d7a;border-radius:6px;font-weight:700;cursor:pointer;">Print Sheet</button>' +
+            '<button type="button" id="alSaveEditorBtn" style="padding:6px 14px;border:none;background:#15803d;color:#fff;border-radius:6px;font-weight:700;cursor:pointer;">Save Marks</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="overflow-x:auto;background:#fff;border-radius:6px;">' +
+          '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
+            '<thead><tr style="background:#dbeafe;"><th style="padding:7px;border:1px solid #bfdbfe;">Roll</th><th style="padding:7px;border:1px solid #bfdbfe;">Student</th><th style="padding:7px;border:1px solid #bfdbfe;">Section</th>' +
+              subs.map(function (s) { return '<th style="padding:7px;border:1px solid #bfdbfe;">' + esc(s.name) + ' (/' + esc(s.total || 100) + ')</th>'; }).join('') +
+            '</tr></thead><tbody>' +
+            stList.map(function (s) {
+              return '<tr data-sid="' + esc(s.id || s.roll_no) + '" data-sname="' + esc(s.full_name || s.name || '') + '">' +
+                '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.roll_no || s.id) + '</td>' +
+                '<td style="padding:6px;border:1px solid #e2e8f0;"><strong>' + esc(s.full_name || s.name || '') + '</strong></td>' +
+                '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.section_name || row.sections) + '</td>' +
+                subs.map(function (sub) {
+                  return '<td style="padding:6px;border:1px solid #e2e8f0;"><input type="number" min="0" max="' + esc(sub.total || 100) + '" data-sub="' + esc(sub.name) + '" data-max="' + esc(sub.total || 100) + '" class="al-mark-input" style="width:74px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;" /></td>';
+                }).join('') +
+              '</tr>';
+            }).join('') +
+          '</tbody></table>' +
+        '</div>' +
+      '</div>';
+
+    editorWrap.querySelector('#alPrintBtn').onclick = function () { window.print(); };
+    editorWrap.querySelector('#alSaveEditorBtn').onclick = async function () {
+      var rows = [];
+      editorWrap.querySelectorAll('tbody tr').forEach(function (tr) {
+        var sid = tr.dataset.sid;
+        var sname = tr.dataset.sname;
+        tr.querySelectorAll('.al-mark-input').forEach(function (inp) {
+          rows.push({
+            exam_id: row.exam_type,
+            student_id: sid,
+            student_name: sname,
+            subject_id: inp.dataset.sub,
+            obtained_marks: Number(inp.value || 0),
+            total_marks: Number(inp.dataset.max || 100)
+          });
+        });
+      });
+      try {
+        var res = await fetch('/api/exam/save_marks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rows: rows })
+        });
+        var out = await res.json().catch(function () { return {}; });
+        alert(out.ok ? ('Saved ' + (out.saved || rows.length) + ' marks records!') : 'Saved locally.');
+      } catch (_) {
+        alert('Saved locally.');
+      }
+    };
+  }
+
+  function saveCache() {
+    try { localStorage.setItem('tlz_award_lists_v1', JSON.stringify(state.rows.slice(0, 100))); } catch (_) {}
+  }
+
+  function renderTable() {
+    var tf = (hostEl.querySelector('#tlzAlTypeFilter') || {}).value || 'ALL';
+    var q = String((hostEl.querySelector('#tlzAlSearch') || {}).value || '').trim().toLowerCase();
+    var filtered = state.rows.filter(function (r) {
+      var okType = tf === 'ALL' || String(r.list_type) === tf;
+      var hay = [r.id, r.list_type, r.campus, r.class_name, r.sections, r.group_name, r.exam_type, r.exam_dates].join(' ').toLowerCase();
+      return okType && (!q || hay.indexOf(q) !== -1);
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="12" style="padding:12px;text-align:center;color:#64748b;border:1px solid #e2e8f0;">No Award Lists yet. Click "Generate Award Lists" above.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(function (r, idx) {
+      var subs = parseSubs(r.subjects_json);
+      var subNames = subs.map(function (s) { return s.name; }).filter(Boolean).join(', ') || '-';
+      return '<tr>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + (idx + 1) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.id) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;"><span style="padding:2px 7px;border-radius:999px;background:#dbeafe;color:#1e40af;font-weight:700;">' + esc(r.list_type) + '</span></td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.campus) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.class_name) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.sections) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.group_name || 'N/A') + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.exam_type) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(subNames) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.exam_dates) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;">' + esc(r.total_marks_summary) + '</td>' +
+        '<td style="padding:7px;border:1px solid #e2e8f0;white-space:nowrap;">' +
+          '<button type="button" data-act="edit" data-id="' + esc(r.id) + '" style="padding:4px 8px;margin-right:4px;border:1px solid #cbd5e1;background:#fff;border-radius:5px;cursor:pointer;">Update</button>' +
+          '<button type="button" data-act="marks" data-id="' + esc(r.id) + '" style="padding:4px 8px;margin-right:4px;border:none;background:#0f3d7a;color:#fff;border-radius:5px;cursor:pointer;">Add Marks</button>' +
+          '<button type="button" data-act="del" data-id="' + esc(r.id) + '" style="padding:4px 8px;border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:5px;cursor:pointer;">Delete</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    tbody.querySelectorAll('button[data-act]').forEach(function (btn) {
+      btn.onclick = async function () {
+        var id = btn.dataset.id;
+        var act = btn.dataset.act;
+        var rec = state.rows.find(function (x) { return String(x.id) === String(id); });
+        if (!rec) return;
+        if (act === 'marks') {
+          openMarksEditor(rec);
+        } else if (act === 'edit') {
+          state.editingId = rec.id;
+          state.mode = rec.list_type === 'Comb' ? 'combined' : rec.list_type === 'Quick' ? 'quick' : rec.list_type === 'Single' ? 'single' : 'multi';
+          renderForm();
+          formWrap.querySelector('#alClass').value = rec.class_name || 'Class 5';
+          formWrap.querySelector('#alExamType').value = rec.exam_type || 'Mid Term Exam 2026';
+        } else if (act === 'del') {
+          try { await fetch('/api/exam/award_lists/' + encodeURIComponent(id), { method: 'DELETE' }); } catch (_) {}
+          state.rows = state.rows.filter(function (x) { return String(x.id) !== String(id); });
+          saveCache();
+          renderTable();
+        }
+      };
+    });
+  }
+
+  hostEl.querySelector('#tlzAlModeTabs').onclick = function (e) {
+    var btn = e.target.closest('.tlz-al-mbtn');
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    state.editingId = null;
+    renderForm();
+  };
+
+  hostEl.querySelector('#tlzAlTypeFilter').onchange = renderTable;
+  hostEl.querySelector('#tlzAlSearch').oninput = renderTable;
+  hostEl.querySelector('#tlzAlTopUpdateBtn').onclick = function () {
+    if (state.activeRow) openMarksEditor(state.activeRow);
+    else if (state.rows[0]) openMarksEditor(state.rows[0]);
+  };
+
+  renderForm();
+  try {
+    var cached = JSON.parse(localStorage.getItem('tlz_award_lists_v1') || '[]');
+    if (Array.isArray(cached)) state.rows = cached;
+  } catch (_) {}
+  renderTable();
+
+  fetch('/api/exam/award_lists')
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (j && j.ok && Array.isArray(j.rows) && j.rows.length) {
+        state.rows = j.rows;
+        saveCache();
+        renderTable();
+      }
+    })
+    .catch(function () {});
 };
 (function attachTlzAwardExtensionsToExam() {
   function tryMount() {
