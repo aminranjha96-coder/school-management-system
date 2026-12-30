@@ -4851,7 +4851,7 @@ if ((!subs.length || (subs.length === 1 && (row.list_type === 'Multi' || row.lis
         alert('Saved locally.');
       }
     };
-  }  function saveCache() {
+    function saveCache() {
     try { localStorage.setItem('tlz_award_lists_v1', JSON.stringify(state.rows.slice(0, 100))); } catch (_) {}
   }
 
