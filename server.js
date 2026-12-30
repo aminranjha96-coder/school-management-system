@@ -4725,7 +4725,10 @@ if (_rollFilter) {
   });
   if (matched.length) stList = matched;
 }
-
+var subs = (typeof subs !== 'undefined' && Array.isArray(subs) && subs.length)
+  ? subs
+  : (parseSubs((activeRow && activeRow.subjects_json) || '') || [{ name: 'Urdu', total: 100 }]);
+var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
     var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
 
     editorWrap.innerHTML =
