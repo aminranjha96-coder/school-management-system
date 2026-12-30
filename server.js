@@ -4717,13 +4717,14 @@ if (activeRow.class_name) {
   if (byCls.length) stList = byCls;
 }    
 
-    if (rollFilter) {
-      var rf = String(rollFilter).trim().toLowerCase();
-      var matched = stList.filter(function (s) {
-        return String(s.roll_no || s.id || '').toLowerCase().indexOf(rf) !== -1;
-      });
-      if (matched.length) stList = matched;
-    }
+    var _rollFilter = (typeof rollFilter !== 'undefined') ? rollFilter : '';
+if (_rollFilter) {
+  var rf = String(_rollFilter).trim().toLowerCase();
+  var matched = stList.filter(function (s) {
+    return String(s.roll_no || s.id || '').toLowerCase().indexOf(rf) !== -1;
+  });
+  if (matched.length) stList = matched;
+}
 
     var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
 
