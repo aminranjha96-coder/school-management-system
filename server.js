@@ -4729,8 +4729,7 @@ var subs = (typeof subs !== 'undefined' && Array.isArray(subs) && subs.length)
   ? subs
   : (parseSubs((activeRow && activeRow.subjects_json) || '') || [{ name: 'Urdu', total: 100 }]);
 var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
-    var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
-
+var row = (typeof row !== 'undefined' && row) ? row : activeRow;
     editorWrap.innerHTML =
       '<div style="border:1px solid #93c5fd;border-radius:8px;padding:12px;background:#eff6ff;">' +
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
