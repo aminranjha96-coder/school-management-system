@@ -4624,14 +4624,28 @@ if (secEl) {
     formWrap.querySelector('#alGenerateBtn').onclick = async function () {
       var selSecs = Array.from(formWrap.querySelectorAll('#alSectionsSelect option:checked')).map(function (o) { return o.value; });
       if (!selSecs.length) selSecs = getClassCfg(clsEl.value).sections;
-      var subRows = Array.from(formWrap.querySelectorAll('.al-sub-row')).map(function (r) {
-        return {
-          name: (r.querySelector('.al-sub-name') || {}).value || 'Urdu',
-          teacher: (r.querySelector('.al-sub-teacher') || {}).value || '',
-          date: (r.querySelector('.al-sub-date') || {}).value || todayDMY(),
-          total: Number((r.querySelector('.al-sub-total') || {}).value || 100)
-        };
-      });
+     var subRows = [];
+formWrap.querySelectorAll('.al-sub-row').forEach(function (r) {
+  var sel = r.querySelector('.al-sub-name');
+  var chosen = [];
+  if (sel && sel.multiple) {
+    chosen = Array.from(sel.selectedOptions).map(function (o) { return o.value; });
+    if (!chosen.length) {
+      chosen = Array.from(sel.options).map(function (o) { return o.value; });
+    }
+  } else if (sel && sel.value) {
+    chosen = [sel.value];
+  }
+  if (!chosen.length) chosen = ['Urdu'];
+  var teacher = (r.querySelector('.al-sub-teacher') || {}).value || '';
+  var date = (r.querySelector('.al-sub-date') || {}).value || todayDMY();
+  var total = Number((r.querySelector('.al-sub-total') || {}).value || 100);
+  chosen.forEach(function (name) {
+    if (!subRows.some(function (x) { return x.name === name; })) {
+      subRows.push({ name: name, teacher: teacher, date: date, total: total });
+    }
+  });
+});
 
       var examVal = (formWrap.querySelector('#alExamType') || {}).value || '';
       var listType = state.mode === 'multi' ? 'Multi' : state.mode === 'combined' ? 'Comb' : state.mode === 'quick' ? 'Quick' : 'Single';
@@ -4677,15 +4691,16 @@ if (!saved) {
 function openMarksEditor(row, rollFilter) {
     state.activeRow = row;
     var subs = parseSubs(row.subjects_json);
-    if (!subs.length && Array.isArray(row.subjects)) subs = row.subjects;
-    if (!subs.length) {
-      var clsSubs = getClassSectionSubjects(
-        row.class_name || 'Play Group',
-        String(row.sections || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean)
-      );
-      subs = clsSubs.map(function (name) {
-        return { name: name, date: row.exam_dates || todayDMY(), total: 100, teacher: row.teacher_name || '' };
-      });
+if (!subs.length && Array.isArray(row.subjects)) subs = row.subjects;
+if ((!subs.length || (subs.length === 1 && (row.list_type === 'Multi' || row.list_type === 'Comb'))) && row.class_name) {
+  var secs = String(row.sections || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  var allClsSubs = getClassSectionSubjects(row.class_name, secs);
+  if (allClsSubs.length > subs.length) {
+    subs = allClsSubs.map(function (name) {
+      return { name: name, date: row.exam_dates || todayDMY(), total: Number(row.total_marks || 100), teacher: row.teacher_name || '' };
+    });
+  }
+}
     }
 
     var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
