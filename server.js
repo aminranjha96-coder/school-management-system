@@ -4715,7 +4715,7 @@ if (activeRow.class_name) {
     return !s.class_name || String(s.class_name).toLowerCase() === String(activeRow.class_name).toLowerCase();
   });
   if (byCls.length) stList = byCls;
-}    }
+}    
 
     if (rollFilter) {
       var rf = String(rollFilter).trim().toLowerCase();
