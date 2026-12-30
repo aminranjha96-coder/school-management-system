@@ -4703,18 +4703,19 @@ if ((!subs.length || (subs.length === 1 && (row.list_type === 'Multi' || row.lis
 }
     }
 var ctx = state.context || {};
-    var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
-      { id: '501', roll_no: '501', father_name: 'Tariq Mahmood', full_name: 'Ali Raza', class_name: row.class_name, section_name: 'Butterfly' },
-      { id: '502', roll_no: '502', father_name: 'Imran Safdar', full_name: 'Ayesha Fatima', class_name: row.class_name, section_name: 'Rainbow' },
-      { id: '503', roll_no: '503', father_name: 'Faizan Muzaffar', full_name: 'Usman Khan', class_name: row.class_name, section_name: 'Dolphin' }
-    ];
+ var activeRow = (typeof row !== 'undefined' && row) ? row : (state.activeRow || {});
+var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
+  { id: '501', roll_no: '501', father_name: 'Tariq Mahmood', full_name: 'Ali Raza', class_name: activeRow.class_name || '', section_name: 'Butterfly' },
+  { id: '502', roll_no: '502', father_name: 'Imran Safdar', full_name: 'Ayesha Fatima', class_name: activeRow.class_name || '', section_name: 'Rainbow' },
+  { id: '503', roll_no: '503', father_name: 'Faizan Muzaffar', full_name: 'Usman Khan', class_name: activeRow.class_name || '', section_name: 'Dolphin' }
+];
 
-    if (row.class_name) {
-      var byCls = stList.filter(function (s) {
-        return !s.class_name || String(s.class_name).toLowerCase() === String(row.class_name).toLowerCase();
-      });
-      if (byCls.length) stList = byCls;
-    }
+if (activeRow.class_name) {
+  var byCls = stList.filter(function (s) {
+    return !s.class_name || String(s.class_name).toLowerCase() === String(activeRow.class_name).toLowerCase();
+  });
+  if (byCls.length) stList = byCls;
+}    }
 
     if (rollFilter) {
       var rf = String(rollFilter).trim().toLowerCase();
