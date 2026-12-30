@@ -4659,13 +4659,13 @@ if (secEl) {
         var json = await res.json().catch(function () { return {}; });
         if (json && json.ok && json.row) saved = json.row;
       } catch (_) {}
-
-      if (!saved) {
-        saved = Object.assign({ id: 'AL-' + Date.now(), subjects_json: JSON.stringify(subRows) }, payload);
-      } else if (!saved.subjects_json) {
-        saved.subjects_json = JSON.stringify(subRows);
-      }
-
+if (!saved) {
+  saved = Object.assign({ id: 'AL-' + Date.now(), subjects_json: JSON.stringify(subRows) }, payload);
+} else {
+  saved.subjects_json = JSON.stringify(subRows);
+  if (!saved.sections) saved.sections = payload.sections;
+  if (!saved.total_marks_summary) saved.total_marks_summary = payload.total_marks_summary;
+}
       state.editingId = null;
       state.rows.unshift(saved);
       saveCache();
