@@ -4702,7 +4702,7 @@ if ((!subs.length || (subs.length === 1 && (row.list_type === 'Multi' || row.lis
   }
 }
     }
-
+var ctx = state.context || {};
     var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
       { id: '501', roll_no: '501', father_name: 'Tariq Mahmood', full_name: 'Ali Raza', class_name: row.class_name, section_name: 'Butterfly' },
       { id: '502', roll_no: '502', father_name: 'Imran Safdar', full_name: 'Ayesha Fatima', class_name: row.class_name, section_name: 'Rainbow' },
