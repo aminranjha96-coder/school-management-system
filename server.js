@@ -4690,71 +4690,58 @@ if (!saved) {
 
 function openMarksEditor(row, rollFilter) {
     state.activeRow = row;
-    var subs = parseSubs(row.subjects_json);
-if (!subs.length && Array.isArray(row.subjects)) subs = row.subjects;
-if ((!subs.length || (subs.length === 1 && (row.list_type === 'Multi' || row.list_type === 'Comb'))) && row.class_name) {
-  var secs = String(row.sections || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-  var allClsSubs = getClassSectionSubjects(row.class_name, secs);
-  if (allClsSubs.length > subs.length) {
-    subs = allClsSubs.map(function (name) {
-      return { name: name, date: row.exam_dates || todayDMY(), total: Number(row.total_marks || 100), teacher: row.teacher_name || '' };
-    });
-  }
-}
-    }
-var ctx = state.context || {};
- var activeRow = (typeof row !== 'undefined' && row) ? row : (state.activeRow || {});
-var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
-  { id: '501', roll_no: '501', father_name: 'Tariq Mahmood', full_name: 'Ali Raza', class_name: activeRow.class_name || '', section_name: 'Butterfly' },
-  { id: '502', roll_no: '502', father_name: 'Imran Safdar', full_name: 'Ayesha Fatima', class_name: activeRow.class_name || '', section_name: 'Rainbow' },
-  { id: '503', roll_no: '503', father_name: 'Faizan Muzaffar', full_name: 'Usman Khan', class_name: activeRow.class_name || '', section_name: 'Dolphin' }
-];
+    var safeRow = (typeof row !== 'undefined' && row) ? row : (state.activeRow || {});
+    var rowId = safeRow.id || safeRow.al_id || '';
+    var rowClass = safeRow.class_name || '';
+    var rowSections = Array.isArray(safeRow.sections)
+      ? safeRow.sections.join(', ')
+      : (safeRow.sections || '');
+    var rowExamType = safeRow.exam_type || '';
 
-if (activeRow.class_name) {
-  var byCls = stList.filter(function (s) {
-    return !s.class_name || String(s.class_name).toLowerCase() === String(activeRow.class_name).toLowerCase();
-  });
-  if (byCls.length) stList = byCls;
-}    
+    var subs = parseSubs(safeRow.subjects_json);
+    if (!subs.length && Array.isArray(safeRow.subjects)) subs = safeRow.subjects;
+    if ((!subs.length || (subs.length === 1 && (safeRow.list_type === 'Multi' || safeRow.list_type === 'Comb'))) && rowClass) {
+      var secsArr = String(rowSections || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      var allClsSubs = getClassSectionSubjects(rowClass, secsArr);
+      if (allClsSubs.length > subs.length) {
+        subs = allClsSubs.map(function (name) {
+          return { name: name, date: safeRow.exam_dates || todayDMY(), total: Number(safeRow.total_marks || 100), teacher: safeRow.teacher_name || '' };
+        });
+      }
+    }
+    if (!subs.length) subs = [{ name: 'Urdu', total: 100 }];
+
+    var ctx = state.context || {};
+    var stList = (ctx && Array.isArray(ctx.students) && ctx.students.length) ? ctx.students : [
+      { id: '501', roll_no: '501', father_name: 'Tariq Mahmood', full_name: 'Ali Raza', class_name: rowClass || '', section_name: 'Butterfly' },
+      { id: '502', roll_no: '502', father_name: 'Imran Safdar', full_name: 'Ayesha Fatima', class_name: rowClass || '', section_name: 'Rainbow' },
+      { id: '503', roll_no: '503', father_name: 'Faizan Muzaffar', full_name: 'Usman Khan', class_name: rowClass || '', section_name: 'Dolphin' }
+    ];
+
+    if (rowClass) {
+      var byCls = stList.filter(function (s) {
+        return !s.class_name || String(s.class_name).toLowerCase() === String(rowClass).toLowerCase();
+      });
+      if (byCls.length) stList = byCls;
+    }
 
     var _rollFilter = (typeof rollFilter !== 'undefined') ? rollFilter : '';
-if (_rollFilter) {
-  var rf = String(_rollFilter).trim().toLowerCase();
-  var matched = stList.filter(function (s) {
-    return String(s.roll_no || s.id || '').toLowerCase().indexOf(rf) !== -1;
-  });
-  if (matched.length) stList = matched;
-}
-var subs = (typeof subs !== 'undefined' && Array.isArray(subs) && subs.length)
-  ? subs
-  : (parseSubs((activeRow && activeRow.subjects_json) || '') || [{ name: 'Urdu', total: 100 }]);
-var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
-var safeRow = (typeof row !== 'undefined' && row) ? row : (state.activeRow || {});
-var rowId = safeRow.id || safeRow.al_id || '';
-var rowClass = safeRow.class_name || '';
-var rowSections = Array.isArray(safeRow.sections)
-  ? safeRow.sections.join(', ')
-  : (safeRow.sections || '');
-var rowExamType = safeRow.exam_type || '';
-var subs = parseSubs(safeRow.subjects_json);
-if (!subs.length && Array.isArray(safeRow.subjects)) subs = safeRow.subjects;
-if (!subs.length && rowClass) {
-  var secsArr = String(rowSections || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-  var allClsSubs = getClassSectionSubjects(rowClass, secsArr);
-  if (allClsSubs.length) {
-    subs = allClsSubs.map(function (name) {
-      return { name: name, date: safeRow.exam_dates || todayDMY(), total: Number(safeRow.total_marks || 100), teacher: safeRow.teacher_name || '' };
-    });
-  }
-}
-if (!subs.length) subs = [{ name: 'Urdu', total: 100 }];
-var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);  
-editorWrap.innerHTML =
+    if (_rollFilter) {
+      var rf = String(_rollFilter).trim().toLowerCase();
+      var matched = stList.filter(function (s) {
+        return String(s.roll_no || s.id || '').toLowerCase().indexOf(rf) !== -1;
+      });
+      if (matched.length) stList = matched;
+    }
+
+    var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
+
+    editorWrap.innerHTML =
       '<div style="border:1px solid #93c5fd;border-radius:8px;padding:12px;background:#eff6ff;">' +
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
           '<div>' +
-            '<strong>List #' + esc(rowid) + '</strong> • ' +
-            '<strong>Class:</strong> ' + esc(rowClass)+ ' (' + esc(rowSections) + ')' +
+            '<strong>List #' + esc(rowId) + '</strong> • ' +
+            '<strong>Class:</strong> ' + esc(rowClass) + ' (' + esc(rowSections) + ')' +
             (rowExamType ? ' • <strong>Exam:</strong> ' + esc(rowExamType) : '') +
             ' • <strong>Students:</strong> ' + stList.length +
             ' <span style="margin-left:8px;padding:2px 8px;border-radius:5px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;">Enter 00 for Absent</span>' +
@@ -4831,11 +4818,11 @@ editorWrap.innerHTML =
       });
     }
 
-    editorWrap.addEventListener('input', function (e) {
+    editorWrap.oninput = function (e) {
       if (e.target.classList.contains('al-mark-input') || e.target.classList.contains('al-col-max')) {
         recalcTotals();
       }
-    });
+    };
 
     editorWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
@@ -4852,7 +4839,7 @@ editorWrap.innerHTML =
           if (inp.value === '') return;
           var isAbsent = inp.value === '00';
           rows.push({
-            exam_id: row.exam_type || 'General Exam',
+            exam_id: safeRow.exam_type || 'General Exam',
             student_id: sid,
             student_name: sname,
             subject_id: inp.dataset.sub,
@@ -4874,6 +4861,7 @@ editorWrap.innerHTML =
         alert('Saved locally.');
       }
     };
+  }
     function saveCache() {
     try { localStorage.setItem('tlz_award_lists_v1', JSON.stringify(state.rows.slice(0, 100))); } catch (_) {}
   }
