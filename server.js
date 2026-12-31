@@ -4725,6 +4725,20 @@ function openMarksEditor(row, rollFilter) {
       if (byCls.length) stList = byCls;
     }
 
+    // ✅ نیا فیچر: صرف سلیکٹ شدہ سیکشن کے طلبہ دکھائیں
+    var selectedSecs = String(rowSections || '')
+      .split(',')
+      .map(function (s) { return s.trim().toLowerCase(); })
+      .filter(Boolean);
+
+    if (selectedSecs.length > 0 && selectedSecs.indexOf('all') === -1) {
+      var bySec = stList.filter(function (s) {
+        var sec = String(s.section_name || s.section || '').trim().toLowerCase();
+        return selectedSecs.indexOf(sec) !== -1;
+      });
+      stList = bySec;
+    }
+
     var _rollFilter = (typeof rollFilter !== 'undefined') ? rollFilter : '';
     if (_rollFilter) {
       var rf = String(_rollFilter).trim().toLowerCase();
@@ -4741,7 +4755,7 @@ function openMarksEditor(row, rollFilter) {
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
           '<div>' +
             '<strong>List #' + esc(rowId) + '</strong> • ' +
-            '<strong>Class:</strong> ' + esc(rowClass) + ' (' + esc(rowSections) + ')' +
+            '<strong>Class:</strong> ' + esc(rowClass) + ' (' + esc(rowSections || 'All Sections') + ')' +
             (rowExamType ? ' • <strong>Exam:</strong> ' + esc(rowExamType) : '') +
             ' • <strong>Students:</strong> ' + stList.length +
             ' <span style="margin-left:8px;padding:2px 8px;border-radius:5px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;">Enter 00 for Absent</span>' +
@@ -4751,6 +4765,7 @@ function openMarksEditor(row, rollFilter) {
             '<button type="button" id="alSaveEditorBtn" style="padding:6px 14px;border:none;background:#15803d;color:#fff;border-radius:6px;font-weight:700;cursor:pointer;">Save All Marks</button>' +
           '</div>' +
         '</div>' +
+        '<div id="alValidationBanner" style="display:none;margin-bottom:8px;padding:8px 12px;border-radius:6px;background:#fee2e2;border:1px solid #ef4444;color:#991b1b;font-size:12px;font-weight:700;"></div>' +
         '<div style="overflow-x:auto;background:#fff;border-radius:6px;border:1px solid #bfdbfe;">' +
           '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
             '<thead>' +
@@ -4758,6 +4773,7 @@ function openMarksEditor(row, rollFilter) {
                 '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">#</th>' +
                 '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">Student Name</th>' +
                 '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">Father Name</th>' +
+                '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">Section</th>' +
                 '<th rowspan="4" style="padding:7px;border:1px solid #bfdbfe;">SID</th>' +
                 subs.map(function (s) {
                   return '<th style="padding:6px;border:1px solid #bfdbfe;text-align:center;">' + esc(s.name) + '</th>';
@@ -4781,46 +4797,76 @@ function openMarksEditor(row, rollFilter) {
               '</tr>' +
             '</thead>' +
             '<tbody>' +
-              stList.map(function (s, i) {
-                return '<tr data-sid="' + esc(s.id || s.roll_no) + '" data-sname="' + esc(s.full_name || s.name || '') + '">' +
-                  '<td style="padding:6px;border:1px solid #e2e8f0;">' + (i + 1) + '</td>' +
-                  '<td style="padding:6px;border:1px solid #e2e8f0;"><strong>' + esc(s.full_name || s.name || '') + '</strong></td>' +
-                  '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.father_name || '-') + '</td>' +
-                  '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.roll_no || s.id) + '</td>' +
-                  subs.map(function (sub, idx) {
-                    return '<td style="padding:5px;border:1px solid #e2e8f0;text-align:center;">' +
-                      '<input type="number" min="0" max="' + esc(sub.total || 100) + '" data-sub="' + esc(sub.name) + '" data-col="' + idx + '" class="al-mark-input" style="width:74px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;text-align:center;" />' +
-                    '</td>';
-                  }).join('') +
-                  '<td class="al-row-total" style="padding:6px;border:1px solid #e2e8f0;font-weight:700;text-align:center;">0</td>' +
-                '</tr>';
-              }).join('') +
+              (stList.length === 0
+                ? '<tr><td colspan="' + (subs.length + 6) + '" style="padding:18px;text-align:center;color:#64748b;">اس سیکشن میں کوئی طالب علم موجود نہیں ہے۔</td></tr>'
+                : stList.map(function (s, i) {
+                    return '<tr data-sid="' + esc(s.id || s.roll_no) + '" data-sname="' + esc(s.full_name || s.name || '') + '" data-sec="' + esc(s.section_name || s.section || '') + '">' +
+                      '<td style="padding:6px;border:1px solid #e2e8f0;">' + (i + 1) + '</td>' +
+                      '<td style="padding:6px;border:1px solid #e2e8f0;"><strong>' + esc(s.full_name || s.name || '') + '</strong></td>' +
+                      '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.father_name || '-') + '</td>' +
+                      '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.section_name || s.section || '-') + '</td>' +
+                      '<td style="padding:6px;border:1px solid #e2e8f0;">' + esc(s.roll_no || s.id) + '</td>' +
+                      subs.map(function (sub, idx) {
+                        return '<td style="padding:5px;border:1px solid #e2e8f0;text-align:center;">' +
+                          '<input type="number" min="0" max="' + esc(sub.total || 100) + '" data-sub="' + esc(sub.name) + '" data-col="' + idx + '" class="al-mark-input" style="width:74px;padding:5px;border:1px solid #cbd5e1;border-radius:5px;text-align:center;" />' +
+                        '</td>';
+                      }).join('') +
+                      '<td class="al-row-total" style="padding:6px;border:1px solid #e2e8f0;font-weight:700;text-align:center;">0</td>' +
+                    '</tr>';
+                  }).join('')
+              ) +
             '</tbody>' +
           '</table>' +
         '</div>' +
       '</div>';
 
-    function recalcTotals() {
+    var banner = editorWrap.querySelector('#alValidationBanner');
+
+    function validateAndRecalcTotals() {
       var colMaxes = Array.from(editorWrap.querySelectorAll('.al-col-max')).map(function (inp) {
         return Number(inp.value || 100);
       });
+      var errors = [];
+
       editorWrap.querySelectorAll('tbody tr').forEach(function (tr) {
+        var sname = tr.dataset.sname || '';
         var sum = 0;
         tr.querySelectorAll('.al-mark-input').forEach(function (inp, cIdx) {
           var maxVal = colMaxes[cIdx] || 100;
           inp.max = String(maxVal);
           var raw = inp.value;
+          inp.style.borderColor = '#cbd5e1';
+          inp.style.backgroundColor = '#fff';
+
           if (raw === '' || raw === '00') return;
-          sum += Number(raw || 0);
+          var val = Number(raw);
+
+          // ✅ ویلیڈیشن: ٹوٹل مارکس سے زیادہ یا منفی نمبر پر ایرر
+          if (isNaN(val) || val < 0 || val > maxVal) {
+            inp.style.borderColor = '#ef4444';
+            inp.style.backgroundColor = '#fee2e2';
+            errors.push(sname + ' (' + inp.dataset.sub + '): ' + raw + ' > ' + maxVal);
+          } else {
+            sum += val;
+          }
         });
         var cell = tr.querySelector('.al-row-total');
         if (cell) cell.textContent = String(sum);
       });
+
+      if (errors.length > 0) {
+        banner.style.display = 'block';
+        banner.textContent = 'خرابی: حاصل کردہ نمبر کل نمبروں سے زیادہ نہیں ہو سکتے! (' + errors[0] + (errors.length > 1 ? ' ...' : '') + ')';
+      } else {
+        banner.style.display = 'none';
+        banner.textContent = '';
+      }
+      return errors;
     }
 
     editorWrap.oninput = function (e) {
       if (e.target.classList.contains('al-mark-input') || e.target.classList.contains('al-col-max')) {
-        recalcTotals();
+        validateAndRecalcTotals();
       }
     };
 
@@ -4828,6 +4874,12 @@ function openMarksEditor(row, rollFilter) {
 
     editorWrap.querySelector('#alPrintBtn').onclick = function () { window.print(); };
     editorWrap.querySelector('#alSaveEditorBtn').onclick = async function () {
+      var errors = validateAndRecalcTotals();
+      if (errors.length > 0) {
+        alert('غلط مارکس! درج ذیل نمبر کل نمبروں سے زیادہ ہیں، اس لیے سیو نہیں ہو سکتا:\n\n' + errors.join('\n'));
+        return;
+      }
+
       var colMaxes = Array.from(editorWrap.querySelectorAll('.al-col-max')).map(function (inp) {
         return Number(inp.value || 100);
       });
@@ -4835,6 +4887,7 @@ function openMarksEditor(row, rollFilter) {
       editorWrap.querySelectorAll('tbody tr').forEach(function (tr) {
         var sid = tr.dataset.sid;
         var sname = tr.dataset.sname;
+        var sec = tr.dataset.sec;
         tr.querySelectorAll('.al-mark-input').forEach(function (inp, cIdx) {
           if (inp.value === '') return;
           var isAbsent = inp.value === '00';
@@ -4842,6 +4895,7 @@ function openMarksEditor(row, rollFilter) {
             exam_id: safeRow.exam_type || 'General Exam',
             student_id: sid,
             student_name: sname,
+            section_name: sec,
             subject_id: inp.dataset.sub,
             obtained_marks: isAbsent ? 0 : Number(inp.value || 0),
             total_marks: colMaxes[cIdx] || 100,
