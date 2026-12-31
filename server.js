@@ -4729,14 +4729,33 @@ var subs = (typeof subs !== 'undefined' && Array.isArray(subs) && subs.length)
   ? subs
   : (parseSubs((activeRow && activeRow.subjects_json) || '') || [{ name: 'Urdu', total: 100 }]);
 var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);
-var row = (typeof row !== 'undefined' && row) ? row : activeRow;
-    editorWrap.innerHTML =
+var safeRow = (typeof row !== 'undefined' && row) ? row : (state.activeRow || {});
+var rowId = safeRow.id || safeRow.al_id || '';
+var rowClass = safeRow.class_name || '';
+var rowSections = Array.isArray(safeRow.sections)
+  ? safeRow.sections.join(', ')
+  : (safeRow.sections || '');
+var rowExamType = safeRow.exam_type || '';
+var subs = parseSubs(safeRow.subjects_json);
+if (!subs.length && Array.isArray(safeRow.subjects)) subs = safeRow.subjects;
+if (!subs.length && rowClass) {
+  var secsArr = String(rowSections || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  var allClsSubs = getClassSectionSubjects(rowClass, secsArr);
+  if (allClsSubs.length) {
+    subs = allClsSubs.map(function (name) {
+      return { name: name, date: safeRow.exam_dates || todayDMY(), total: Number(safeRow.total_marks || 100), teacher: safeRow.teacher_name || '' };
+    });
+  }
+}
+if (!subs.length) subs = [{ name: 'Urdu', total: 100 }];
+var grandTotalMax = subs.reduce(function (acc, s) { return acc + Number(s.total || 100); }, 0);  
+editorWrap.innerHTML =
       '<div style="border:1px solid #93c5fd;border-radius:8px;padding:12px;background:#eff6ff;">' +
         '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
           '<div>' +
-            '<strong>List #' + esc(row.id) + '</strong> • ' +
-            '<strong>Class:</strong> ' + esc(row.class_name) + ' (' + esc(row.sections) + ')' +
-            (row.exam_type ? ' • <strong>Exam:</strong> ' + esc(row.exam_type) : '') +
+            '<strong>List #' + esc(rowid) + '</strong> • ' +
+            '<strong>Class:</strong> ' + esc(rowClass)+ ' (' + esc(rowSections) + ')' +
+            (rowExamType ? ' • <strong>Exam:</strong> ' + esc(rowExamType) : '') +
             ' • <strong>Students:</strong> ' + stList.length +
             ' <span style="margin-left:8px;padding:2px 8px;border-radius:5px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;">Enter 00 for Absent</span>' +
           '</div>' +
