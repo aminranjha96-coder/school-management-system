@@ -4855,8 +4855,7 @@ function openMarksEditor(row, rollFilter) {
 
       if (errors.length > 0) {
         banner.style.display = 'block';
-        banner.textContent = 'خرابی: حاصل کردہ نمبر کل نمبروں سے زیادہ نہیں ہو سکتے! (' + errors[0] + (errors.length > 1 ? ' ...' : '') + ')';
-      } else {
+banner.textContent = 'Error: Obtained marks cannot exceed total marks (' + errors[0] + (errors.length > 1 ? ' ...' : '') + ')';      } else {
         banner.style.display = 'none';
         banner.textContent = '';
       }
@@ -4870,7 +4869,7 @@ function openMarksEditor(row, rollFilter) {
     };
 
     editorWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-
+alert('Invalid marks! Fix highlighted fields before saving:\n' + errors.join('\n'));
     editorWrap.querySelector('#alPrintBtn').onclick = function () { window.print(); };
     editorWrap.querySelector('#alSaveEditorBtn').onclick = async function () {
       var errors = validateAndRecalcTotals();
