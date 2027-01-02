@@ -4798,8 +4798,7 @@ function openMarksEditor(row, rollFilter) {
             '</thead>' +
             '<tbody>' +
               (stList.length === 0
-                ? '<tr><td colspan="' + (subs.length + 6) + '" style="padding:18px;text-align:center;color:#64748b;">اس سیکشن میں کوئی طالب علم موجود نہیں ہے۔</td></tr>'
-                : stList.map(function (s, i) {
+? '<tr><td colspan="' + (subs.length + 6) + '" style="padding:18px;text-align:center;color:#64748b;">No students found in this section.</td></tr>'                : stList.map(function (s, i) {
                     return '<tr data-sid="' + esc(s.id || s.roll_no) + '" data-sname="' + esc(s.full_name || s.name || '') + '" data-sec="' + esc(s.section_name || s.section || '') + '">' +
                       '<td style="padding:6px;border:1px solid #e2e8f0;">' + (i + 1) + '</td>' +
                       '<td style="padding:6px;border:1px solid #e2e8f0;"><strong>' + esc(s.full_name || s.name || '') + '</strong></td>' +
